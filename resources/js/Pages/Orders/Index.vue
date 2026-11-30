@@ -1,18 +1,21 @@
 <script setup>
+import DialogSurface from '@/Components/DialogSurface.vue';
+import { IconOrders } from '@/icons';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import TableFilters from '@/Components/ui/TableFilters.vue';
 import PluginSlot from '@/Components/PluginSlot.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
-import Card from '@/Components/ui/Card.vue';
 import Button from '@/Components/ui/Button.vue';
+import EmptyState from '@/Components/ui/EmptyState.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import DataTable from '@/Components/ui/DataTable.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { displayCalendarDate, todayIsoDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import { orderSourceLabel, orderStatusLabel, orderStatusVariant } from '@/lib/orderLabels';
-import { Plus, Search, Eye, Pencil, Trash2, ShoppingCart, CheckCheck, X } from 'lucide-vue-next';
+import { Plus, Search, Eye, Pencil, Trash2, CheckCheck, X } from '@lucide/vue';
 import { usePermissions } from '@/composables/usePermissions';
 
 const { hasPermission, canVisit } = usePermissions();
@@ -49,6 +52,7 @@ const search = ref(props.filters?.search || '');
 const status = ref(props.filters?.status || '');
 const source = ref(props.filters?.source || '');
 const paymentStatus = ref(props.filters?.payment_status || '');
+const backordered = ref(!!props.filters?.backordered);
 
 const formatCurrency = (value, currency) =>
     formatMoney(value, currency);
@@ -58,6 +62,7 @@ const searchOrders = () => {
         search: search.value,
         status: status.value,
         source: source.value,
+        backordered: backordered.value ? 1 : '',
         ...(props.canViewPayments ? { payment_status: paymentStatus.value } : {}),
     }, { preserveState: true, preserveScroll: true });
 };
@@ -67,6 +72,7 @@ const clearFilters = () => {
     status.value = '';
     source.value = '';
     paymentStatus.value = '';
+    backordered.value = false;
     searchOrders();
 };
 
@@ -81,9 +87,9 @@ const statusVariant = orderStatusVariant;
 const paymentStatusVariant = (s) =>
     ({ unpaid: 'warning', partial: 'info', paid: 'success', overpaid: 'brand', refunded: 'neutral' }[s] || 'neutral');
 
-const columns = [
+const columns = computed(() => ([
     { key: 'order_number', label: t('orders.orderCol') },
-    { key: 'customer_name', label: t('orders.customer') },
+    { key: 'customer_name', label: t('orders.customer'), class: 'cell-wrap' },
     { key: 'items', label: t('orders.itemsCol'), align: 'right' },
     { key: 'total', label: t('common.total'), align: 'right' },
     { key: 'status', label: t('common.status') },
@@ -92,7 +98,7 @@ const columns = [
     { key: 'source', label: t('orders.source') },
     { key: 'order_date', label: t('common.date') },
     { key: 'actions', label: t('common.actions'), align: 'right' },
-];
+]));
 
 const selectClass =
     'h-9 w-full rounded-md border border-border-subtle bg-surface-canvas px-3 text-sm text-text-primary ds-focus-ring';
@@ -101,10 +107,10 @@ const selectClass =
 <template>
     <Head :title="t('orders.title')" />
 
-    <AppLayout>
+    <AppLayout table-page>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <span class="font-medium text-text-primary">{{ t('orders.title') }}</span>
             </div>
@@ -112,7 +118,7 @@ const selectClass =
 
         <PluginSlot slot="header" :components="pluginComponents?.header" />
 
-        <PageHeader :title="t('orders.title')" :description="t('orders.index.description')">
+        <PageHeader :title="t('orders.title')" :description="t('orders.index.description')" :icon="IconOrders" :count="orders.total">
             <template #actions>
                 <Button
                     v-if="canRecordPayments && untrackedOrderCount > 0"
@@ -131,22 +137,17 @@ const selectClass =
         </PageHeader>
 
         <!-- Filters -->
-        <Card class="mt-6">
+        <TableFilters class="mt-6">
+            <template #quick>
+                <form class="table-quick-search" @submit.prevent="searchOrders">
+                    <label for="search" class="sr-only">{{ t('orders.searchOrders') }}</label>
+                    <input id="search" v-model="search" type="text" :placeholder="t('orders.searchPlaceholder')" />
+                    <button type="submit" class="ds-focus-ring">{{ t('common.search') }}</button>
+                </form>
+            </template>
             <form @submit.prevent="searchOrders" class="space-y-4">
                 <div :class="['grid grid-cols-1 gap-4 sm:grid-cols-2', canViewPayments ? 'lg:grid-cols-3 xl:grid-cols-5' : 'lg:grid-cols-4']">
-                    <div class="sm:col-span-2">
-                        <label for="search" class="mb-1 block text-xs font-medium text-text-secondary">{{ t('orders.searchOrders') }}</label>
-                        <div class="relative">
-                            <Search :size="15" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
-                            <input
-                                id="search"
-                                v-model="search"
-                                type="text"
-                                :placeholder="t('orders.searchPlaceholder')"
-                                class="h-9 w-full rounded-md border border-border-subtle bg-surface-canvas pl-9 pr-3 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring"
-                            />
-                        </div>
-                    </div>
+
                     <div>
                         <label for="status" class="mb-1 block text-xs font-medium text-text-secondary">{{ t('common.status') }}</label>
                         <select id="status" v-model="status" :class="selectClass">
@@ -159,6 +160,13 @@ const selectClass =
                         <select id="source" v-model="source" :class="selectClass">
                             <option value="">{{ t('orders.allSources') }}</option>
                             <option v-for="src in sources" :key="src" :value="src">{{ sourceText(src) }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="backordered" class="mb-1 block text-xs font-medium text-text-secondary">{{ t('backorders.filterLabel') }}</label>
+                        <select id="backordered" v-model="backordered" :class="selectClass">
+                            <option :value="false">{{ t('backorders.filterAll') }}</option>
+                            <option :value="true">{{ t('backorders.filterOnly') }}</option>
                         </select>
                     </div>
                     <div v-if="canViewPayments">
@@ -177,20 +185,21 @@ const selectClass =
                     <Button type="button" variant="secondary" size="sm" @click="clearFilters">{{ t('common.clearFilters') }}</Button>
                 </div>
             </form>
-        </Card>
+        </TableFilters>
 
         <PluginSlot slot="before-table" :components="pluginComponents?.beforeTable" />
 
         <!-- Orders table -->
-        <div class="mt-4">
+        <div class="mt-4 table-frame">
             <DataTable :columns="columns" :rows="orders.data" dense>
                 <template #cell-order_number="{ row }">
                     <Link :href="route('orders.show', row.id)" class="font-mono text-xs font-medium text-text-primary hover:text-brand">{{ row.order_number }}</Link>
+                    <p v-if="row.channel_order_number" class="mt-1 text-xs text-text-secondary">{{ t('orders.channelOrderNumber') }}: {{ row.channel_order_number }}</p>
                 </template>
                 <template #cell-customer_name="{ row }">
                     <div class="flex flex-col">
                         <span class="text-text-primary">{{ row.customer_name }}</span>
-                        <span v-if="row.customer_email" class="text-xs text-text-tertiary">{{ row.customer_email }}</span>
+                        <span v-if="row.customer_email" class="truncate-fluid text-xs text-text-tertiary" :title="row.customer_email">{{ row.customer_email }}</span>
                     </div>
                 </template>
                 <template #cell-items="{ row }">
@@ -219,47 +228,56 @@ const selectClass =
                     </div>
                 </template>
                 <template #empty>
-                    <div class="flex flex-col items-center gap-3 py-10">
-                        <ShoppingCart :size="22" class="text-text-tertiary" />
-                        <p class="text-sm text-text-tertiary">{{ t('orders.noOrdersFound') }}</p>
-                        <Button v-if="canVisit('orders.create')" variant="default" size="sm" as="Link" :href="route('orders.create')">
-                            <Plus :size="14" />
-                            {{ t('orders.createFirstOrder') }}
-                        </Button>
+                    <EmptyState
+                        :icon="IconOrders"
+                        :title="t('orders.noOrdersFound')"
+                        :filtered="Boolean(filters?.search || filters?.status || filters?.source || filters?.payment_status)"
+                        @clear="clearFilters"
+                    >
+                        <template #actions>
+                            <Button v-if="canVisit('orders.create')" variant="default" size="md" as="Link" :href="route('orders.create')">
+                                <Plus :size="14" />
+                                {{ t('orders.createFirstOrder') }}
+                            </Button>
+                        </template>
+                    </EmptyState>
+                </template>
+
+                <template #footer>
+                    <div v-if="orders.data.length > 0" class="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row table-pagination">
+                        <p class="text-xs text-text-tertiary">
+                            {{ t('common.showing') }} <span class="font-medium text-text-secondary">{{ orders.from }}</span>
+                            {{ t('common.to') }} <span class="font-medium text-text-secondary">{{ orders.to }}</span>
+                            {{ t('common.of') }} <span class="font-medium text-text-secondary">{{ orders.total }}</span> {{ t('common.results') }}
+                        </p>
+                        <nav class="inline-flex items-center gap-1">
+                            <template v-for="link in orders.links" :key="link.label">
+                                <Link
+                                    v-if="link.url"
+                                    :href="link.url"
+                                    :class="[
+                                        'inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2.5 text-xs font-medium transition-colors',
+                                        link.active
+                                            ? 'border-brand bg-brand-solid text-brand-solid-foreground'
+                                            : 'border-border-subtle bg-surface-canvas text-text-secondary hover:bg-surface-overlay',
+                                    ]"
+                                    v-html="link.label"
+                                />
+                                <span role="link" aria-disabled="true" v-else class="inline-flex h-8 min-w-8 cursor-not-allowed items-center justify-center rounded-md border border-border-subtle px-2.5 text-xs text-text-tertiary" v-html="link.label" />
+                            </template>
+                        </nav>
                     </div>
                 </template>
-            </DataTable>
+        </DataTable>
 
             <!-- Pagination -->
-            <div v-if="orders.data.length > 0" class="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
-                <p class="text-xs text-text-tertiary">
-                    {{ t('common.showing') }} <span class="font-medium text-text-secondary">{{ orders.from }}</span>
-                    {{ t('common.to') }} <span class="font-medium text-text-secondary">{{ orders.to }}</span>
-                    {{ t('common.of') }} <span class="font-medium text-text-secondary">{{ orders.total }}</span> {{ t('common.results') }}
-                </p>
-                <nav class="inline-flex items-center gap-1">
-                    <template v-for="link in orders.links" :key="link.label">
-                        <Link
-                            v-if="link.url"
-                            :href="link.url"
-                            :class="[
-                                'inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2.5 text-xs font-medium transition-colors',
-                                link.active
-                                    ? 'border-brand bg-brand text-brand-foreground'
-                                    : 'border-border-subtle bg-surface-canvas text-text-secondary hover:bg-surface-overlay',
-                            ]"
-                            v-html="link.label"
-                        />
-                        <span v-else class="inline-flex h-8 min-w-8 cursor-not-allowed items-center justify-center rounded-md border border-border-subtle px-2.5 text-xs text-text-tertiary opacity-50" v-html="link.label" />
-                    </template>
-                </nav>
-            </div>
+
         </div>
 
         <PluginSlot slot="footer" :components="pluginComponents?.footer" />
 
         <!-- Mark pre-tracking orders paid -->
-        <Teleport to="body">
+        <DialogSurface :show="!!(showMarkPaidModal)" @close="showMarkPaidModal = false">
             <div v-if="showMarkPaidModal" class="fixed inset-0 z-50 flex items-center justify-center" @click="showMarkPaidModal = false">
                 <div class="fixed inset-0 bg-black/50"></div>
 
@@ -287,6 +305,6 @@ const selectClass =
                     </div>
                 </form>
             </div>
-        </Teleport>
+        </DialogSurface>
     </AppLayout>
 </template>

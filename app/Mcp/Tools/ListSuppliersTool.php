@@ -6,6 +6,8 @@ namespace App\Mcp\Tools;
 
 use App\Mcp\Concerns\AuthenticatesMcpRequest;
 use App\Models\Inventory\Supplier;
+use App\Support\PageSize;
+use App\Support\Search;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -26,7 +28,7 @@ class ListSuppliersTool extends Tool
         return [
             'search' => $schema->string()->description('Substring of name or code.'),
             'is_active' => $schema->boolean()->description('Restrict to active or inactive.'),
-            'limit' => $schema->integer()->description('Max results (default 50, max 200).'),
+            'limit' => $schema->integer()->min(1)->max(200)->description('Max results (default 50, max 200).'),
         ];
     }
 
@@ -39,13 +41,13 @@ class ListSuppliersTool extends Tool
             'search' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $limit = min((int) ($request->get('limit') ?? 50), 200);
+        $limit = PageSize::resolve($request->get('limit'), 50, 200);
 
         $suppliers = Supplier::query()
             ->where('organization_id', $this->organizationId())
             ->when($request->get('search'), function ($q, $search) {
                 $q->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%");
+                    Search::apply($q, ['name', 'code'], $search);
                 });
             })
             ->when($request->get('is_active') !== null, fn ($q) => $q->where('is_active', (bool) $request->get('is_active')))

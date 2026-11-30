@@ -1,4 +1,5 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -11,7 +12,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import { formatDateValue } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
-import { ArrowLeft, Pencil, Trash2, Database, Columns3, Rows3, FileSpreadsheet } from 'lucide-vue-next';
+import { ArrowLeft, Pencil, Trash2, Database, Columns3, Rows3, FileSpreadsheet } from '@lucide/vue';
 
 const { t } = useI18n();
 
@@ -59,7 +60,7 @@ const formatValue = (value, col) => {
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('reports.builder.index')" class="text-text-tertiary hover:text-text-primary">{{ t('reports.title') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -141,9 +142,9 @@ const formatValue = (value, col) => {
 
         <!-- Results -->
         <Card :padded="false" class="mt-4">
-            <div class="flex items-center justify-between px-5 pt-5">
-                <h3 class="text-sm font-semibold text-text-primary">{{ report.name }}</h3>
-                <span class="text-xs text-text-tertiary">{{ data.length }} {{ t('reportBuilder.rowsLabel') }}</span>
+            <div class="flex min-w-0 items-start justify-between gap-3 px-5 pt-5">
+                <h3 class="min-w-0 flex-1 text-sm font-semibold text-text-primary [overflow-wrap:anywhere]">{{ report.name }}</h3>
+                <span class="shrink-0 text-xs text-text-tertiary">{{ data.length }} {{ t('reportBuilder.rowsLabel') }}</span>
             </div>
             <div class="p-5">
                 <!-- Empty state -->
@@ -154,15 +155,15 @@ const formatValue = (value, col) => {
                 </div>
 
                 <!-- Results table -->
-                <div v-else class="w-full overflow-x-auto rounded-lg border border-border-subtle">
+                <TableViewport v-else class="w-full overflow-x-auto rounded-lg border border-border-subtle">
                     <table class="min-w-full">
                         <thead>
                             <tr class="border-b border-border-subtle">
-                                <th class="w-12 px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary">#</th>
+                                <th class="w-12 px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary">#</th>
                                 <th
                                     v-for="col in report.columns"
                                     :key="col"
-                                    class="whitespace-nowrap px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary"
+                                    class="whitespace-nowrap px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary"
                                 >
                                     {{ columnLabels[col] || col }}
                                 </th>
@@ -185,7 +186,7 @@ const formatValue = (value, col) => {
                             </tr>
                         </tbody>
                     </table>
-                </div>
+                </TableViewport>
             </div>
         </Card>
     </AppLayout>

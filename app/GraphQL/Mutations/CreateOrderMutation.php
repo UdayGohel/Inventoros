@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\GraphQL\Mutations;
 
+use App\Exceptions\BusinessRuleException;
 use App\Exceptions\InsufficientStockException;
 use App\Exceptions\InvalidOrderItemException;
 use App\GraphQL\Concerns\RequiresPermissions;
 use App\Services\OrderService;
-use Closure;
 use GraphQL\Error\Error;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
@@ -105,7 +105,17 @@ class CreateOrderMutation extends Mutation
         ];
     }
 
-    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo, Closure $getSelectFields)
+    /**
+     * Bound the line count, as on purchase orders and transfers.
+     */
+    protected function rules(array $args = []): array
+    {
+        return [
+            'items' => ['required', 'array', 'min:1', 'max:500'],
+        ];
+    }
+
+    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo)
     {
         $user = auth()->user();
 
@@ -123,6 +133,10 @@ class CreateOrderMutation extends Mutation
             // web/REST/MCP surfaces.
             $order = app(OrderService::class)->create($args, $user, $args['source'] ?? 'graphql');
         } catch (InsufficientStockException|InvalidOrderItemException $e) {
+            throw new Error($e->getMessage());
+        } catch (BusinessRuleException $e) {
+            // Other refusals with safe messages, such as an order on
+            // backorder or waiting for approval being created as shipped.
             throw new Error($e->getMessage());
         } catch (ValidationException $e) {
             // Discount problems found while pricing the order.

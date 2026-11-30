@@ -2,7 +2,7 @@
 import { ref, watch, onBeforeUnmount } from 'vue';
 import axios from 'axios';
 import { useI18n } from 'vue-i18n';
-import { Search, UserRound, X } from 'lucide-vue-next';
+import { Search, UserRound, X } from '@lucide/vue';
 
 /**
  * Searchable picker over the organization's saved customers for the order
@@ -83,7 +83,7 @@ const onKeydown = (event) => {
     }
 };
 
-const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface-canvas pl-9 pr-3 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring';
+const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface-canvas ps-9 pe-3 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring';
 </script>
 
 <template>
@@ -96,7 +96,7 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
         >
             <div class="flex min-w-0 items-center gap-2">
                 <UserRound :size="16" class="shrink-0 text-text-tertiary" />
-                <p class="truncate text-sm text-text-primary">{{ t('orders.create.linkedCustomer', { name: props.selected.name }) }}</p>
+                <p class="truncate text-sm text-text-primary" :title="t('orders.create.linkedCustomer', { name: props.selected.name })">{{ t('orders.create.linkedCustomer', { name: props.selected.name }) }}</p>
             </div>
             <button
                 type="button"
@@ -108,7 +108,7 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
         </div>
 
         <div v-else class="relative">
-            <Search :size="14" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
+            <Search :size="14" class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
             <input
                 id="customer_search"
                 v-model="query"

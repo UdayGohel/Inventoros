@@ -7,6 +7,7 @@ namespace App\Models\Inventory;
 use App\Models\Auth\Organization;
 use App\Models\Concerns\BelongsToOrganization;
 use App\Models\Purchasing\PurchaseOrder;
+use App\Support\Search;
 use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -91,6 +92,23 @@ class Supplier extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        // A supplier without a currency bills in its organization's currency,
+        // on every surface (web, API, GraphQL, MCP, imports) and on updates
+        // that clear it, while an explicitly selected currency is kept.
+        // "creating" rather than "saving": the organization is filled in by
+        // a creating hook, and saving hooks run before it.
+        $defaultCurrency = function (Supplier $record): void {
+            $record->currency = filled($record->currency)
+                ? strtoupper(trim((string) $record->currency))
+                : Organization::currencyFor($record->organization_id === null ? null : (int) $record->organization_id);
+        };
+
+        static::creating($defaultCurrency);
+        static::updating($defaultCurrency);
+    }
+
     /**
      * Get the organization that owns the supplier.
      *
@@ -110,7 +128,7 @@ class Supplier extends Model
     {
         return $this->belongsToMany(Product::class, 'product_supplier')
             ->using(ProductSupplier::class)
-            ->withPivot(['id', 'cost_price', 'supplier_sku', 'lead_time_days', 'minimum_order_quantity', 'is_primary'])
+            ->withPivot(['id', 'cost_price', 'cost_currency', 'supplier_sku', 'lead_time_days', 'minimum_order_quantity', 'is_primary'])
             ->withTimestamps();
     }
 
@@ -172,10 +190,7 @@ class Supplier extends Model
     public function scopeSearch($query, $term)
     {
         return $query->where(function ($q) use ($term) {
-            $q->where('name', 'like', "%{$term}%")
-                ->orWhere('code', 'like', "%{$term}%")
-                ->orWhere('email', 'like', "%{$term}%")
-                ->orWhere('contact_name', 'like', "%{$term}%");
+            Search::apply($q, ['name', 'code', 'email', 'contact_name'], $term);
         });
     }
 

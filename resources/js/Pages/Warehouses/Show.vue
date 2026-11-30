@@ -1,4 +1,5 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import PluginSlot from '@/Components/PluginSlot.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
@@ -9,7 +10,7 @@ import StatTile from '@/Components/ui/StatTile.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import { usePermissions } from '@/composables/usePermissions';
-import { Pencil, ArrowLeft, MapPin, Boxes, Users, Trash2, Star, Gauge } from 'lucide-vue-next';
+import { Pencil, ArrowLeft, MapPin, Boxes, Users, Trash2, Star, Gauge } from '@lucide/vue';
 
 const { t } = useI18n();
 const { hasPermission } = usePermissions();
@@ -34,7 +35,7 @@ const deleteWarehouse = () => {
     }
 };
 
-const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary';
+const thClass = 'px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary';
 </script>
 
 <template>
@@ -43,7 +44,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('warehouses.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('warehouses.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('warehouses.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.warehouses') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -115,9 +116,9 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
             </StatTile>
         </section>
 
-        <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
             <!-- Main Info -->
-            <div class="space-y-4 lg:col-span-2">
+            <div class="space-y-4 xl:col-span-2">
                 <!-- Warehouse Details -->
                 <Card :padded="false">
                     <div class="px-5 pt-5"><h3 class="text-sm font-semibold text-text-primary">{{ t('warehouses.show.details') }}</h3></div>
@@ -130,7 +131,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                             <div>
                                 <dt class="text-xs text-text-tertiary">{{ t('warehouses.fields.email') }}</dt>
                                 <dd class="mt-1 text-sm text-text-primary">
-                                    <a v-if="warehouse.email" :href="`mailto:${warehouse.email}`" class="text-brand hover:underline">
+                                    <a v-if="warehouse.email" :href="`mailto:${warehouse.email}`" class="truncate-fluid text-brand hover:underline" :title="warehouse.email">
                                         {{ warehouse.email }}
                                     </a>
                                     <span v-else>-</span>
@@ -184,7 +185,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                 <Card :padded="false">
                     <div class="px-5 pt-5"><h3 class="text-sm font-semibold text-text-primary">{{ t('warehouses.show.locationsCount', { count: locations?.length || 0 }) }}</h3></div>
                     <div class="p-5">
-                        <div v-if="locations && locations.length > 0" class="w-full overflow-x-auto rounded-lg border border-border-subtle">
+                        <TableViewport v-if="locations && locations.length > 0" class="w-full overflow-x-auto rounded-lg border border-border-subtle">
                             <table class="w-full text-sm">
                                 <thead>
                                     <tr class="border-b border-border-subtle">
@@ -225,7 +226,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                                     </tr>
                                 </tbody>
                             </table>
-                        </div>
+                        </TableViewport>
                         <div v-else class="flex flex-col items-center gap-2 py-8 text-center">
                             <MapPin :size="22" class="text-text-tertiary" />
                             <p class="text-sm text-text-tertiary">{{ t('warehouses.show.noLocations') }}</p>

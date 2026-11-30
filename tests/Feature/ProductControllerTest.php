@@ -291,6 +291,16 @@ class ProductControllerTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_create_product_type_preset_is_allowed_and_defaults_safely(): void
+    {
+        foreach (['assembly' => 'assembly', 'kit' => 'kit', 'unsupported' => 'standard'] as $requested => $expected) {
+            $this->actingAs($this->admin)->get(route('products.create', ['type' => $requested]))
+                ->assertOk()->assertInertia(fn ($page) => $page->where('initialType', $expected));
+        }
+        $this->actingAs($this->admin)->get(route('products.create', ['type' => ['assembly']]))
+            ->assertOk()->assertInertia(fn ($page) => $page->where('initialType', 'standard'));
+    }
+
     public function test_view_only_user_cannot_view_create_product_form(): void
     {
         $response = $this->actingAs($this->viewOnlyUser)
@@ -584,6 +594,39 @@ class ProductControllerTest extends TestCase
             'price' => 199.99,
             'stock' => $product->stock,
         ]);
+    }
+
+    public function test_save_and_view_returns_to_the_product_page(): void
+    {
+        $product = $this->createProduct(['name' => 'Original Name']);
+
+        $response = $this->actingAs($this->admin)
+            ->put(route('products.update', $product), [
+                'sku' => $product->sku,
+                'name' => 'Viewed Name',
+                'price' => 19.99,
+                'min_stock' => 5,
+                'redirect_to' => 'show',
+            ]);
+
+        $response->assertRedirect(route('products.show', $product));
+        $response->assertSessionHas('success', 'Product updated successfully.');
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'name' => 'Viewed Name']);
+    }
+
+    public function test_unknown_redirect_target_falls_back_to_the_product_list(): void
+    {
+        $product = $this->createProduct();
+
+        $this->actingAs($this->admin)
+            ->put(route('products.update', $product), [
+                'sku' => $product->sku,
+                'name' => $product->name,
+                'price' => 10,
+                'min_stock' => 0,
+                'redirect_to' => 'https://example.com',
+            ])
+            ->assertRedirect(route('products.index'));
     }
 
     public function test_member_can_update_product(): void

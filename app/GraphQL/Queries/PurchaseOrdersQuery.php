@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\GraphQL\Queries;
 
 use App\GraphQL\Concerns\RequiresPermissions;
+use App\GraphQL\Support\ListResourceLimits;
 use App\Models\Purchasing\PurchaseOrder;
-use Closure;
+use App\Support\ListSortColumns;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Validation\Rule;
 use Rebing\GraphQL\Support\Facades\GraphQL;
 use Rebing\GraphQL\Support\Query;
 
@@ -53,11 +55,13 @@ class PurchaseOrdersQuery extends Query
             ],
             'sort_by' => [
                 'type' => Type::string(),
-                'description' => 'Sort field (default: created_at)',
+                'rules' => ['nullable', 'string', Rule::in(ListSortColumns::PURCHASE_ORDERS)],
+                'description' => 'Sort field: '.implode(', ', ListSortColumns::PURCHASE_ORDERS).' (default: created_at)',
             ],
             'sort_dir' => [
                 'type' => Type::string(),
-                'description' => 'Sort direction: asc or desc (default: desc)',
+                'rules' => ['nullable', 'string', ListSortColumns::DIRECTION_RULE],
+                'description' => 'Sort direction: asc or desc, in any case (default: desc)',
             ],
             'limit' => [
                 'type' => Type::int(),
@@ -66,7 +70,7 @@ class PurchaseOrdersQuery extends Query
         ];
     }
 
-    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo, Closure $getSelectFields)
+    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo)
     {
         // Read authorization: mirror the REST route's permission gate.
         // GraphQL previously enforced none, so any authenticated user could
@@ -78,7 +82,7 @@ class PurchaseOrdersQuery extends Query
         $user = auth()->user();
         $organizationId = $user->organization_id;
 
-        $query = PurchaseOrder::with(['supplier', 'items'])
+        $query = PurchaseOrder::with(['supplier', ...ListResourceLimits::eager('items')])
             ->forOrganization($organizationId);
 
         if (! empty($args['search'])) {
@@ -97,7 +101,7 @@ class PurchaseOrdersQuery extends Query
         $sortDir = $args['sort_dir'] ?? 'desc';
         $query->orderBy($sortBy, $sortDir);
 
-        $limit = min($args['limit'] ?? 50, 100);
+        $limit = max(0, min($args['limit'] ?? 50, 100));
 
         return $query->limit($limit)->get();
     }

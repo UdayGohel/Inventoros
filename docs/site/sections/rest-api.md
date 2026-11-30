@@ -56,7 +56,7 @@ Routes are guarded by `api.permission:` middleware, one permission per verb (rea
 - Returns: `manage_returns`
 - Stock transfers: `transfer_stock`
 - Stock audits: `view_stock_audits` or `manage_stock_audits` to read, `create_stock_audits` to create, `manage_stock_audits` to start, count and complete
-- Suppliers and purchase orders: `view_suppliers`, `create_suppliers`, `edit_suppliers`, `delete_suppliers`, `view_purchase_orders`, `create_purchase_orders`, `edit_purchase_orders`, `delete_purchase_orders`, `receive_purchase_orders`
+- Suppliers and purchase orders: `view_suppliers`, `create_suppliers`, `edit_suppliers`, `delete_suppliers`, `view_purchase_orders`, `create_purchase_orders`, `edit_purchase_orders`, `delete_purchase_orders`, `receive_purchase_orders`, `override_purchase_order_exchange_rate`
 - Warehouses: `view_warehouses`, `create_warehouses`, `edit_warehouses`, `delete_warehouses`
 - Approvals: deciding needs the matching `approve_purchase_orders`, `approve_stock_adjustments`, `approve_stock_transfers` or `approve_orders`
 - Users: `view_users`, `create_users`, `edit_users`; webhooks: `manage_organization`
@@ -90,7 +90,7 @@ Two query params apply to every paginated list endpoint:
 
 Most lists also accept `search`, `sort_by`, and `sort_dir` (`asc` or `desc`, default `desc`).
 
-A few lists differ. `GET /warehouses` and `GET /work-orders` return Laravel's plain paginator, with `current_page`, `per_page`, `total` and the page links at the top level next to `data`. `GET /shipments` and `GET /orders/{id}/shipments` return `data` with a short `meta` (`current_page`, `per_page`, `total`, `last_page`) and no `links`. Small nested lists (product options, variants and components, order payments, approvals, permission sets, saved reports) are not paginated.
+A few lists differ. `GET /warehouses` and `GET /work-orders` return Laravel's plain paginator, with `current_page`, `per_page`, `total` and the page links at the top level next to `data`. `GET /shipments` and `GET /orders/{id}/shipments` return `data` with a short `meta` (`current_page`, `per_page`, `total`, `last_page`) and no `links`. Small nested lists (product options, variants and components, order payments, approvals, permission sets) are not paginated. `GET /reports` (saved reports) is paginated like the other lists, with `data`, `links` and `meta`.
 
 ## Error envelope
 
@@ -120,8 +120,11 @@ All paths are relative to `/api/v1`. See the OpenAPI spec for full schemas:
 - Shipments: `GET /shipments`, `GET /shipments/{id}`, `GET /orders/{id}/shipments`, create with `POST /orders/{id}/shipments` (manual or EasyPost), then `rates`, `buy-label`, `void-label`, `ship` (`view_shipments` / `create_shipments`; see [Shipping & Carriers](shipping))
 - Stock Adjustments: list, show, and record signed deltas with a `type` (`manual`, `count`, `damage`, `return`, `transfer`) and an optional reason. When the organization's approval rules cover an adjustment it is held for approval and the response is `202` with `status: "pending_approval"`
 - Stock Audits: list, show, create, `start`, `items/{item}/count`, `complete` (books recount adjustments)
+- Delayed audit counts: send the item's `count_revision` as `expected_revision` to the count endpoint. A changed count returns HTTP `409` with `error: "stale_count"`; fetch and review the latest evidence before retrying. Omitting the token retains the existing unconditional write behavior.
 - Suppliers: CRUD
-- Purchase Orders: CRUD plus `send`, `receive`, `cancel` and `submit-for-approval`
+- Purchase Orders: CRUD plus `send`, `mark-sent`, `receive`, `cancel` and `submit-for-approval`. `send` emails the PO to the supplier; `mark-sent` moves a draft to sent without emailing anyone, for orders placed another way. Both refuse a draft that still needs approval. Create, update and receive accept at most 500 `items` per request. A purchase order created in the web app with more than 500 lines cannot have all its lines replaced or received in one API call; receive it in batches of up to 500 lines, or edit it in the web app.
+- Purchase orders in a currency other than the organization's carry an exchange rate snapshot (`exchange_rate`, `exchange_rate_from`, `exchange_rate_to`, `exchange_rate_provider`, `exchange_rate_effective_date`, `exchange_rate_retrieved_at`, `exchange_rate_source`, `exchange_rate_set_by`, `exchange_rate_locked_at`) and `converted_subtotal`, `converted_tax`, `converted_shipping`, `converted_total`; every PO also returns `organization_currency` and `organization_currency_total`. The same fields are on the GraphQL `PurchaseOrder` type. Create and update accept an optional `exchange_rate_mode` (`auto`, `manual`, `confirm`) and `exchange_rate`; `manual` and `confirm` need `override_purchase_order_exchange_rate`. See [Exchange rates](#exchange-rates).
+- Purchase order lines accept `tax_rate` (a percent such as `27` or `5`) or, without a rate, a `tax` amount, with the same rules as sales order lines: the server computes a rated line's tax on its net (quantity x unit cost; unit costs are always net), rounding each rate's tax once to the cent, and ignores any `tax` sent with the rate. A line is never taxed from the product's `tax_rate` unless you send it. On update, a line with an `id` that sends neither `tax_rate` nor `tax` keeps its rate or amount. The PO's `tax` is the line taxes plus the PO-level `tax`; a non-zero PO-level `tax` alongside any rated line is a `422` on `tax`. Shipping is never taxed. Responses carry each line's `tax_rate` and `tax` (`total` is subtotal plus tax) and, with lines loaded, the PO's `tax_breakdown` per rate with the amounts in the organization currency. GraphQL `PurchaseOrderItemInput` and `PurchaseOrderItem` have `tax_rate` (and the input `tax`).
 - Approvals: `GET /approvals` (what the caller may decide), `GET /approvals/mine` (the caller's own requests), and `POST /approvals/{type}/{id}/approve` or `/reject` for a `purchase_order`, `stock_adjustment`, `stock_transfer` or `sales_order` (needs the matching `approve_*` permission; rejecting needs notes)
 - Work Orders: list, show, create, then `start`, `complete`, `cancel`, and delete while draft or cancelled. Variants, serial and batch allocation, tracked output and kits are described in the Work Orders section
 - Webhooks: CRUD, `regenerate-secret` and `deliveries`. The signing secret is returned only on create and regenerate
@@ -161,6 +164,8 @@ curl -X POST "${APP_URL}/api/v1/orders" \
 ```
 
 Discounts are optional. Each line may carry `discount_type` (`percent` or `fixed`) and `discount_value`, and so may the order. A line discount comes off that line's quantity times unit price; the order discount then comes off the merchandise net of line discounts. Discounts are applied before tax and never reduce tax or shipping, so the tax you send should be computed on the discounted amounts. The response's `discount_amount` is the whole discount, so `subtotal - discount_amount + tax + shipping = total`. A discount larger than the amount it applies to, or a percentage over 100, is a `422`.
+
+Line tax can be sent as an amount (`tax`) or as a rate (`tax_rate`, a percent such as `27` or `5.5`). With a rate the server computes the tax: the line's taxable amount is its net after its own discount, less its share of the order discount (shared across all lines in proportion to their nets), the tax for each rate is rounded once to the cent and split back across that rate's lines, and any `tax` sent with the rate is ignored. A line without a rate keeps the amount you send, exactly as before, and a line is never taxed from the product's own `tax_rate` unless you send it. The order's `tax` is the sum of its line taxes; responses carry each line's `tax_rate` and `net_amount` and the order's `tax_breakdown` per rate.
 
 An order is in the organization's currency unless you send `currency`. A line without `unit_price` is priced in the order's currency: the product's own price when the order is in the product's currency, otherwise the product's price for that currency (the per-currency prices on the product; a variant with a price of its own has none). If the product has no price in the order's currency the line is a `422` on `items.N.unit_price`; send a `unit_price` for it.
 
@@ -266,6 +271,16 @@ curl -X PATCH "${APP_URL}/api/v1/returns/17/items" \
 
 Subscribe a URL to any of these events under **Settings > Webhooks** or with `POST /api/v1/webhooks`. Each delivery is signed with HMAC-SHA256 of the request body using the webhook's secret, sent in the `X-Webhook-Signature` header (alongside `X-Webhook-Event` and `X-Webhook-Delivery`), and fires only after the change is committed. Active plugins can register events of their own.
 
+Delivery requires the PHP cURL extension with libcurl 7.59 or newer and direct
+outbound access to a public HTTP/HTTPS receiver. Each attempt validates the
+receiver's DNS addresses and pins that answer for its connection, while keeping
+the original hostname for TLS certificate verification. Private, reserved and
+multicast destinations are rejected. Redirects and environment HTTP proxies are
+disabled for webhook delivery so they cannot bypass the checked destination.
+An empty DNS answer fails the attempt in every environment; the normal retry
+policy applies. Local testing should use HTTP fakes and an injected
+`PublicHostResolver`, rather than an internal receiver or permissive DNS fallback.
+
 | Group | Events |
 | --- | --- |
 | Product | `product.created`, `product.updated`, `product.deleted`, `product.low_stock`, `product.out_of_stock` |
@@ -280,17 +295,49 @@ Subscribe a URL to any of these events under **Settings > Webhooks** or with `PO
 | Work order | `work_order.completed` |
 | Stock audit | `stock_audit.completed` |
 
+### Verifying deliveries and refusing replays
+
+Every delivery attempt also carries:
+
+| Header | Value |
+| --- | --- |
+| `X-Webhook-Timestamp` | Unix time in seconds when this attempt was signed. Each retry gets a new one. |
+| `X-Webhook-Signature-V2` | Hex HMAC-SHA256 of `{timestamp}.{body}`: the `X-Webhook-Timestamp` value, a literal `.`, then the raw request body, keyed with the webhook's secret. |
+
+`X-Webhook-Signature` is unchanged (HMAC-SHA256 of the body alone), so existing receivers keep working. It does not cover a time, so a captured delivery would still verify if sent again. To refuse replays, verify the V2 signature instead:
+
+1. Read the raw request body before any JSON parsing.
+2. Reject the request if `X-Webhook-Timestamp` is not an integer or is more than 5 minutes from your clock.
+3. Compute `HMAC-SHA256(secret, timestamp + "." + body)` as lowercase hex and compare it with `X-Webhook-Signature-V2` in constant time.
+4. Optionally remember `X-Webhook-Delivery` ids seen within the window and ignore repeats. Retries of one delivery share its id.
+
+```php
+$body = file_get_contents('php://input');
+$timestamp = $_SERVER['HTTP_X_WEBHOOK_TIMESTAMP'] ?? '';
+$signature = $_SERVER['HTTP_X_WEBHOOK_SIGNATURE_V2'] ?? '';
+
+$fresh = ctype_digit($timestamp) && abs(time() - (int) $timestamp) <= 300;
+$expected = hash_hmac('sha256', $timestamp.'.'.$body, $secret);
+
+if (! $fresh || ! hash_equals($expected, $signature)) {
+    http_response_code(401);
+    exit;
+}
+```
+
 ## GraphQL
 
-The same data is available via GraphQL at `POST /graphql` (`GET` is accepted too), powered by `rebing/graphql-laravel`. Authentication is the same Sanctum bearer token. Use any GraphQL client (Apollo, urql, graphql-request, and so on).
+The same data is available via GraphQL at `POST /graphql` (`GET` is accepted too, for queries only; a mutation sent over `GET` is refused), powered by `rebing/graphql-laravel`. Authentication is the same Sanctum bearer token. Use any GraphQL client (Apollo, urql, graphql-request, and so on).
 
 Queries: `products`, `product`, `orders`, `order`, `suppliers`, `supplier`, `purchaseOrders`, `purchaseOrder`, `stockAdjustments`, `locations`, `categories`, `customers`, `customer`, `returnOrders`, `returnOrder`, `stockTransfers`, `stockTransfer`, `users`, `user`, `productVariants`, `shipments` and `pendingApprovals`.
 
 Users are read-only over GraphQL. Orders carry their `shipments`, and their `payments`, `amount_paid`, `balance_due` and `payment_status` when the user and token hold `view_payments`.
 
-Mutations: `createProduct`, `updateProduct`, `deleteProduct`, `createOrder`, `updateOrder`, `createStockAdjustment`, `requestStockAdjustmentApproval`, `createSupplier`, `updateSupplier`, `createCustomer`, `updateCustomer`, `createReturnOrder`, `approveReturnOrder`, `receiveReturnOrder`, `createStockTransfer`, `completeStockTransfer`, `createPurchaseOrder`, `updatePurchaseOrder`, `receivePurchaseOrder` and `decideApproval`.
+Mutations: `createProduct`, `updateProduct`, `deleteProduct`, `createOrder`, `updateOrder`, `createStockAdjustment`, `requestStockAdjustmentApproval`, `createSupplier`, `updateSupplier`, `createCustomer`, `updateCustomer`, `createReturnOrder`, `approveReturnOrder`, `receiveReturnOrder`, `createStockTransfer`, `completeStockTransfer`, `transitionStockTransfer`, `createPurchaseOrder`, `updatePurchaseOrder`, `receivePurchaseOrder` and `decideApproval`.
 
 Every field is gated like the matching REST route: the user must hold the permission and the token must allow it, so a scoped token is enforced the same way over GraphQL. Mutations call the same services as the web app and REST API, so a return received or a transfer completed over GraphQL restocks and moves bins exactly as it would anywhere else. List queries accept `limit` (default 50, max 100), except `pendingApprovals`, which takes none. The endpoint shares the REST rate limit of 60 requests per minute.
+
+A mutation operation may contain at most 10 root fields, aliases included (`GRAPHQL_MUTATION_MAX_ROOT_FIELDS`); split larger batches across requests. An order takes at most 500 lines, over REST and GraphQL alike, the same as purchase orders, transfers and returns.
 
 ```bash
 curl -X POST "${APP_URL}/graphql" \

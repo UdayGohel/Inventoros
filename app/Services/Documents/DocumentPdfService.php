@@ -6,6 +6,8 @@ namespace App\Services\Documents;
 
 use App\Models\Order\Order;
 use App\Models\Purchasing\PurchaseOrder;
+use App\Services\ExchangeRates\ExchangeRateProviderRegistry;
+use App\Support\Money;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DomPdf;
 
@@ -21,14 +23,45 @@ class DocumentPdfService
 
     public function purchaseOrder(PurchaseOrder $purchaseOrder): DomPdf
     {
+        return Pdf::loadView('pdf.purchase-order-invoice', $this->purchaseOrderViewData($purchaseOrder));
+    }
+
+    /**
+     * The data the purchase order PDF renders.
+     *
+     * @return array<string, mixed>
+     */
+    public function purchaseOrderViewData(PurchaseOrder $purchaseOrder): array
+    {
         $purchaseOrder->loadMissing(['items', 'organization', 'supplier']);
 
-        return Pdf::loadView('pdf.purchase-order-invoice', [
+        return [
             'purchaseOrder' => $purchaseOrder,
             'organization' => $purchaseOrder->organization,
             'supplier' => $purchaseOrder->supplier,
             'generatedDate' => now()->format('F j, Y'),
-        ]);
+            'exchangeRateSource' => self::exchangeRateSource($purchaseOrder),
+            // Lines carry their own tax (by rate or as an amount): the lines
+            // show net, tax and gross, and the totals list the tax per rate.
+            'showLineTax' => $purchaseOrder->items->contains(fn ($item) => $item->tax_rate !== null || ! Money::isZero($item->tax)),
+            'hasLineTaxRates' => $purchaseOrder->hasLineTaxRates(),
+            'taxBreakdown' => $purchaseOrder->taxBreakdown(),
+        ];
+    }
+
+    /**
+     * Where the PO's exchange rate came from, for the PDF.
+     */
+    public static function exchangeRateSource(PurchaseOrder $purchaseOrder): string
+    {
+        $provider = app(ExchangeRateProviderRegistry::class)->nameFor($purchaseOrder->exchange_rate_provider);
+
+        return match ($purchaseOrder->exchange_rate_source) {
+            PurchaseOrder::RATE_SOURCE_MANUAL => 'Entered manually',
+            PurchaseOrder::RATE_SOURCE_CONFIRMED => ($provider ?? 'Provider').' rate, confirmed manually',
+            PurchaseOrder::RATE_SOURCE_FALLBACK => ($provider ?? 'Provider').' (fallback provider)',
+            default => $provider ?? '',
+        };
     }
 
     public function purchaseOrderFilename(PurchaseOrder $purchaseOrder): string
@@ -43,10 +76,24 @@ class DocumentPdfService
      * The customer portal variant leaves payment references off: they are
      * staff-entered (transaction ids, cheque or bank references) and not
      * meant for the customer's self-service copy.
+     *
+     * $showPayments false leaves the payment rows, amount paid and balance
+     * due off entirely: the staff copy for a user without view_payments.
      */
-    public function orderInvoice(Order $order, bool $forCustomerPortal = false): DomPdf
+    public function orderInvoice(Order $order, bool $forCustomerPortal = false, bool $showPayments = true): DomPdf
     {
-        return Pdf::loadView('pdf.invoice', $this->orderInvoiceViewData($order, $forCustomerPortal));
+        // Issued plugin documents must not silently fall back to a different,
+        // mutable invoice when their renderer is unavailable or deactivated.
+        $provider = $order->metadata['invoice_document_provider'] ?? null;
+        if (is_string($provider) && $provider !== '') {
+            $document = apply_filters('order_invoice_document', null, $provider, $order, $forCustomerPortal);
+            abort_unless(is_array($document) && isset($document['view'], $document['data']), 409,
+                'The plugin used to issue this invoice must be active before it can be downloaded or emailed.');
+
+            return Pdf::loadView($document['view'], $document['data']);
+        }
+
+        return Pdf::loadView('pdf.invoice', $this->orderInvoiceViewData($order, $forCustomerPortal, $showPayments));
     }
 
     /**
@@ -56,7 +103,7 @@ class DocumentPdfService
      *
      * @return array<string, mixed>
      */
-    public function orderInvoiceViewData(Order $order, bool $forCustomerPortal = false): array
+    public function orderInvoiceViewData(Order $order, bool $forCustomerPortal = false, bool $showPayments = true): array
     {
         $this->invoiceNumbers->ensureAssigned($order);
 
@@ -69,9 +116,17 @@ class DocumentPdfService
             'generatedDate' => now()->format('F j, Y'),
             'lineDiscountTotal' => $order->lineDiscountTotal(),
             'orderDiscountAmount' => $order->orderDiscountAmount(),
-            'payments' => $order->payments()->withoutGlobalScopes()->active()->orderBy('paid_at')->orderBy('id')->get(),
+            // Lines carry their own tax (by rate or as an amount): the lines
+            // show net, tax and gross, and the totals list the tax per rate.
+            'showLineTax' => $order->items->contains(fn ($item) => $item->tax_rate !== null || ! Money::isZero($item->tax)),
+            'hasLineTaxRates' => $order->hasLineTaxRates(),
+            'taxBreakdown' => $order->taxBreakdown(),
+            'payments' => $showPayments
+                ? $order->payments()->withoutGlobalScopes()->active()->orderBy('paid_at')->orderBy('id')->get()
+                : collect(),
             'balanceDue' => $order->balanceDue(),
-            'showPaymentReferences' => ! $forCustomerPortal,
+            'showPaymentReferences' => $showPayments && ! $forCustomerPortal,
+            'showPaymentPosition' => $showPayments,
         ];
     }
 

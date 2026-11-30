@@ -1,5 +1,7 @@
 <script setup>
+import DialogSurface from '@/Components/DialogSurface.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Button from '@/Components/ui/Button.vue';
 import Badge from '@/Components/ui/Badge.vue';
@@ -7,7 +9,7 @@ import { Head, Link, useForm, router, usePage } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { displayDateTime } from '@/lib/dates';
-import { Plus, KeyRound, Trash2, X, Info } from 'lucide-vue-next';
+import { Plus, KeyRound, Trash2, X, Info } from '@lucide/vue';
 
 const props = defineProps({
     tokens: { type: Array, default: () => [] },
@@ -43,6 +45,7 @@ const showCreateModal = ref(false);
 const form = useForm({
     name: '',
     abilities: [],
+    current_password: '',
 });
 
 const openCreateModal = () => {
@@ -60,6 +63,7 @@ const submit = () => {
     form.post(route('settings.api-tokens.store'), {
         preserveScroll: true,
         onSuccess: () => closeCreateModal(),
+        onError: () => form.reset('current_password'),
     });
 };
 
@@ -102,7 +106,7 @@ const abilitySummary = (token) => {
     return t('settings.apiTokens.abilitiesCount', { count: abilities.length }, abilities.length);
 };
 
-const thClass = 'px-4 py-2.5 text-left text-xs font-medium text-text-secondary';
+const thClass = 'px-4 py-2.5 text-start text-xs font-medium text-text-secondary';
 const fieldLabel = 'mb-1 block text-sm font-medium text-text-secondary';
 const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface-canvas px-3 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring';
 const fieldError = 'mt-1 text-xs text-status-danger';
@@ -111,7 +115,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
 <template>
     <Head :title="t('settings.apiTokens.title')" />
 
-    <AppLayout>
+    <AppLayout table-page>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
                 <Link :href="route('settings.index')" class="text-text-tertiary hover:text-text-primary">{{ t('settings.title') }}</Link>
@@ -120,7 +124,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
             </div>
         </template>
 
-        <div>
+        <div class="table-frame">
             <PageHeader :title="t('settings.apiTokens.title')" :description="t('settings.apiTokens.description')">
                 <template #actions>
                     <Button variant="default" size="sm" :disabled="!hasAbilities" @click="openCreateModal">
@@ -151,7 +155,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
             <p v-if="!hasAbilities" class="mt-6 text-sm text-text-secondary">{{ t('settings.apiTokens.noPermissions') }}</p>
 
             <!-- Tokens table -->
-            <div class="mt-6 w-full overflow-x-auto rounded-lg border border-border-subtle bg-surface-raised">
+            <TableViewport class="mt-6 w-full overflow-x-auto rounded-lg border border-border-subtle bg-surface-raised">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="border-b border-border-subtle">
@@ -159,7 +163,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                             <th :class="thClass">{{ t('settings.apiTokens.abilities') }}</th>
                             <th :class="thClass">{{ t('settings.apiTokens.lastUsed') }}</th>
                             <th :class="thClass">{{ t('settings.apiTokens.created') }}</th>
-                            <th :class="[thClass, 'text-right']">{{ t('common.actions') }}</th>
+                            <th :class="[thClass, 'text-end']">{{ t('common.actions') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -198,16 +202,13 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                         </tr>
                     </tbody>
                 </table>
-            </div>
+            </TableViewport>
 
             <!-- Create modal -->
-            <Teleport to="body">
+            <DialogSurface :show="!!(showCreateModal)" @close="closeCreateModal">
                 <div v-if="showCreateModal" class="fixed inset-0 z-50 flex items-center justify-center">
                     <div class="fixed inset-0 bg-black/50" @click="closeCreateModal"></div>
                     <div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="api-token-create-title"
                         class="relative mx-4 my-8 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border-subtle bg-surface-raised p-6 shadow-lg"
                     >
                         <div class="mb-6 flex items-center justify-between">
@@ -283,6 +284,19 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                 <p v-for="(message, index) in abilityErrors" :key="index" :class="fieldError">{{ message }}</p>
                             </div>
 
+                            <div>
+                                <label for="api-token-current-password" :class="fieldLabel">{{ t('settings.account.currentPassword') }}</label>
+                                <input
+                                    id="api-token-current-password"
+                                    v-model="form.current_password"
+                                    type="password"
+                                    :class="fieldInput"
+                                    required
+                                    autocomplete="current-password"
+                                />
+                                <p v-if="form.errors.current_password" :class="fieldError">{{ form.errors.current_password }}</p>
+                            </div>
+
                             <div class="flex justify-end gap-2">
                                 <Button type="button" variant="secondary" size="sm" @click="closeCreateModal">{{ t('common.cancel') }}</Button>
                                 <Button type="submit" variant="default" size="sm" :loading="form.processing" :disabled="form.processing">
@@ -292,7 +306,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                         </form>
                     </div>
                 </div>
-            </Teleport>
+            </DialogSurface>
         </div>
     </AppLayout>
 </template>

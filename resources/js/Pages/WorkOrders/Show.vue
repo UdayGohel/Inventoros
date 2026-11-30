@@ -1,4 +1,5 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import PluginSlot from '@/Components/PluginSlot.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
@@ -10,7 +11,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { displayCalendarDate, displayDateTime } from '@/lib/dates';
-import { ArrowLeft, Play, CheckCircle2, X, Boxes, PackageCheck, Check, AlertTriangle, Trash2 } from 'lucide-vue-next';
+import { ArrowLeft, Play, CheckCircle2, X, Boxes, PackageCheck, Check, AlertTriangle, Trash2 } from '@lucide/vue';
 
 const { t } = useI18n();
 
@@ -25,12 +26,12 @@ const props = defineProps({
 const processing = ref(false);
 const quantityProduced = ref(props.workOrder.quantity);
 
-const statusSteps = [
+const statusSteps = computed(() => ([
     { key: 'draft', label: t('workOrders.statuses.draft') },
     { key: 'pending', label: t('workOrders.statuses.pending') },
     { key: 'in_progress', label: t('workOrders.statuses.in_progress') },
     { key: 'completed', label: t('workOrders.statuses.completed') },
-];
+]));
 
 const statusOrder = { draft: 0, pending: 1, in_progress: 2, completed: 3, cancelled: -1 };
 
@@ -204,7 +205,7 @@ const deleteWorkOrder = () => {
     });
 };
 
-const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary';
+const thClass = 'px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary';
 const fieldLabel = 'block text-sm font-medium text-text-secondary';
 const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface-canvas px-3 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring';
 const fieldArea = 'w-full rounded-md border border-border-subtle bg-surface-canvas px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring';
@@ -216,7 +217,7 @@ const fieldArea = 'w-full rounded-md border border-border-subtle bg-surface-canv
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('work-orders.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('work-orders.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('work-orders.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.workOrders') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -278,14 +279,14 @@ const fieldArea = 'w-full rounded-md border border-border-subtle bg-surface-canv
                             <div
                                 class="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-colors"
                                 :class="isStepCompleted(step.key)
-                                    ? 'bg-brand text-brand-foreground'
+                                    ? 'bg-brand-solid text-brand-solid-foreground'
                                     : 'bg-surface-overlay text-text-tertiary'"
                             >
                                 <Check v-if="isStepCompleted(step.key) && !isStepCurrent(step.key)" :size="16" />
                                 <span v-else>{{ index + 1 }}</span>
                             </div>
                             <span
-                                class="ml-2 hidden text-sm font-medium sm:inline"
+                                class="ms-2 hidden text-sm font-medium sm:inline"
                                 :class="isStepCurrent(step.key) ? 'text-brand' : isStepCompleted(step.key) ? 'text-text-primary' : 'text-text-tertiary'"
                             >
                                 {{ step.label }}
@@ -294,7 +295,7 @@ const fieldArea = 'w-full rounded-md border border-border-subtle bg-surface-canv
                         <div
                             v-if="index < statusSteps.length - 1"
                             class="mx-4 h-0.5 flex-1"
-                            :class="isStepCompleted(statusSteps[index + 1].key) ? 'bg-brand' : 'bg-border-subtle'"
+                            :class="isStepCompleted(statusSteps[index + 1].key) ? 'bg-brand-solid' : 'bg-border-subtle'"
                         ></div>
                     </template>
                 </div>
@@ -327,9 +328,9 @@ const fieldArea = 'w-full rounded-md border border-border-subtle bg-surface-canv
             </StatTile>
         </section>
 
-        <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
             <!-- Main Content -->
-            <div class="space-y-4 lg:col-span-2">
+            <div class="space-y-4 xl:col-span-2">
                 <!-- Work Order Details -->
                 <Card :padded="false">
                     <div class="px-5 pt-5"><h3 class="text-sm font-semibold text-text-primary">{{ t('workOrders.details') }}</h3></div>
@@ -388,7 +389,7 @@ const fieldArea = 'w-full rounded-md border border-border-subtle bg-surface-canv
                 <Card :padded="false">
                     <div class="px-5 pt-5"><h3 class="text-sm font-semibold text-text-primary">{{ t('workOrders.components.title') }}</h3></div>
                     <div class="p-5">
-                        <div class="w-full overflow-x-auto rounded-lg border border-border-subtle">
+                        <TableViewport class="w-full overflow-x-auto rounded-lg border border-border-subtle">
                             <table class="min-w-full">
                                 <thead>
                                     <tr class="border-b border-border-subtle">
@@ -451,7 +452,7 @@ const fieldArea = 'w-full rounded-md border border-border-subtle bg-surface-canv
                                     </tr>
                                 </tbody>
                             </table>
-                        </div>
+                        </TableViewport>
                     </div>
                 </Card>
 

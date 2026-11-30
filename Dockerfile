@@ -26,11 +26,13 @@ FROM dunglas/frankenphp:1-php${PHP_VERSION} AS base
 # The mysql/postgresql clients let the in-app backup use mysqldump/pg_dump;
 # the PostgreSQL client comes from the PGDG repo so it can dump any current
 # server version (Debian's own client refuses to dump newer servers).
+# www.postgresql.org sometimes drops the TLS connection mid-download (curl
+# 56, unexpected EOF), so the key download retries instead of failing.
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates curl gnupg unzip git; \
     install -d /usr/share/postgresql-common/pgdg; \
-    curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc; \
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 20 -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc; \
     . /etc/os-release; \
     echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" > /etc/apt/sources.list.d/pgdg.list; \
     apt-get update; \
@@ -54,11 +56,13 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
-COPY vite.config.js postcss.config.js tailwind.config.js jsconfig.json ./
+COPY vite.config.js jsconfig.json ./
 COPY resources ./resources
 COPY plugins ./plugins
 COPY public ./public
-RUN npm run build
+RUN npm run build \
+    && npm run build:plugin:hello-world \
+    && npm run build:plugin:tax-billing
 
 ############################################
 # Composer dependencies (production only)
@@ -117,12 +121,18 @@ COPY docker/Caddyfile.prod /etc/caddy/Caddyfile
 COPY --chmod=755 docker/entrypoint.prod.sh /usr/local/bin/inventoros-entrypoint
 COPY --chmod=755 docker/healthcheck.sh /usr/local/bin/inventoros-healthcheck
 
-COPY --chown=app:app . /app
-COPY --from=vendor --chown=app:app /app/vendor /app/vendor
-COPY --from=assets --chown=app:app /app/public/build /app/public/build
+# Application code stays owned by root so the runtime user cannot rewrite it;
+# only the paths the app writes to at runtime are handed to `app` below.
+COPY . /app
+COPY --from=vendor /app/vendor /app/vendor
+COPY --from=assets /app/public/build /app/public/build
+COPY --from=assets /app/plugins/hello-world/dist /app/plugins/hello-world/dist
+COPY --from=assets /app/plugins/tax-billing/dist /app/plugins/tax-billing/dist
 
 RUN set -eux; \
-    rm -rf tests e2e screenshots docs node_modules docker-compose*.yml playwright.config.ts; \
+    rm -rf tests e2e screenshots docs node_modules docker-compose*.yml playwright*.config.* \
+           database/seeders/E2E*Seeder.php database/seeders/ScreenshotSeeder.php \
+           database/seeders/ReadmeDemoSeeder.php database/seeders/DemoDataSeeder.php; \
     mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessions \
              storage/framework/views storage/logs bootstrap/cache; \
     # The web installer writes DB settings to .env; it must exist and be writable.

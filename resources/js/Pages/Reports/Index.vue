@@ -1,30 +1,17 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
 import Button from '@/Components/ui/Button.vue';
 import Badge from '@/Components/ui/Badge.vue';
+import ReportGlyph from '@/Components/Reports/ReportGlyph.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { displayDate } from '@/lib/dates';
 import { usePermissions } from '@/composables/usePermissions';
-import {
-    DollarSign,
-    ArrowLeftRight,
-    TrendingUp,
-    AlertTriangle,
-    Tag,
-    Wrench,
-    ChevronRight,
-    Plus,
-    PackageX,
-    RefreshCw,
-    Percent,
-    MapPin,
-    BarChart3,
-    Wallet,
-} from 'lucide-vue-next';
+import { ChevronRight, Plus } from '@lucide/vue';
 
 const { t, te } = useI18n();
 const { hasAllPermissions } = usePermissions();
@@ -36,70 +23,74 @@ const props = defineProps({
     },
 });
 
-const reportCards = [
+const reportCards = computed(() => ([
     {
         href: route('reports.inventory-valuation'),
-        icon: DollarSign,
+        glyph: 'valuation',
         title: t('reports.inventoryValuation.title'),
         description: t('reports.inventoryValuation.description'),
+        requires: ['view_products'],
     },
     {
         href: route('reports.stock-movement'),
-        icon: ArrowLeftRight,
+        glyph: 'movement',
         title: t('reports.stockMovement.title'),
         description: t('reports.stockMovement.description'),
     },
     {
         href: route('reports.sales-analysis'),
-        icon: TrendingUp,
+        glyph: 'sales',
         title: t('reports.salesAnalysis.title'),
         description: t('reports.salesAnalysis.description'),
+        requires: ['view_orders'],
     },
     {
         href: route('reports.low-stock'),
-        icon: AlertTriangle,
+        glyph: 'shortage',
         title: t('reports.lowStock.title'),
         description: t('reports.lowStock.description'),
+        requires: ['view_products'],
     },
     {
         href: route('reports.category-performance'),
-        icon: Tag,
+        glyph: 'categories',
         title: t('reports.categoryPerformance.title'),
         description: t('reports.categoryPerformance.description'),
+        requires: ['view_products'],
     },
     // Analytics reports also need the view permission of each data source
     // they read; cards the user cannot open are hidden rather than 403ing.
     {
         href: route('reports.dead-stock'),
-        icon: PackageX,
+        glyph: 'idle',
         title: t('reports.deadStock.title'),
         description: t('reports.deadStock.description'),
         requires: ['view_products', 'view_orders'],
     },
     {
         href: route('reports.inventory-turnover'),
-        icon: RefreshCw,
+        glyph: 'turnover',
         title: t('reports.inventoryTurnover.title'),
         description: t('reports.inventoryTurnover.description'),
         requires: ['view_products', 'view_orders'],
     },
     {
         href: route('reports.profit-margin'),
-        icon: Percent,
+        glyph: 'margin',
         title: t('reports.profitMargin.title'),
         description: t('reports.profitMargin.description'),
         requires: ['view_products', 'view_orders'],
     },
     {
         href: route('reports.sales-by-location'),
-        icon: MapPin,
+        glyph: 'locations',
         title: t('reports.salesByLocation.title'),
         description: t('reports.salesByLocation.description'),
         requires: ['view_orders'],
     },
     {
         href: route('reports.abc-analysis'),
-        icon: BarChart3,
+        glyph: 'abc',
         title: t('reports.abcAnalysis.title'),
         description: t('reports.abcAnalysis.description'),
         requires: ['view_orders'],
@@ -107,21 +98,28 @@ const reportCards = [
     // Built from payments, so it also needs view_payments.
     {
         href: route('reports.receivables'),
-        icon: Wallet,
+        glyph: 'receivables',
         title: t('receivables.title'),
         description: t('receivables.description'),
         requires: ['view_payments'],
     },
     {
+        href: route('reports.batch-expiry'),
+        glyph: 'expiry',
+        title: t('batchExpiryReport.title'),
+        description: t('batchExpiryReport.description'),
+        requires: ['view_products'],
+    },
+    {
         href: route('reports.builder.index'),
-        icon: Wrench,
+        glyph: 'builder',
         title: t('reports.customReports.title'),
         description: t('reports.customReports.description'),
     },
-];
+]));
 
 const visibleReportCards = computed(() =>
-    reportCards.filter((card) => !card.requires || hasAllPermissions(card.requires))
+    reportCards.value.filter((card) => !card.requires || hasAllPermissions(card.requires))
 );
 </script>
 
@@ -131,7 +129,7 @@ const visibleReportCards = computed(() =>
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <span class="font-medium text-text-primary">{{ t('reports.title') }}</span>
             </div>
@@ -140,14 +138,12 @@ const visibleReportCards = computed(() =>
         <PageHeader :title="t('reports.title')" :description="t('reports.subtitle')" />
 
         <!-- Report cards -->
-        <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <div class="report-catalog mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
             <Link v-for="report in visibleReportCards" :key="report.href" :href="report.href">
-                <Card hoverable>
-                    <div class="flex items-start gap-4">
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
-                            <component :is="report.icon" :size="18" />
-                        </span>
-                        <div class="min-w-0 flex-1">
+                <Card hoverable class="h-full">
+                    <div class="flex items-start gap-5">
+                        <ReportGlyph :kind="report.glyph" :size="48" />
+                        <div class="min-w-0 flex-1 [overflow-wrap:anywhere]">
                             <h3 class="text-sm font-semibold text-text-primary">{{ report.title }}</h3>
                             <p class="mt-1 text-sm text-text-secondary">{{ report.description }}</p>
                         </div>
@@ -159,7 +155,7 @@ const visibleReportCards = computed(() =>
 
         <!-- Saved custom reports -->
         <section v-if="savedReports.length > 0" class="mt-10">
-            <div class="mb-4 flex items-center justify-between">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <h2 class="text-sm font-semibold text-text-primary">{{ t('reports.customReports.saved') }}</h2>
                 <Button variant="default" size="sm" as="Link" :href="route('reports.builder.create')">
                     <Plus :size="14" />
@@ -167,20 +163,20 @@ const visibleReportCards = computed(() =>
                 </Button>
             </div>
             <Card :padded="false">
-                <div class="overflow-x-auto rounded-lg">
+                <TableViewport class="overflow-x-auto rounded-lg">
                     <table class="min-w-full divide-y divide-border-subtle">
                         <thead class="bg-surface-overlay">
                             <tr>
-                                <th class="px-6 py-3 text-left text-[11px] font-medium uppercase tracking-wider text-text-tertiary">{{ t('reportBuilder.columns.name') }}</th>
-                                <th class="px-6 py-3 text-left text-[11px] font-medium uppercase tracking-wider text-text-tertiary">{{ t('reportBuilder.columns.dataSource') }}</th>
-                                <th class="px-6 py-3 text-left text-[11px] font-medium uppercase tracking-wider text-text-tertiary">{{ t('reportBuilder.columns.createdBy') }}</th>
-                                <th class="px-6 py-3 text-left text-[11px] font-medium uppercase tracking-wider text-text-tertiary">{{ t('reportBuilder.columns.created') }}</th>
-                                <th class="px-6 py-3 text-right text-[11px] font-medium uppercase tracking-wider text-text-tertiary"></th>
+                                <th class="px-6 py-3 text-start text-[11px] font-medium uppercase tracking-wider text-text-tertiary">{{ t('reportBuilder.columns.name') }}</th>
+                                <th class="px-6 py-3 text-start text-[11px] font-medium uppercase tracking-wider text-text-tertiary">{{ t('reportBuilder.columns.dataSource') }}</th>
+                                <th class="px-6 py-3 text-start text-[11px] font-medium uppercase tracking-wider text-text-tertiary">{{ t('reportBuilder.columns.createdBy') }}</th>
+                                <th class="px-6 py-3 text-start text-[11px] font-medium uppercase tracking-wider text-text-tertiary">{{ t('reportBuilder.columns.created') }}</th>
+                                <th class="px-6 py-3 text-end text-[11px] font-medium uppercase tracking-wider text-text-tertiary"></th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-border-subtle">
                             <tr v-for="report in savedReports" :key="report.id" class="transition-colors hover:bg-surface-overlay">
-                                <td class="px-6 py-4">
+                                <td class="cell-wrap px-6 py-4">
                                     <Link :href="route('reports.builder.show', report.id)" class="text-sm font-medium text-text-primary transition-colors hover:text-brand">
                                         {{ report.name }}
                                     </Link>
@@ -190,7 +186,7 @@ const visibleReportCards = computed(() =>
                                 </td>
                                 <td class="px-6 py-4 text-sm text-text-secondary">{{ report.creator?.name || '-' }}</td>
                                 <td class="px-6 py-4 text-sm text-text-secondary">{{ displayDate(report.created_at) }}</td>
-                                <td class="px-6 py-4 text-right">
+                                <td class="px-6 py-4 text-end">
                                     <Link :href="route('reports.builder.show', report.id)" class="text-sm text-brand transition-colors hover:text-brand-hover">
                                         {{ t('reportBuilder.actions.view') }}
                                     </Link>
@@ -198,7 +194,7 @@ const visibleReportCards = computed(() =>
                             </tr>
                         </tbody>
                     </table>
-                </div>
+                </TableViewport>
             </Card>
         </section>
     </AppLayout>

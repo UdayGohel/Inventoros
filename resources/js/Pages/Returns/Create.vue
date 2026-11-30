@@ -1,4 +1,6 @@
 <script setup>
+import { useId as useFieldId } from 'vue';
+const fieldIdPrefix = useFieldId();
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -6,8 +8,9 @@ import Button from '@/Components/ui/Button.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { ArrowLeft, Trash2 } from 'lucide-vue-next';
+import { ArrowLeft, Trash2 } from '@lucide/vue';
 import { formatMoney } from '@/lib/money';
+import { estimateRefund } from '@/lib/refundEstimate';
 import { usePermissions } from '@/composables/usePermissions';
 
 const { canVisit } = usePermissions();
@@ -20,9 +23,12 @@ const backHref = computed(() => (canVisit('orders.show') ? route('orders.show', 
 const props = defineProps({
     order: Object,
     returnedQuantities: Object,
+    returnableQuantities: Object,
     // Per order item id: what was paid for the whole line after line and
     // order discounts. The refund is that share, as the server computes it.
     paidNets: { type: Object, default: () => ({}) },
+    refundedAmounts: { type: Object, default: () => ({}) },
+    refundableBalance: { type: String, default: null },
 });
 
 const form = useForm({
@@ -38,6 +44,7 @@ const form = useForm({
         variant_title: item.variant?.title ?? null,
         sku: item.variant?.sku || item.sku,
         ordered_quantity: item.quantity,
+        returnable_quantity: Number(props.returnableQuantities?.[item.id] ?? 0),
         already_returned: props.returnedQuantities?.[item.id] || 0,
         quantity: 0,
         condition: 'new',
@@ -49,7 +56,7 @@ const form = useForm({
 const selectedItems = computed(() => form.items.filter(item => item.selected && item.quantity > 0));
 
 const maxReturnable = (item) => {
-    return item.ordered_quantity - item.already_returned;
+    return item.returnable_quantity;
 };
 
 const toggleItem = (item) => {
@@ -70,22 +77,17 @@ const updateCondition = (item) => {
     }
 };
 
-const estimatedRefund = computed(() => {
-    let total = 0;
-    for (const item of form.items) {
-        if (item.selected && item.quantity > 0) {
-            const orderItem = props.order.items.find(oi => oi.id === item.order_item_id);
-            if (orderItem) {
-                const paid = props.paidNets?.[orderItem.id];
-                const lineRefund = paid !== undefined && paid !== null && orderItem.quantity > 0
-                    ? (parseFloat(paid) * item.quantity) / orderItem.quantity
-                    : item.quantity * parseFloat(orderItem.unit_price);
-                total += Math.round(lineRefund * 100) / 100;
-            }
-        }
-    }
-    return total;
-});
+const estimatedRefund = computed(() => estimateRefund(selectedItems.value.map((item) => {
+    const orderItem = props.order.items.find((line) => line.id === item.order_item_id);
+    return {
+        orderedQuantity: orderItem.quantity,
+        returnQuantity: item.quantity,
+        alreadyReturned: item.already_returned,
+        alreadyRefunded: props.refundedAmounts?.[orderItem.id] ?? '0.00',
+        paidNet: props.paidNets?.[orderItem.id],
+        unitPrice: orderItem.unit_price,
+    };
+}), props.refundableBalance));
 
 const submit = () => {
     const payload = {
@@ -117,7 +119,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('orders.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('orders.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('returns.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.returns') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -141,8 +143,8 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                 <div class="space-y-4 p-5">
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div>
-                            <label :class="fieldLabel">{{ t('common.type') }}</label>
-                            <select v-model="form.type" :class="fieldInput">
+                            <label :for="fieldIdPrefix + '-1'" :class="fieldLabel">{{ t('common.type') }}</label>
+                            <select :id="fieldIdPrefix + '-1'" v-model="form.type" :class="fieldInput">
                                 <option value="return">{{ t('returns.create.typeReturn') }}</option>
                                 <option value="exchange">{{ t('portal.returns.types.exchange') }}</option>
                             </select>
@@ -151,8 +153,8 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                     </div>
 
                     <div>
-                        <label :class="fieldLabel">{{ t('returns.create.reasonRequired') }}</label>
-                        <textarea
+                        <label :for="fieldIdPrefix + '-2'" :class="fieldLabel">{{ t('returns.create.reasonRequired') }}</label>
+                        <textarea :id="fieldIdPrefix + '-2'"
                             v-model="form.reason"
                             rows="2"
                             :class="fieldArea"
@@ -162,8 +164,8 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                     </div>
 
                     <div>
-                        <label :class="fieldLabel">{{ t('returns.create.notesOptional') }}</label>
-                        <textarea
+                        <label :for="fieldIdPrefix + '-3'" :class="fieldLabel">{{ t('returns.create.notesOptional') }}</label>
+                        <textarea :id="fieldIdPrefix + '-3'"
                             v-model="form.notes"
                             rows="2"
                             :class="fieldArea"
@@ -183,11 +185,11 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                             :key="item.order_item_id"
                             class="rounded-lg border border-border-subtle bg-surface-canvas p-4"
                         >
-                            <div class="flex items-start gap-4">
+                            <div class="flex flex-wrap items-start gap-4 sm:flex-nowrap">
                                 <!-- Checkbox -->
                                 <div class="pt-1">
                                     <input
-                                        type="checkbox"
+                                        type="checkbox" :aria-label="item.product_name"
                                         v-model="item.selected"
                                         @change="toggleItem(item)"
                                         :disabled="maxReturnable(item) <= 0"
@@ -196,7 +198,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                 </div>
 
                                 <!-- Product Info -->
-                                <div class="flex-1 min-w-0">
+                                <div class="flex-1 min-w-0 break-words">
                                     <p class="font-medium text-text-primary">{{ item.product_name }}<span v-if="item.variant_title" class="text-text-secondary"> ({{ item.variant_title }})</span></p>
                                     <p class="text-sm text-text-tertiary">SKU: {{ item.sku }}</p>
                                     <p class="text-xs text-text-tertiary mt-1">
@@ -209,11 +211,11 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                 </div>
 
                                 <!-- Return Options (shown when selected) -->
-                                <div v-if="item.selected" class="flex items-center gap-4">
+                                <div v-if="item.selected" class="flex w-full flex-wrap items-center gap-4 sm:w-auto">
                                     <!-- Quantity -->
                                     <div class="w-20">
-                                        <label :class="fieldLabel">{{ t('returns.columns.qty') }}</label>
-                                        <input
+                                        <label :for="fieldIdPrefix + '-repeat-1-' + index" :class="fieldLabel">{{ t('returns.columns.qty') }}</label>
+                                        <input :id="fieldIdPrefix + '-repeat-1-' + index"
                                             type="number"
                                             v-model.number="item.quantity"
                                             :min="1"
@@ -224,8 +226,8 @@ const fieldError = 'mt-1 text-xs text-status-danger';
 
                                     <!-- Condition -->
                                     <div class="w-36">
-                                        <label :class="fieldLabel">{{ t('returns.columns.condition') }}</label>
-                                        <select
+                                        <label :for="fieldIdPrefix + '-repeat-2-' + index" :class="fieldLabel">{{ t('returns.columns.condition') }}</label>
+                                        <select :id="fieldIdPrefix + '-repeat-2-' + index"
                                             v-model="item.condition"
                                             @change="updateCondition(item)"
                                             :class="fieldInput"
@@ -238,9 +240,9 @@ const fieldError = 'mt-1 text-xs text-status-danger';
 
                                     <!-- Restock -->
                                     <div class="text-center">
-                                        <label :class="fieldLabel">{{ t('returns.columns.restock') }}</label>
-                                        <input
-                                            type="checkbox"
+                                        <label :for="fieldIdPrefix + '-repeat-3-' + index" :class="fieldLabel">{{ t('returns.columns.restock') }}</label>
+                                        <input :id="fieldIdPrefix + '-repeat-3-' + index"
+                                            type="checkbox" :aria-label="item.product_name"
                                             v-model="item.restock"
                                             class="rounded border-border-subtle text-brand ds-focus-ring"
                                         />
@@ -262,8 +264,8 @@ const fieldError = 'mt-1 text-xs text-status-danger';
             <!-- Summary & Submit -->
             <Card :padded="false">
                 <div class="p-5">
-                    <div class="flex items-center justify-between">
-                        <div>
+                    <div class="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:flex-wrap sm:items-center">
+                        <div class="min-w-0">
                             <p class="text-sm text-text-tertiary">
                                 {{ t('returns.create.selectedSummary', { count: selectedItems.length, type: t(`portal.returns.types.${form.type}`) }, selectedItems.length) }}
                             </p>
@@ -271,13 +273,14 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                 {{ t('returns.create.estimatedRefund') }} <span class="text-brand">{{ formatMoney(estimatedRefund, order.currency) }}</span>
                             </p>
                         </div>
-                        <div class="flex gap-3">
-                            <Button variant="secondary" as="Link" :href="backHref">
+                        <div class="flex min-w-0 flex-col gap-3 sm:flex-row">
+                            <Button variant="secondary" as="Link" :href="backHref" class="h-auto min-h-9 whitespace-normal">
                                 {{ t('common.cancel') }}
                             </Button>
                             <Button
                                 type="submit"
                                 variant="default"
+                                class="h-auto min-h-9 whitespace-normal"
                                 :loading="form.processing"
                                 :disabled="form.processing || selectedItems.length === 0"
                             >

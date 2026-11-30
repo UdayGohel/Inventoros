@@ -1,4 +1,7 @@
 <script setup>
+import { useId as useFieldId } from 'vue';
+const fieldIdPrefix = useFieldId();
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import { ref, computed } from 'vue';
 import axios from 'axios';
 import { useI18n } from 'vue-i18n';
@@ -33,11 +36,12 @@ const filteredSerials = computed(() => {
 });
 
 const statusCounts = computed(() => {
-    const counts = { available: 0, sold: 0, reserved: 0, damaged: 0, transferred: 0, consumed: 0 };
+    const counts = { available: 0, sold: 0, reserved: 0, damaged: 0, transferred: 0, consumed: 0, written_off: 0 };
     localSerials.value.forEach(s => {
         if (counts[s.status] !== undefined) counts[s.status]++;
     });
     // Only organizations that moved serials to another one see this filter.
+    if (counts.written_off === 0) delete counts.written_off;
     if (counts.transferred === 0) delete counts.transferred;
     return counts;
 });
@@ -110,9 +114,9 @@ const statusBadgeClass = (status) => {
             </h3>
             <button
                 @click="showForm = !showForm"
-                class="inline-flex items-center px-3 py-1.5 bg-brand text-white text-sm font-medium rounded-md hover:bg-brand-hover transition"
+                class="inline-flex items-center px-3 py-1.5 bg-brand-solid text-brand-solid-foreground text-sm font-medium rounded-md hover:bg-brand-solid-hover transition"
             >
-                <svg v-if="!showForm" class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg v-if="!showForm" class="w-4 h-4 me-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                 </svg>
                 {{ showForm ? t('common.cancel') : t('components.serialList.addSerial') }}
@@ -143,7 +147,7 @@ const statusBadgeClass = (status) => {
                         : 'border-gray-200 dark:border-border-subtle text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-surface-canvas/50'
                 ]"
             >
-                {{ t(`components.serialList.statuses.${status}`) }} ({{ count }})
+                {{ status === 'written_off' ? t('stockReset.writtenOff') : t(`components.serialList.statuses.${status}`) }} ({{ count }})
             </button>
         </div>
 
@@ -154,8 +158,8 @@ const statusBadgeClass = (status) => {
             </div>
             <div class="grid grid-cols-2 gap-3 mb-3">
                 <div>
-                    <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{{ t('components.serialList.serialNumber') }} *</label>
-                    <input
+                    <label :for="fieldIdPrefix + '-1'" class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{{ t('components.serialList.serialNumber') }} *</label>
+                    <input :id="fieldIdPrefix + '-1'"
                         v-model="form.serial_number"
                         type="text"
                         required
@@ -164,8 +168,8 @@ const statusBadgeClass = (status) => {
                     />
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{{ t('common.status') }}</label>
-                    <select
+                    <label :for="fieldIdPrefix + '-2'" class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{{ t('common.status') }}</label>
+                    <select :id="fieldIdPrefix + '-2'"
                         v-model="form.status"
                         class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-border-subtle rounded-md bg-white dark:bg-surface-raised text-gray-900 dark:text-gray-100 focus:ring-brand focus:border-brand"
                     >
@@ -177,8 +181,8 @@ const statusBadgeClass = (status) => {
                 </div>
             </div>
             <div class="mb-3">
-                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{{ t('common.notes') }}</label>
-                <textarea
+                <label :for="fieldIdPrefix + '-3'" class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{{ t('common.notes') }}</label>
+                <textarea :id="fieldIdPrefix + '-3'"
                     v-model="form.notes"
                     rows="2"
                     class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-border-subtle rounded-md bg-white dark:bg-surface-raised text-gray-900 dark:text-gray-100 focus:ring-brand focus:border-brand"
@@ -187,21 +191,21 @@ const statusBadgeClass = (status) => {
             <button
                 @click="createSerial"
                 :disabled="loading || !form.serial_number"
-                class="px-4 py-2 bg-brand text-white text-sm font-medium rounded-md hover:bg-brand-hover transition disabled:opacity-50"
+                class="px-4 py-2 bg-brand-solid text-brand-solid-foreground text-sm font-medium rounded-md hover:bg-brand-solid-hover transition disabled:opacity-50"
             >
                 {{ loading ? t('common.creating') : t('components.serialList.createSerial') }}
             </button>
         </div>
 
         <!-- Serials Table -->
-        <div v-if="filteredSerials.length > 0" class="overflow-x-auto">
+        <TableViewport v-if="filteredSerials.length > 0" class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead>
                     <tr class="border-b border-gray-200 dark:border-border-subtle">
-                        <th class="text-left py-2 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{ t('components.serialList.columns.serialNumber') }}</th>
-                        <th class="text-left py-2 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{ t('common.status') }}</th>
-                        <th class="text-left py-2 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{ t('common.notes') }}</th>
-                        <th class="text-left py-2 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{ t('common.actions') }}</th>
+                        <th class="text-start py-2 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{ t('components.serialList.columns.serialNumber') }}</th>
+                        <th class="text-start py-2 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{ t('common.status') }}</th>
+                        <th class="text-start py-2 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{ t('common.notes') }}</th>
+                        <th class="text-start py-2 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{ t('common.actions') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -213,12 +217,12 @@ const statusBadgeClass = (status) => {
                         <td class="py-2 px-3 font-mono text-gray-900 dark:text-gray-100">{{ serial.serial_number }}</td>
                         <td class="py-2 px-3">
                             <span :class="['px-2 py-0.5 text-xs font-medium rounded-full capitalize', statusBadgeClass(serial.status)]">
-                                {{ t(`components.serialList.statuses.${serial.status}`) }}
+                                {{ serial.status === 'written_off' ? t('stockReset.writtenOff') : t(`components.serialList.statuses.${serial.status}`) }}
                             </span>
                         </td>
                         <td class="py-2 px-3 text-gray-600 dark:text-gray-400 max-w-[200px] truncate">{{ serial.notes || '-' }}</td>
                         <td class="py-2 px-3">
-                            <span v-if="serial.status === 'transferred' || serial.status === 'consumed'" class="text-xs text-gray-400 dark:text-gray-500">-</span>
+                            <span v-if="serial.status === 'transferred' || serial.status === 'consumed' || serial.status === 'written_off'" class="text-xs text-gray-400 dark:text-gray-500">-</span>
                             <div v-else class="flex gap-1">
                                 <button
                                     v-if="serial.status === 'available'"
@@ -257,7 +261,7 @@ const statusBadgeClass = (status) => {
                     </tr>
                 </tbody>
             </table>
-        </div>
+        </TableViewport>
 
         <div v-else-if="localSerials.length === 0" class="text-center py-8 text-gray-500 dark:text-gray-400">
             <svg class="w-12 h-12 mx-auto mb-3 text-gray-300 dark:text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">

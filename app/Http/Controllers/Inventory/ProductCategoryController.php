@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ProductCategory\StoreProductCategoryRequest;
 use App\Http\Requests\ProductCategory\UpdateProductCategoryRequest;
 use App\Models\Inventory\ProductCategory;
+use App\Support\Search;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,7 +35,7 @@ class ProductCategoryController extends Controller
         $categories = ProductCategory::forOrganization($organizationId)
             ->withCount('products')
             ->when($request->input('search'), function ($query, $search) {
-                $query->where('name', 'like', "%{$search}%");
+                Search::apply($query, ['name'], $search);
             })
             ->latest()
             ->paginate(15)
@@ -78,7 +79,7 @@ class ProductCategoryController extends Controller
         }
 
         return redirect()->route('categories.index')
-            ->with('success', 'Category created successfully.');
+            ->with('success', __('Category created successfully.'));
     }
 
     /**
@@ -100,7 +101,7 @@ class ProductCategoryController extends Controller
         $category->update($validated);
 
         return redirect()->route('categories.index')
-            ->with('success', 'Category updated successfully.');
+            ->with('success', __('Category updated successfully.'));
     }
 
     /**
@@ -120,12 +121,12 @@ class ProductCategoryController extends Controller
         // Check if category has products
         if ($category->products()->count() > 0) {
             return redirect()->back()
-                ->withErrors(['category' => 'Cannot delete category with associated products.']);
+                ->withErrors(['category' => __('Cannot delete category with associated products.')]);
         }
 
         $category->delete();
 
         return redirect()->route('categories.index')
-            ->with('success', 'Category deleted successfully.');
+            ->with('success', __('Category deleted successfully.'));
     }
 }

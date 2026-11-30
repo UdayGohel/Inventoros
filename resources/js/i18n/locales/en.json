@@ -1,4 +1,85 @@
 {
+  "receivingDestination": {
+    "label": "Receiving bin",
+    "existing": "Use existing destination",
+    "hint": "Changes apply to this receipt only.",
+    "empty": "No receiving bins available."
+  },
+  "fulfillment": {
+    "pickList": "Pick list",
+    "packingSlip": "Packing slip"
+  },
+  "auditPaging": {
+    "perPage": "Lines per page",
+    "search": "Search product, SKU or barcode",
+    "all": "All lines",
+    "pending": "Uncounted",
+    "counted": "Counted",
+    "variance": "With variances",
+    "review": "Needs review",
+    "results": "{from}-{to} of {total}",
+    "ambiguous": "More than one audit line matches. Select a location or enter the count on the matching line."
+  },
+  "auditReview": {
+    "required": "Require variance approval",
+    "hint": "Variances need review before this audit can finish.",
+    "pending": "Awaiting review",
+    "approved": "Approved",
+    "recount_requested": "Recount requested",
+    "not_required": "No review needed",
+    "approve": "Approve count",
+    "requestRecount": "Request recount",
+    "notes": "Review notes",
+    "remaining": "Review or recount needed: {count}.",
+    "errors": {
+      "state": "This count cannot be reviewed in its current state.",
+      "stale": "Count changed. Refresh and review its latest value.",
+      "decided": "This count was already reviewed.",
+      "self": "Another supervisor must approve your count.",
+      "failed": "Review could not be saved. Refresh and try again."
+    }
+  },
+  "stockReset": {
+    "title": "Reset stock to zero",
+    "hint": "This resets stock across the entire organization, including inactive and deleted products. Products, orders and history are kept. Available serials are written off and batch balances become zero.",
+    "products": "Products with stock",
+    "variants": "Variants with stock",
+    "locations": "Location balances",
+    "serials": "Available serials",
+    "batches": "Batch balances",
+    "blocked": "Finish or cancel transfers, stock counts and production, and release reservations before resetting stock.",
+    "reason": "Reason",
+    "password": "Current password",
+    "confirm": "Type {phrase} to confirm",
+    "writtenOff": "Written off",
+    "refresh": "Refresh preview",
+    "pending": "Queued",
+    "running": "Resetting stock",
+    "completed": "Stock reset completed",
+    "failed": "Stock reset failed",
+    "viewRun": "View current reset",
+    "runId": "Reset reference",
+    "queuedHint": "Your stock reset is queued. This page updates automatically.",
+    "countsHint": "These are the affected records from your approved preview.",
+    "completedHint": "Stock was reset to zero. Catalogue records and transaction history were retained.",
+    "failedHint": "The reset did not complete. Review a fresh preview before trying again.",
+    "limitHint": "The configured limit is {limit} affected stock records. Ask the server administrator to adjust it for a larger maintenance operation.",
+    "integrityHint": "Stock records have inconsistent organization ownership. Correct those records before resetting.",
+    "reservedSerials": "Reserved serial numbers",
+    "errors": {
+      "changed": "Stock changed after this preview. Review a fresh preview before resetting.",
+      "pending": "Another reset is already queued or running.",
+      "expired": "This preview expired or was already used. Review a fresh preview.",
+      "limit": "This reset exceeds the configured record limit.",
+      "blocked": "Finish or cancel transfers, stock counts and production, and release reservations before resetting stock.",
+      "integrity": "Stock records have inconsistent organization ownership. Correct those records before resetting.",
+      "failed": "The reset did not complete. Review a fresh preview before trying again."
+    }
+  },
+  "inventoryCleanup": {
+    "perPage": "Products per page",
+    "selectionHint": "Selections stay selected when you move between pages."
+  },
   "auditLabels": {
     "notCounted": "Not counted",
     "never": "Never"
@@ -32,6 +113,11 @@
     "showing": "Showing {from} to {to} of {total}"
   },
   "common": {
+    "sortBy": "Sort by",
+    "sortDirection": "Direction",
+    "ascending": "Ascending",
+    "descending": "Descending",
+    "pagination": "Pagination",
     "save": "Save",
     "saveChanges": "Save Changes",
     "saving": "Saving...",
@@ -114,7 +200,13 @@
     "add": "Add",
     "export": "Export",
     "new": "New",
-    "editWithName": "Edit: {name}"
+    "editWithName": "Edit: {name}",
+    "filters": "Filters",
+    "expandTable": "Full table view",
+    "selectAll": "Select All",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "close": "Close"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -138,6 +230,7 @@
     "webhooks": "Webhooks",
     "warehouses": "Warehouses",
     "workOrders": "Work Orders",
+    "reservations": "Reservations",
     "account": "Account",
     "profile": "Profile",
     "logOut": "Log Out",
@@ -172,7 +265,11 @@
       "navigate": "navigate",
       "open": "open",
       "close": "close"
-    }
+    },
+    "sectionSwitcher": "Sections",
+    "accountMenu": "Account menu",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -186,20 +283,20 @@
     },
     "atSellingPrice": "at selling price",
     "itemsCount": "{count} item | {count} items",
-    "totalProducts": "Total Products",
+    "totalProducts": "Total products",
     "totalValue": "Total Value",
-    "lowStock": "Low Stock",
-    "categories": "Categories",
+    "lowStock": "low stock",
+    "categories": "categories",
     "totalOrders": "Total Orders",
-    "revenueThisMonth": "Revenue This Month",
+    "revenueThisMonth": "Revenue this month",
     "outstandingReceivables": "Outstanding receivables",
     "plusOtherCurrencies": "Plus {amounts}",
-    "pendingOrders": "Pending Orders",
-    "locations": "Locations",
-    "inventoryValue": "Inventory Value",
-    "deadStockValue": "Idle Stock (90 days)",
+    "pendingOrders": "Pending orders",
+    "locations": "locations",
+    "inventoryValue": "Inventory value",
+    "deadStockValue": "Idle stock (90 days)",
     "lowStockItems": "Low Stock Items",
-    "recentOrders": "Recent Orders",
+    "recentOrders": "Recent orders",
     "viewAll": "View All",
     "noOrdersYet": "No orders yet",
     "createFirstOrder": "Create First Order",
@@ -211,13 +308,13 @@
     "noProductsYet": "No products yet",
     "addFirstProduct": "Add Your First Product",
     "qty": "Qty: {count}",
-    "stockValueByCategory": "Stock Value by Category",
-    "quickActions": "Quick Actions",
+    "stockValueByCategory": "Stock value by category",
+    "quickActions": "Quick actions",
     "createOrder": "Create Order",
     "newOrder": "New order",
-    "addProduct": "Add Product",
+    "addProduct": "Add product",
     "createNewItem": "Create new item",
-    "viewInventory": "View Inventory",
+    "viewInventory": "View inventory",
     "browseAllItems": "Browse all items",
     "viewOrders": "View Orders",
     "allOrders": "All orders",
@@ -246,9 +343,37 @@
       "title": "Customize dashboard",
       "help": "Toggle widgets to show or hide them on your dashboard.",
       "savePreferences": "Save preferences"
+    },
+    "design": {
+      "overview": "Workspace overview",
+      "replenishment": "Replenishment",
+      "reviewStock": "Review stock",
+      "minimum": "Minimum",
+      "stockLevel": "{stock} on hand; minimum {minimum}",
+      "shortfall": "{count} below minimum",
+      "financialWatch": "Financial watch",
+      "share": "Share",
+      "allOutstanding": "All outstanding",
+      "monthToDate": "Month to date",
+      "atCost": "At cost",
+      "reviewSystem": "Review system",
+      "saveError": "Preferences could not be saved. Try again.",
+      "shortfallHelp": "The shortfall is the gap to minimum stock. Check supplier and reorder settings before purchasing.",
+      "viewProduct": "View product",
+      "stockMovement": "Stock movement",
+      "last30Days": "Last 30 days",
+      "unitsIn": "In",
+      "unitsOut": "Out",
+      "movementSummary": "{in} units in and {out} units out over the last 30 days",
+      "noMovement": "No stock moved in the last 30 days.",
+      "vsLastMonth": "{change} vs same days last month"
     }
   },
   "products": {
+    "kit": {
+      "canMake": "Can make {count}",
+      "notSellable": "Cannot be sold"
+    },
     "title": "Inventory",
     "addProduct": "Add Product",
     "searchProducts": "Search Products",
@@ -302,6 +427,7 @@
       "title": "Edit Product",
       "backToInventory": "Back to Inventory",
       "updateProduct": "Update Product",
+      "saveAndView": "Save and view",
       "stockReadOnlyHint": "Stock changes through stock adjustments, so every change is recorded.",
       "adjustStockLink": "Adjust stock",
       "variantStockReadOnlyHint": "Change a saved variant's stock with a stock adjustment."
@@ -336,6 +462,10 @@
       "variantCount": "{count} variants",
       "variantStockTracked": "Stock is tracked per variant. Total variant stock",
       "stockInfo": "Stock Information",
+      "reservedStock": "Reserved",
+      "availableStock": "Available",
+      "reservationsHint": "Reserved units are promised and cannot be sold, moved or written off by anyone else.",
+      "viewReservations": "View reservations",
       "currentStock": "Current Stock",
       "minStock": "Min Stock",
       "maxStock": "Max Stock",
@@ -410,6 +540,10 @@
       "reorderPointHint": "Stock level that triggers automatic reorder",
       "reorderQuantity": "Reorder Quantity",
       "reorderQuantityHint": "Quantity to order when stock reaches reorder point",
+      "allowBackorder": "Allow backorder",
+      "allowBackorderHint": "Accept orders for this product when it is out of stock, and fulfil them once stock arrives.",
+      "releaseDate": "Release date",
+      "releaseDateHint": "For a product that isn't out yet. Until this date it can be ordered without stock while backorders are on, and orders that include it can't ship.",
       "leaveEmptyToDisable": "Leave empty to disable",
       "inventoryTracking": "Inventory Tracking",
       "inventoryTrackingHint": "Choose how to track individual units of this product.",
@@ -438,6 +572,7 @@
     }
   },
   "orders": {
+    "channelOrderNumber": "Channel order number",
     "title": "Orders",
     "createOrder": "Create Order",
     "searchOrders": "Search Orders",
@@ -509,6 +644,7 @@
       "addAtLeastOneProduct": "Please add at least one product to the order."
     },
     "show": {
+      "kitContains": "Contains",
       "orderNumber": "Order #{number}",
       "createdOn": "Created on {date}",
       "editOrder": "Edit Order",
@@ -604,6 +740,7 @@
       "addItems": "Add Items",
       "selectProduct": "Select a product",
       "unitCost": "Unit Cost",
+      "netCostHint": "Unit costs are net (before tax). New lines start at the product's tax rate.",
       "supplierSku": "Supplier SKU",
       "orderItems": "Order Items ({count})",
       "createPo": "Create Purchase Order",
@@ -625,6 +762,9 @@
       "ordered": "Ordered",
       "received": "Received",
       "sendToSupplier": "Send to Supplier",
+      "markSent": "Mark as Sent",
+      "confirmMarkSent": "Mark {number} as sent without emailing the supplier? Use this when you placed the order another way, for example on the supplier's website.",
+      "markSentHint": "Ordered another way? Mark it as sent to start receiving.",
       "editPo": "Edit Purchase Order",
       "cancelOrder": "Cancel Order",
       "deleteOrder": "Delete Order",
@@ -637,6 +777,8 @@
       "cannotUndo": "This action cannot be undone."
     },
     "receive": {
+      "fillAll": "Fill all remaining",
+      "fillRemaining": "Fill remaining",
       "title": "Receive Items - {poNumber}",
       "orderTotal": "Order Total: {total}",
       "itemsToReceive": "Items to Receive",
@@ -681,7 +823,19 @@
     "source": "Source",
     "sourceLink": "Supplier link",
     "sourcePurchaseOrder": "PO {number}",
-    "recordedBy": "By"
+    "recordedBy": "By",
+    "costCurrency": "Cost currency",
+    "supplierCurrencyDiffers": "The supplier now bills in {currency}.",
+    "approximately": "≈ {amount}",
+    "rateOf": "Rate of {date}",
+    "staleRateOf": "Stale rate of {date}",
+    "fallbackRateOf": "Fallback rate of {date}",
+    "noRate": "No {currency} rate stored",
+    "rateTitle": "1 {from} = {rate} {to}",
+    "currencyNotRecorded": "Currency not recorded",
+    "supplierCharged": "Supplier's price: {amount}",
+    "convertedNote": "Amounts marked ≈ are converted to {currency} at the exchange rates stored for your organization, for reference.",
+    "convertedHistoryNote": "Amounts marked ≈ are converted to {currency} at the rate stored for the day each cost was recorded."
   },
   "quickReorder": {
     "createPo": "Create PO",
@@ -691,7 +845,10 @@
     "suggestedQty": "Suggested qty",
     "noSupplier": "No supplier",
     "addSupplier": "Add a supplier",
-    "hint": "Creates one draft purchase order per primary supplier. Products without a supplier are skipped."
+    "hint": "Creates one draft purchase order per primary supplier. Products without a supplier are skipped.",
+    "chooseVariants": "Choose variants",
+    "variantHint": "Select variant SKUs on a purchase order to replenish this product.",
+    "createFailed": "Could not create the draft purchase order. Try again."
   },
   "suppliers": {
     "title": "Suppliers",
@@ -1299,6 +1456,7 @@
       "download": "Download",
       "availableUntil": "Available until {date}",
       "statuses": {
+        "prepared": "Prepared",
         "pending": "Pending",
         "processing": "Processing",
         "completed": "Completed",
@@ -1335,7 +1493,9 @@
       "normal": "Normal",
       "high": "High",
       "urgent": "Urgent"
-    }
+    },
+    "loadFailed": "Could not load notifications. Please try again.",
+    "actionFailed": "Could not update notifications. Please try again."
   },
   "plugins": {
     "title": "Plugins",
@@ -1396,6 +1556,9 @@
   "settings": {
     "title": "Settings",
     "organization": {
+      "logoTitle": "Company logo",
+      "logoHint": "PNG, JPEG or WebP. Maximum 2 MB and 2048 × 2048 pixels.",
+      "logoRemove": "Remove logo",
       "title": "Organization Settings",
       "generalInfo": "General Information",
       "regionalSettings": "Regional Settings",
@@ -1638,6 +1801,10 @@
         "customRolesSelected": "{count} custom role selected | {count} custom roles selected"
       },
       "show": {
+        "effectivePermissions": "Effective permissions",
+        "effectivePermissionsHint": "Role permissions in this organization. Warehouse access and record restrictions still apply.",
+        "allowed": "Granted",
+        "notGranted": "Not granted",
         "title": "User Details",
         "editUser": "Edit User",
         "backToUsers": "Back to Users",
@@ -1656,7 +1823,8 @@
         "deleteUser": "Delete User",
         "confirmDelete": "Are you sure you want to delete {name}?",
         "cannotUndo": "This action cannot be undone.",
-        "titleWithName": "User: {name}"
+        "titleWithName": "User: {name}",
+        "ownAccountHint": "You cannot delete your own account."
       },
       "subtitle": "Manage users in your organization, assign roles and permissions.",
       "noUsersTitle": "No users found.",
@@ -1781,6 +1949,7 @@
         "payment_voided": "Payment voided",
         "invoice_emailed": "Invoice emailed",
         "emailed": "Emailed",
+        "marked_sent": "Marked as sent",
         "auto_reorder": "Automatic reorder",
         "quick_reorder": "Quick reorder",
         "return_lines_updated": "Return lines updated",
@@ -1991,6 +2160,10 @@
           "label": "Approve Purchase Orders",
           "description": "Can approve or reject purchase orders that need approval before they are sent"
         },
+        "override_purchase_order_exchange_rate": {
+          "label": "Override Purchase Order Exchange Rates",
+          "description": "Can enter a purchase order exchange rate by hand or accept a stale one"
+        },
         "view_orders": {
           "label": "View Orders",
           "description": "Can view orders"
@@ -2030,6 +2203,10 @@
         "manage_organization": {
           "label": "Manage Organization",
           "description": "Can manage organization details"
+        },
+        "manage_exchange_rates": {
+          "label": "Manage Exchange Rates",
+          "description": "Can choose the exchange rate provider, synchronize rates and enter manual rates"
         },
         "view_plugins": {
           "label": "View Plugins",
@@ -2283,10 +2460,13 @@
     "server": {
       "alreadyInstalled": "Inventoros is already installed.",
       "connectionSuccessful": "Database connection successful.",
-      "connectionFailed": "Database connection failed: {error}",
+      "connectionFailed": "Database connection failed. Check the host, port, database name, user and password.",
       "databaseInstalled": "Database installed.",
       "unfinishedInstall": "The database already has tables, probably from an earlier installation that did not finish, and installing on top of them failed: {error}",
-      "adminCreated": "Admin account created."
+      "adminCreated": "Admin account created.",
+      "locked": "Unlock the installer with the setup token first.",
+      "invalidToken": "That setup token is not correct.",
+      "unlocked": "Installer unlocked."
     },
     "welcome": {
       "title": "Welcome to Inventoros",
@@ -2303,9 +2483,20 @@
       "step4": "Complete Setup",
       "step4Desc": "Finalize installation and start using Inventoros",
       "beforeBegin": "Before you begin",
-      "beforeBeginDesc": "Make sure you have PHP 8.2+, MySQL/PostgreSQL, and the required PHP extensions installed.",
+      "beforeBeginDesc": "Make sure you have PHP 8.4.1+, MySQL/PostgreSQL, and the required PHP extensions installed.",
       "startInstallation": "Start Installation",
-      "license": "Open-source under MIT License"
+      "license": "Open-source under AGPL-3.0 license",
+      "unlockTitle": "Unlock the installer",
+      "unlockDesc": "Enter the setup token to continue. It makes sure only someone with access to the server can finish the installation.",
+      "tokenEnv": "Installed with the install script or Docker: it is INVENTOROS_SETUP_TOKEN in the .env file.",
+      "tokenFile": "Otherwise (cPanel or a manual install): it is in the file storage/app/private/setup-token in the Inventoros folder on the server.",
+      "tokenLabel": "Setup token",
+      "unlock": "Unlock",
+      "unlocking": "Unlocking...",
+      "tooManyAttempts": "Too many attempts. Wait a minute and try again.",
+      "unlockFailed": "Could not unlock the installer: {error}",
+      "tokenUnavailableTitle": "No setup token is available",
+      "tokenUnavailable": "INVENTOROS_SETUP_TOKEN is not set and the installer could not write storage/app/private/setup-token. Set INVENTOROS_SETUP_TOKEN in the .env file, or make storage/app/private writable, then reload this page."
     },
     "requirements": {
       "title": "System Requirements",
@@ -2430,6 +2621,8 @@
       "sku": "SKU",
       "price": "Price",
       "stock": "Stock",
+      "reserved": "Reserved",
+      "available": "Available",
       "noVariants": "No variants found",
       "totalVariants": "Total Variants",
       "totalStock": "Total Stock"
@@ -2533,12 +2726,16 @@
       "emptyHint": "Click \"Add Batch\" to record the first batch."
     },
     "languageSwitcher": {
-      "ariaLabel": "Language: {name}"
+      "ariaLabel": "Language: {name}",
+      "loadError": "Could not load this language. Please try again."
     },
     "organizationSwitcher": {
       "ariaLabel": "Organization: {name}",
       "listLabel": "Organizations",
       "heading": "Switch organization"
+    },
+    "emptyState": {
+      "filteredHint": "Try another search or clear the filters."
     },
     "dataTable": {
       "noData": "No data."
@@ -2570,6 +2767,22 @@
       "empty": "No serial numbers recorded yet.",
       "emptyHint": "Click \"Add Serial\" to register the first serial number.",
       "noMatches": "No serials matching the selected filter."
+    },
+    "productPicker": {
+      "search": "Search name, SKU, or barcode",
+      "clear": "Clear product",
+      "chooseVariant": "Choose a variant",
+      "onHand": "On hand · all locations",
+      "atSource": "Available at source",
+      "chooseSource": "Choose a source to see availability",
+      "loadingSource": "Checking source stock…",
+      "sourceError": "Source stock could not be loaded",
+      "refine": "Showing {shown} of {total}. Refine your search.",
+      "results": "{count} products"
+    },
+    "formFeedback": {
+      "title": "Check these fields",
+      "hint": "Your entries are kept. Fix the issues below and try again."
     }
   },
   "warehouses": {
@@ -2828,6 +3041,17 @@
       "batchNumber": "Batch number",
       "batchNumberHint": "Leave blank to generate one. An existing batch of this product with the same number is topped up.",
       "expiryDate": "Expiry date"
+    },
+    "setup": {
+      "title": "Set up an assembly first",
+      "description": "Work orders need an active assembly product with a bill of materials. Create the product, then add its components and quantities.",
+      "createAssembly": "Create assembly product",
+      "requestSetup": "Ask someone who manages products to set up an assembly and its components.",
+      "chooseAssembly": "Choose an assembly to review the materials needed before creating a draft.",
+      "reviewHint": "Review this assembly’s bill of materials before creating a work order.",
+      "reviewComponents": "Review bill of materials",
+      "draftHint": "This creates a draft. Stock is checked again when production starts.",
+      "productHint": "After saving, open the product and add components in Bill of Materials."
     }
   },
   "reportBuilder": {
@@ -2871,7 +3095,10 @@
       "name": "Report Name",
       "description": "Description",
       "chartType": "Chart Type",
-      "chartField": "Chart Field"
+      "chartField": "Chart Field",
+      "operator": "Operator",
+      "sortField": "Sort field",
+      "sortDirection": "Sort direction"
     },
     "placeholders": {
       "name": "Enter report name...",
@@ -3126,6 +3353,27 @@
     "overScanned": "{name}: {scanned} scanned, only {expected} expected",
     "notOnTransfer": "{name} is not on this transfer."
   },
+  "backorders": {
+    "settings": {
+      "tab": "Backorders",
+      "title": "Backorders",
+      "description": "Accept orders for out-of-stock products and hold them from shipping until stock arrives.",
+      "enabled": "Allow backorders",
+      "enabledHelp": "When on, a product opted in below can be ordered past its available stock.",
+      "defaultAllow": "Enable for new products by default",
+      "defaultAllowHelp": "New products start with backorders allowed. You can still change each product individually."
+    },
+    "filterLabel": "Backorders",
+    "filterAll": "All orders",
+    "filterOnly": "Backordered only",
+    "show": {
+      "heldBanner": "This order has items on backorder and is held from shipping until the stock arrives.",
+      "fulfillAction": "Fulfil backorder",
+      "lineSplit": "{fulfilled} fulfilled, {backordered} on backorder",
+      "preorderBanner": "This order includes preorder items and can't ship before {date}.",
+      "preorderLine": "Preorder, releases {date}"
+    }
+  },
   "approvals": {
     "title": "Approvals",
     "description": "Purchase orders, sales orders, stock adjustments and stock transfers waiting for a decision.",
@@ -3193,6 +3441,13 @@
     }
   },
   "stockAudits": {
+    "history": {
+      "title": "Count history",
+      "hint": "Each saved count is retained. For counts saved before history was enabled, only the latest value is available.",
+      "snapshot": "Earlier saved count",
+      "view": "View count history",
+      "empty": "No saved counts yet."
+    },
     "completeConfirm": "Complete this audit? Stock adjustments will be created for any discrepancies.",
     "completeUncountedConfirm": "{uncounted} of {total} items have not been counted. Complete the audit anyway? Uncounted items keep their current stock; only counted items are adjusted.",
     "backToList": "Back to List",
@@ -3289,6 +3544,29 @@
       "deleteConfirm": "Are you sure you want to delete this audit? This action cannot be undone.",
       "updateCountFailed": "Failed to update count",
       "saveCountError": "An error occurred while saving the count"
+    },
+    "drafts": {
+      "title": "Count drafts ({count})",
+      "hint": "Drafts stay in this tab until sent or discarded. Keep this tab open while offline.",
+      "offline": "Offline. Enter counts here and send them when connected.",
+      "savedLocally": "Count not confirmed by the server. Your draft is kept in this tab.",
+      "serverRejected": "The server did not accept this count. Your draft is retained. Refresh and check your access and the audit status before retrying.",
+      "storageUnavailable": "This browser cannot retain drafts after a refresh. Keep this page open until your counts are sent.",
+      "send": "Send saved counts",
+      "discardAll": "Discard all drafts",
+      "discard": "Discard draft",
+      "discardConfirm": "Discard this unsent count?",
+      "discardAllConfirm": "Discard all unsent counts for this audit?",
+      "review": "Review draft",
+      "localCount": "Draft: {count}",
+      "conflict": "This count changed on the server. Review the current count before saving your draft.",
+      "latest": "Current saved count: {count}. Notes: {notes}",
+      "reviewConfirm": "The saved count is {count}. Notes: {notes}. Have you reviewed it and want to save your draft instead?",
+      "reviewLatest": "I've reviewed the saved count",
+      "invalidCount": "Enter a whole number from 0 to 2147483647 and keep notes under 500 characters.",
+      "completeHint": "Send or discard every draft before completing this audit.",
+      "keepDraft": "Close and keep draft",
+      "queuedScans": "Scan queue: {count}"
     }
   },
   "cycleCounts": {
@@ -3722,6 +4000,42 @@
     "licensedUnder": "Licensed under the {license}",
     "sourceCode": "Source code"
   },
+  "reservations": {
+    "title": "Stock reservations",
+    "subtitle": "Units on hand that are promised to an order, a plugin or a booking, so they are not available to sell or move.",
+    "searchPlaceholder": "Search by reference",
+    "owner": "Owner",
+    "allOwners": "All owners",
+    "filter": "Filter",
+    "product": "Product",
+    "quantity": "Held",
+    "heldIn": "Held in",
+    "productTotal": "Product total",
+    "serial": "Serial {number}",
+    "batch": "Batch {number}",
+    "reference": "Reference",
+    "expires": "Expires",
+    "noExpiry": "No expiry",
+    "release": "Release",
+    "confirmRelease": "Release reservation {reference} held by {owner}? The units become available again.",
+    "empty": "No reservations match.",
+    "forProduct": "Reservations for {product}",
+    "allProducts": "All products",
+    "showing": "Showing {from} to {to} of {total}",
+    "statuses": {
+      "active": "Active",
+      "expired": "Expired",
+      "consumed": "Consumed",
+      "released": "Released",
+      "all": "All"
+    },
+    "reasons": {
+      "released": "Released by owner",
+      "admin": "Released by an admin",
+      "expired": "Expired",
+      "uninstalled": "Plugin uninstalled"
+    }
+  },
   "stockTransfers": {
     "title": "Stock Transfers",
     "subtitle": "Transfer inventory between locations.",
@@ -3735,7 +4049,8 @@
       "pending": "Pending",
       "in_transit": "In Transit",
       "completed": "Completed",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "prepared": "Prepared"
     },
     "create": {
       "title": "Create Stock Transfer",
@@ -3759,7 +4074,8 @@
       "from": "From",
       "to": "To",
       "items": "Items",
-      "empty": "No stock transfers found. Create your first transfer to move inventory between locations.",
+      "empty": "No stock transfers yet",
+      "emptyHint": "Create a transfer to move inventory between locations.",
       "itemCount": "{count} item | {count} items",
       "showingTransfers": "Showing {from} to {to} of {total} transfers"
     },
@@ -3774,12 +4090,243 @@
       "cancelTransfer": "Cancel Transfer",
       "completeHint": "Completing the transfer will deduct stock from the source location and add it to the destination location.",
       "confirmComplete": "Are you sure you want to complete this transfer? Stock levels will be adjusted.",
-      "confirmCancel": "Are you sure you want to cancel this transfer?"
+      "confirmCancel": "Are you sure you want to cancel this transfer?",
+      "prepareTransfer": "Prepare stock",
+      "shipTransfer": "Ship transfer",
+      "receiveTransfer": "Receive transfer"
     }
   },
   "tax": {
     "amount": "Tax amount",
     "rate": "Rate",
-    "rateHint": "Optional: enter a tax rate to calculate the amount from the subtotal after discounts. Only the amount is saved."
+    "rateHint": "Optional: enter a tax rate to calculate the amount from the subtotal after discounts. Only the amount is saved.",
+    "productRate": "Tax rate (%)",
+    "productRateHint": "The rate this product is sold at, for example 27 for 27% VAT. The selling price stays net (before tax). New order lines start at this rate.",
+    "grossPrice": "Selling price incl. tax",
+    "grossPriceHint": "Type a price including tax to work out the net selling price.",
+    "grossNeedsRate": "Set a tax rate to enter a price including tax.",
+    "grossWithRate": "{amount} incl. {rate} tax",
+    "lineRate": "Tax %",
+    "lineTax": "Tax",
+    "net": "Net",
+    "gross": "Gross",
+    "enteredAmount": "Entered amount",
+    "fromLineRates": "Tax comes from the line tax rates. Clear the rates on the lines to enter one tax amount for the order.",
+    "fromLineRatesPo": "Tax comes from the line tax rates. Clear the rates on the lines to enter one tax amount for the purchase order.",
+    "byRate": "Tax {rate} on {amount}",
+    "otherTax": "Other tax",
+    "afterOrderDiscount": "Line tax is worked out after the order discount is shared across the lines."
+  },
+  "warehouseStock": {
+    "onHand": "On hand",
+    "title": "Stock by warehouse",
+    "includeZero": "Include zero balances"
+  },
+  "storage": {
+    "title": "File storage",
+    "description": "Local and external storage for uploaded files.",
+    "configure": "Configure INVENTOROS_UPLOADS_DISK and AWS credentials in .env or config/filesystems.php, then refresh the configuration cache and restart queue workers.",
+    "existingFiles": "Existing files keep their recorded disk. Keep old disk definitions available when changing storage.",
+    "probe": "The connection check writes, reads and deletes a small temporary private file.",
+    "driver": "Driver",
+    "notConfigured": "Not configured",
+    "usedFor": "Used for",
+    "bucket": "Bucket",
+    "region": "Region",
+    "connected": "Connection confirmed: write, read and delete passed.",
+    "failed": "Connection failed during {step}. Check server configuration and permissions.",
+    "unchecked": "No recent connection check.",
+    "checkedAt": "Checked: {time}",
+    "cleanupFailed": "The temporary test file could not be removed. Check the connection-checks prefix after fixing permissions.",
+    "requestFailed": "Unable to run the check. Try again shortly.",
+    "checking": "Checking…",
+    "check": "Check connection",
+    "purposes": {
+      "products": "Product images",
+      "logos": "Organization logos",
+      "labels": "Shipping labels",
+      "imports": "Queued imports",
+      "exports": "Generated exports"
+    },
+    "steps": {
+      "connect": "connecting",
+      "write": "writing",
+      "read": "reading",
+      "delete": "deleting"
+    }
+  },
+  "batchExpiryReport": {
+    "title": "Batch expiry",
+    "description": "Find expired lots and plan for approaching expiry dates.",
+    "scope": "Organization-wide remaining lot quantities, including archived products. Lots are not assigned to warehouses. Only dated lots with units remaining are shown.",
+    "asOf": "As of {date}, using the organization’s calendar day. Lots expiring today remain valid through today.",
+    "search": "Product, SKU or batch",
+    "window": "Expiry window",
+    "export": "Export CSV",
+    "product": "Product",
+    "batch": "Batch",
+    "units": "Remaining units",
+    "expiry": "Expiry date",
+    "status": "Status",
+    "archived": "Archived product",
+    "expiredUnits": "Expired units",
+    "notExpiredUnits": "Not yet expired units",
+    "lotCount": "{count} matching lots",
+    "exportLimit": "CSV includes the first {count} lots in the current sort order. Narrow the filters to export fewer lots.",
+    "empty": "No remaining dated lots match these filters.",
+    "windows": {
+      "7": "Expired + next 7 days",
+      "30": "Expired + next 30 days",
+      "90": "Expired + next 90 days",
+      "expired": "Expired only",
+      "all": "All expiry dates"
+    },
+    "statuses": {
+      "expired": "Expired",
+      "today": "Due today",
+      "upcoming": "Upcoming"
+    }
+  },
+  "variantReplenishment": {
+    "title": "Variant replenishment",
+    "description": "Set warehouse stock targets and create draft purchase orders for individual variants.",
+    "add": "Add replenishment rule",
+    "variant": "Variant",
+    "point": "Reorder point",
+    "target": "Target stock",
+    "multiple": "Order multiple (optional)",
+    "minimum": "Minimum order quantity",
+    "on_hand": "On hand",
+    "incoming": "Incoming",
+    "position": "Stock position",
+    "suggested_quantity": "Suggested order",
+    "receiveAt": "Receive at {warehouse} / {location}",
+    "automatic": "Create drafts automatically each day",
+    "manual": "Manual drafts only",
+    "unavailable": "Review this rule: its variant, supplier, currency or receiving destination is unavailable.",
+    "draft": "Create draft PO",
+    "confirmDelete": "Delete this replenishment rule? Existing purchase orders will be kept.",
+    "searchVariant": "Search variants",
+    "searchLocation": "Search locations",
+    "searchSupplier": "Search suppliers",
+    "loadOptions": "Search options",
+    "optionsError": "Could not load options. Please try again."
+  },
+  "exchangeRates": {
+    "rate": "Rate",
+    "provider": "Provider",
+    "effectiveDate": "Effective date",
+    "retrievedAt": "Retrieved",
+    "noRateYet": "No rate yet",
+    "fallback": "Fallback",
+    "stale": "Stale",
+    "staleDays": "{count} days old",
+    "enteredBy": "Entered by {name}",
+    "source": {
+      "manual": "Entered manually",
+      "confirmed": "Confirmed manually"
+    },
+    "errors": {
+      "provider_unavailable": "The exchange rate provider {provider} is not available.",
+      "fetch_failed": "{provider} could not be reached.",
+      "unsupported": "{provider} does not quote this currency.",
+      "no_rate": "No exchange rate is stored for this currency yet."
+    },
+    "po": {
+      "title": "Exchange rate",
+      "help": "Amounts are in {from}. They are converted to {to} at this rate.",
+      "loading": "Looking up the exchange rate...",
+      "keptRate": "The rate set on this draft is kept until you change it.",
+      "rateSource": "{provider}, rate for {date}",
+      "fallbackNotice": "The default provider is unavailable, so this rate comes from the fallback provider, {provider}.",
+      "staleNotice": "This rate is {count} days old, more than the {days} day limit. It is only used if you accept it.",
+      "savedWithout": "The purchase order can still be saved without a rate.",
+      "lookupFailed": "The exchange rate could not be looked up.",
+      "noRate": "No exchange rate is available.",
+      "manualLabel": "Rate: 1 {from} in {to}",
+      "convertedTotal": "Total in {currency}:",
+      "totalIn": "Total in {currency}",
+      "useStale": "Use this rate",
+      "enterManually": "Enter rate manually",
+      "useProviderRate": "Use the provider rate"
+    },
+    "show": {
+      "enteredBy": "Entered manually by {name}",
+      "confirmedBy": "{provider} rate, confirmed by {name}",
+      "fromFallback": "{provider} (fallback provider)",
+      "locked": "Locked",
+      "draftRate": "Draft",
+      "providerGone": "This provider is no longer available. The recorded rate is kept.",
+      "lockedHelp": "Locked when the order was sent ({date}). Later rate updates do not change it.",
+      "draftHelp": "The rate can change while the order is a draft. It locks when the order is sent.",
+      "notRecorded": "No exchange rate from {from} to {to} was recorded for this order. Received costs are logged in {from}.",
+      "recordHelp": "The rate locks as soon as it is recorded.",
+      "record": "Record rate"
+    },
+    "receive": {
+      "convertedAt": "Received costs are booked at 1 {from} = {rate} {to}.",
+      "noRate": "No exchange rate recorded: received costs are logged in {currency}."
+    },
+    "settings": {
+      "title": "Exchange rates",
+      "description": "Rates for purchase orders in a supplier's currency, converted to {currency}.",
+      "hubDescription": "Provider, synchronization and manual rates for purchase orders in other currencies",
+      "providerMissing": "The selected provider \"{provider}\" is not available, so purchase orders get no new rates. Its plugin may be inactive. Choose another provider.",
+      "fallbackMissing": "The fallback provider \"{provider}\" is not available. Choose another one or none.",
+      "provider": "Provider",
+      "providerHelp": "Where rates come from. Inventoros never switches to another provider on its own.",
+      "defaultProvider": "Default provider",
+      "fromPlugin": "Plugin: {plugin}",
+      "capability": {
+        "automatic": "Fetched automatically",
+        "manual": "Entered by hand",
+        "historical": "Historical rates",
+        "shareable": "Public data"
+      },
+      "fallbackProvider": "Fallback provider",
+      "noFallback": "None",
+      "fallbackHelp": "Used only when the default provider fails, and always labelled as the fallback.",
+      "providerSettings": "{provider} settings",
+      "secretSaved": "Saved. Leave blank to keep it.",
+      "staleAfter": "Treat rates as stale after (days)",
+      "staleAfterHelp": "An older rate is shown as stale and is only used on a purchase order if someone accepts it.",
+      "sync": "Currencies and synchronization",
+      "syncHelp": "Rates are kept for every currency your active suppliers use, plus any you add here.",
+      "refreshNow": "Refresh now",
+      "syncEnabled": "Synchronize rates automatically",
+      "frequency": "Frequency",
+      "frequencies": {
+        "hourly": "Every hour",
+        "every_six_hours": "Every 6 hours",
+        "daily": "Daily",
+        "weekly": "Weekly"
+      },
+      "currencies": "Currencies",
+      "currenciesHelp": "Foreign currencies to keep rates for, against {currency}.",
+      "fromSuppliers": "suppliers",
+      "providerCurrenciesUnknown": "The provider's currency list could not be loaded right now.",
+      "unsupportedDimmed": "Dimmed currencies are not offered by the selected provider.",
+      "lastStatus": "Last synchronization",
+      "syncStatus": {
+        "success": "Succeeded",
+        "partial": "Partly succeeded",
+        "failed": "Failed",
+        "never": "Not run yet"
+      },
+      "lastSuccess": "Last success",
+      "lastAttempt": "Last attempt",
+      "nextAttempt": "Next attempt",
+      "lastError": "Last error",
+      "save": "Save settings",
+      "currentRates": "Current rates",
+      "currentRatesHelp": "The newest stored rate for each currency, in {currency}. Rates older than {days} days are marked stale.",
+      "noTrackedCurrencies": "No foreign currencies yet. Add a supplier that uses another currency, or pick currencies above.",
+      "manualRates": "Manual rates",
+      "manualRatesHelp": "Used when Manual rates is the default or fallback provider. Purchase orders keep the rate they were placed at.",
+      "rateIn": "1 {currency} in {organizationCurrency}",
+      "addRate": "Add rate",
+      "noManualRates": "No manual rates entered.",
+      "confirmDeleteRate": "Delete the {currency} rate for {date}? Purchase orders that used it keep their rate."
+    }
   }
 }

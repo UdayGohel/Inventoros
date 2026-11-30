@@ -1,4 +1,5 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -19,7 +20,7 @@ import {
     ArrowLeft,
     CheckCircle2,
     ClipboardList,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 import { usePermissions } from '@/composables/usePermissions';
 
 const { canVisit } = usePermissions();
@@ -38,8 +39,8 @@ const quickReorder = useQuickReorder(computed(() => props.products || []));
 
 const statusVariant = (status) => (status === 'out_of_stock' ? 'danger' : 'warning');
 
-const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary';
-const thClassRight = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight text-text-secondary';
+const thClass = 'px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary';
+const thClassRight = 'px-4 py-2.5 text-end text-xs font-medium tracking-tight text-text-secondary';
 </script>
 
 <template>
@@ -48,7 +49,7 @@ const thClassRight = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight 
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('reports.index')" class="text-text-tertiary transition-colors hover:text-text-primary">{{ t('reports.title') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -123,7 +124,7 @@ const thClassRight = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight 
                 <p v-if="quickReorder.canCreatePo.value && products.length > 0" class="mt-1 text-xs text-text-tertiary">{{ t('quickReorder.hint') }}</p>
             </div>
 
-            <div v-if="products.length > 0" class="w-full overflow-x-auto">
+            <TableViewport v-if="products.length > 0" class="w-full overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="border-b border-border-subtle">
@@ -161,7 +162,7 @@ const thClassRight = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight 
                                     type="checkbox"
                                     class="rounded border-border-subtle text-brand ds-focus-ring disabled:opacity-40"
                                     :checked="quickReorder.isSelected(product.id)"
-                                    :disabled="!product.supplier_id"
+                                    :disabled="!product.supplier_id || product.can_quick_reorder === false"
                                     :aria-label="t('quickReorder.selectForReorder', { name: product.name })"
                                     @change="quickReorder.toggle(product.id)"
                                 />
@@ -171,14 +172,14 @@ const thClassRight = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight 
                                     {{ product.status.replace('_', ' ') }}
                                 </Badge>
                             </td>
-                            <td class="px-4 py-3">
+                            <td class="cell-wrap px-4 py-3">
                                 <p class="font-medium text-text-primary">{{ product.name }}</p>
                                 <p class="font-mono text-xs text-text-tertiary">SKU: {{ product.sku }}</p>
                             </td>
                             <td class="px-4 py-3 text-text-secondary">
                                 {{ product.category || t('reports.inventoryValuation.uncategorized') }}
                             </td>
-                            <td class="px-4 py-3 text-right">
+                            <td class="px-4 py-3 text-end">
                                 <div class="flex items-center justify-end gap-1">
                                     <span :class="['font-medium tabular-nums', product.current_stock === 0 ? 'text-status-danger' : 'text-status-warning']">
                                         {{ product.current_stock }}
@@ -186,10 +187,10 @@ const thClassRight = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight 
                                     <AlertTriangle :size="14" class="text-status-danger" />
                                 </div>
                             </td>
-                            <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ product.min_stock }}</td>
-                            <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ product.max_stock || '-' }}</td>
-                            <td class="px-4 py-3 text-right font-medium tabular-nums text-status-danger">-{{ product.deficit }}</td>
-                            <td class="px-4 py-3 text-right font-medium tabular-nums text-text-primary">{{ formatCurrency(product.reorder_cost) }}</td>
+                            <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ product.min_stock }}</td>
+                            <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ product.max_stock || '-' }}</td>
+                            <td class="px-4 py-3 text-end font-medium tabular-nums text-status-danger">-{{ product.deficit }}</td>
+                            <td class="px-4 py-3 text-end font-medium tabular-nums text-text-primary">{{ formatCurrency(product.reorder_cost) }}</td>
                             <td class="px-4 py-3">
                                 <span v-if="product.supplier" class="text-text-secondary">{{ product.supplier }}</span>
                                 <span v-else class="flex flex-col">
@@ -197,10 +198,10 @@ const thClassRight = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight 
                                     <Link v-if="canVisit('products.edit')" :href="route('products.edit', product.id)" class="text-xs font-medium text-brand hover:underline">{{ t('quickReorder.addSupplier') }}</Link>
                                 </span>
                             </td>
-                            <td class="px-4 py-3 text-right font-medium tabular-nums text-text-primary">{{ product.suggested_quantity }}</td>
-                            <td v-if="quickReorder.canCreatePo.value" class="px-4 py-3 text-right">
+                            <td class="px-4 py-3 text-end font-medium tabular-nums text-text-primary">{{ product.suggested_quantity }}</td>
+                            <td v-if="quickReorder.canCreatePo.value" class="px-4 py-3 text-end">
                                 <Button
-                                    v-if="product.supplier_id"
+                                    v-if="product.supplier_id && product.can_quick_reorder !== false"
                                     variant="ghost"
                                     size="xs"
                                     :disabled="quickReorder.submitting.value"
@@ -209,11 +210,14 @@ const thClassRight = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight 
                                     <ClipboardList :size="12" />
                                     {{ t('quickReorder.createPo') }}
                                 </Button>
+                                <Button v-else-if="product.can_quick_reorder === false" variant="ghost" size="xs" as="Link" :href="route('purchase-orders.create')" :title="t('quickReorder.variantHint')">
+                                    {{ t('quickReorder.chooseVariants') }}
+                                </Button>
                             </td>
                         </tr>
                     </tbody>
                 </table>
-            </div>
+            </TableViewport>
 
             <div v-else class="flex flex-col items-center gap-2 px-5 py-12 text-center">
                 <CheckCircle2 :size="22" class="text-status-success" />

@@ -1,5 +1,6 @@
 <script setup>
 import AppLayout from '@/Layouts/AppLayout.vue';
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import Button from '@/Components/ui/Button.vue';
@@ -7,7 +8,8 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { displayDate } from '@/lib/dates';
-import { Plus, Search, Eye, Pencil, Trash2, Download, FileSpreadsheet } from 'lucide-vue-next';
+import { textMatches } from '@/lib/searchText';
+import { Plus, Search, Eye, Pencil, Trash2, Download, FileSpreadsheet } from '@lucide/vue';
 
 const { t } = useI18n();
 
@@ -20,12 +22,7 @@ const search = ref('');
 
 const filteredReports = computed(() => {
     if (!search.value) return props.reports;
-    const q = search.value.toLowerCase();
-    return props.reports.filter(r =>
-        r.name.toLowerCase().includes(q) ||
-        r.data_source.toLowerCase().includes(q) ||
-        (r.creator?.name || '').toLowerCase().includes(q)
-    );
+    return props.reports.filter(r => textMatches([r.name, r.data_source, r.creator?.name], search.value));
 });
 
 const dataSourceLabel = (key) => {
@@ -43,16 +40,16 @@ const exportReport = (report) => {
 };
 
 const thClass =
-    'px-4 py-2.5 text-left text-xs font-medium text-text-secondary';
+    'px-4 py-2.5 text-start text-xs font-medium text-text-secondary';
 </script>
 
 <template>
     <Head :title="t('reportBuilder.title')" />
 
-    <AppLayout>
+    <AppLayout table-page>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <span class="text-text-tertiary">{{ t('nav.reports') }}</span>
                 <span class="text-text-tertiary">/</span>
@@ -73,20 +70,21 @@ const thClass =
         </PageHeader>
 
         <!-- Search -->
-        <div class="mt-6">
+        <div class="table-toolbar">
             <div class="relative w-full md:w-96">
-                <Search :size="15" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
+                <Search :size="15" class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
                 <input
                     v-model="search"
+                    :aria-label="t('common.search')"
                     type="text"
                     :placeholder="t('reportBuilder.searchPlaceholder')"
-                    class="h-9 w-full rounded-md border border-border-subtle bg-surface-canvas pl-9 pr-3 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring"
+                    class="h-9 w-full rounded-md border border-border-subtle bg-surface-canvas ps-9 pe-3 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring"
                 />
             </div>
         </div>
 
         <!-- Reports table -->
-        <div class="mt-4 w-full overflow-x-auto rounded-lg border border-border-subtle bg-surface-raised">
+        <TableViewport class="mt-4 w-full overflow-x-auto rounded-lg border border-border-subtle bg-surface-raised">
             <table class="w-full text-sm">
                 <thead>
                     <tr class="border-b border-border-subtle">
@@ -95,7 +93,7 @@ const thClass =
                         <th :class="thClass">{{ t('reportBuilder.columns.createdBy') }}</th>
                         <th :class="thClass">{{ t('reportBuilder.columns.shared') }}</th>
                         <th :class="thClass">{{ t('reportBuilder.columns.created') }}</th>
-                        <th :class="[thClass, 'text-right']">{{ t('reportBuilder.columns.actions') }}</th>
+                        <th :class="[thClass, 'text-end']">{{ t('reportBuilder.columns.actions') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -117,7 +115,7 @@ const thClass =
                         :key="report.id"
                         class="border-b border-border-subtle transition-colors last:border-b-0 hover:bg-surface-overlay"
                     >
-                        <td class="px-4 py-3 text-text-primary">
+                        <td class="cell-wrap px-4 py-3 text-text-primary">
                             <Link :href="route('reports.builder.show', report.id)" class="font-medium text-text-primary transition-colors hover:text-brand">
                                 {{ report.name }}
                             </Link>
@@ -147,6 +145,6 @@ const thClass =
                     </tr>
                 </tbody>
             </table>
-        </div>
+        </TableViewport>
     </AppLayout>
 </template>

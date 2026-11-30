@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mcp\Tools;
 
 use App\Mcp\Concerns\AuthenticatesMcpRequest;
+use App\Mcp\Support\UntrustedText;
 use App\Models\Purchasing\PurchaseOrder;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -56,7 +57,10 @@ class GetPurchaseOrderTool extends Tool
             'shipping' => $po->shipping,
             'total' => $po->total,
             'currency' => $po->currency,
-            'notes' => $po->notes,
+            // Rate snapshot and totals in the organization currency; status
+            // not_recorded means a foreign-currency PO with no rate.
+            'exchange_rate' => $po->exchangeRateSummary(),
+            'notes' => UntrustedText::wrap($po->notes),
             'items' => $po->items->map(fn ($i) => [
                 'id' => $i->id,
                 'product_id' => $i->product_id,
@@ -68,8 +72,17 @@ class GetPurchaseOrderTool extends Tool
                 'remaining_quantity' => $i->remaining_quantity,
                 'unit_cost' => $i->unit_cost,
                 'subtotal' => $i->subtotal,
+                // Percent the line was taxed at; null when its tax is an
+                // amount as given.
+                'tax_rate' => $i->tax_rate,
+                'tax' => $i->tax,
                 'total' => $i->total,
             ])->all(),
+            // Taxable amount and tax per line tax rate (with the amounts in
+            // the organization currency), then one entry with a null rate
+            // for tax entered as an amount.
+            'tax_breakdown' => $po->taxBreakdown(),
+            UntrustedText::NOTICE_KEY => UntrustedText::NOTICE,
         ]);
     }
 }

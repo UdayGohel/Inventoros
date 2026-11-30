@@ -6,7 +6,9 @@ namespace App\Http\Requests\Product;
 
 use App\Enums\BarcodeType;
 use App\Http\Requests\Concerns\ValidatesProductSuppliers;
+use App\Rules\AccessibleProductLocation;
 use App\Rules\BarcodeMatchesType;
+use App\Services\WarehouseAccessService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -37,6 +39,8 @@ final class StoreProductRequest extends FormRequest
             'description' => 'nullable|string',
             'price' => 'required|numeric|min:0',
             'purchase_price' => 'nullable|numeric|min:0',
+            // Percent the product is sold at; the price stays net of it.
+            'tax_rate' => 'nullable|numeric|decimal:0,3|min:0|max:100',
             'currency' => 'required|string|max:3',
             'price_in_currencies' => 'nullable|array',
             'price_in_currencies.*.currency' => 'required|string|max:3',
@@ -46,11 +50,14 @@ final class StoreProductRequest extends FormRequest
             'max_stock' => 'nullable|integer|min:0',
             'reorder_point' => 'nullable|integer|min:0',
             'reorder_quantity' => 'nullable|integer|min:0',
+            'allow_backorder' => 'boolean',
+            'release_date' => 'nullable|date',
             'barcode' => ['nullable', 'string', 'max:255', new BarcodeMatchesType($this->input('barcode_type'))],
             'barcode_type' => ['nullable', Rule::enum(BarcodeType::class)],
             'notes' => 'nullable|string',
             'category_id' => ['nullable', Rule::exists('product_categories', 'id')->where('organization_id', $organizationId)],
-            'location_id' => ['nullable', Rule::exists('product_locations', 'id')->where('organization_id', $organizationId)],
+            // In one of the user's warehouses; opening stock needs one.
+            'location_id' => [Rule::requiredIf(fn () => (int) $this->input('stock') > 0 && app(WarehouseAccessService::class)->isRestricted($this->user())), 'nullable', Rule::exists('product_locations', 'id')->where('organization_id', $organizationId), new AccessibleProductLocation($this->user())],
             'is_active' => 'boolean',
             'images' => 'nullable|array|max:5',
             'images.*.file' => 'nullable',
@@ -72,5 +79,15 @@ final class StoreProductRequest extends FormRequest
             'variants.*.min_stock' => 'nullable|integer|min:0',
             'variants.*.is_active' => 'boolean',
         ] + $this->productSupplierRules($organizationId), $this);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'location_id.required' => 'Choose a location in one of your warehouses for the opening stock.',
+        ];
     }
 }

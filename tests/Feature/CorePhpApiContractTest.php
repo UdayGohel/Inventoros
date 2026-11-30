@@ -48,6 +48,10 @@ final class CorePhpApiContractTest extends TestCase
         'App\Services\OrderService::transitionStatus' => ['returns' => 'App\Models\Order\Order', 'params' => ['App\Models\Order\Order $order', 'App\Enums\OrderStatus $to']],
         'App\Services\OrderService::restockableQuantities' => ['returns' => 'array', 'params' => ['App\Models\Order\Order $order']],
 
+        'App\Services\OrderPaymentService::recordImported' => ['returns' => 'App\Models\Order\OrderPayment', 'params' => [
+            'App\Models\Order\Order $order', 'App\Models\User $actor', 'array $data', 'bool $announce = false',
+        ]],
+
         'App\Services\ReturnOrderService::create' => ['returns' => 'App\Models\Order\ReturnOrder', 'params' => ['int $organizationId', '?App\Models\User $actor', 'array $data']],
         'App\Services\ReturnOrderService::approve' => ['returns' => 'App\Models\Order\ReturnOrder', 'params' => ['App\Models\Order\ReturnOrder $returnOrder', 'App\Models\User $actor']],
         'App\Services\ReturnOrderService::updateLines' => ['returns' => 'App\Models\Order\ReturnOrder', 'params' => ['App\Models\Order\ReturnOrder $returnOrder', 'App\Models\User $actor', 'array $lines']],
@@ -69,18 +73,37 @@ final class CorePhpApiContractTest extends TestCase
         'App\Services\StockAuditService::create' => ['returns' => 'App\Models\Inventory\StockAudit', 'params' => ['int $organizationId', 'App\Models\User $actor', 'array $data']],
         'App\Services\StockAuditService::start' => ['returns' => 'App\Models\Inventory\StockAudit', 'params' => ['App\Models\Inventory\StockAudit $stockAudit', 'App\Models\User $actor']],
         'App\Services\StockAuditService::recordCount' => ['returns' => 'App\Models\Inventory\StockAuditItem', 'params' => [
-            'App\Models\Inventory\StockAudit $stockAudit', 'App\Models\Inventory\StockAuditItem $item', 'App\Models\User $actor', 'int $countedQuantity', '?string $notes = NULL',
+            'App\Models\Inventory\StockAudit $stockAudit', 'App\Models\Inventory\StockAuditItem $item', 'App\Models\User $actor', 'int $countedQuantity', '?string $notes = NULL', '?string $expectedRevision = NULL',
         ]],
         'App\Services\StockAuditService::complete' => ['returns' => 'int', 'params' => ['App\Models\Inventory\StockAudit $stockAudit', 'App\Models\User $actor', 'bool $allowUncounted = false']],
 
-        'App\Services\ProductLocationStockService::quantityAt' => ['returns' => 'int', 'params' => ['App\Models\Inventory\Product $product', 'int $locationId']],
-        'App\Services\ProductLocationStockService::onHandAt' => ['returns' => 'int', 'params' => ['App\Models\Inventory\Product $product', 'int $locationId']],
-        'App\Services\ProductLocationStockService::breakdown' => ['returns' => 'Illuminate\Support\Collection', 'params' => ['App\Models\Inventory\Product $product', '?App\Models\User $viewer = NULL']],
-        'App\Services\ProductLocationStockService::totalAssigned' => ['returns' => 'int', 'params' => ['App\Models\Inventory\Product $product']],
-        'App\Services\ProductLocationStockService::move' => ['returns' => 'void', 'params' => ['App\Models\Inventory\Product $product', 'int $fromLocationId', 'int $toLocationId', 'int $quantity']],
-        'App\Services\ProductLocationStockService::consume' => ['returns' => 'void', 'params' => ['App\Models\Inventory\Product $product', 'int $quantity', '?int $preferWarehouseId = NULL']],
-        'App\Services\ProductLocationStockService::receive' => ['returns' => 'void', 'params' => ['App\Models\Inventory\Product $product', 'int $quantity', '?int $locationId = NULL']],
-        'App\Services\ProductLocationStockService::applyDelta' => ['returns' => 'int', 'params' => ['App\Models\Inventory\Product $product', 'int $locationId', 'int $delta', 'bool $allowNegativeBin = false']],
+        'App\Services\ProductLocationStockService::quantityAt' => ['returns' => 'int', 'params' => ['App\Models\Inventory\Product|App\Models\Inventory\ProductVariant $product', 'int $locationId']],
+        'App\Services\ProductLocationStockService::onHandAt' => ['returns' => 'int', 'params' => ['App\Models\Inventory\Product|App\Models\Inventory\ProductVariant $product', 'int $locationId']],
+        'App\Services\ProductLocationStockService::breakdown' => ['returns' => 'Illuminate\Support\Collection', 'params' => ['App\Models\Inventory\Product|App\Models\Inventory\ProductVariant $product', '?App\Models\User $viewer = NULL']],
+        'App\Services\ProductLocationStockService::totalAssigned' => ['returns' => 'int', 'params' => ['App\Models\Inventory\Product|App\Models\Inventory\ProductVariant $product']],
+        'App\Services\ProductLocationStockService::move' => ['returns' => 'void', 'params' => ['App\Models\Inventory\Product|App\Models\Inventory\ProductVariant $product', 'int $fromLocationId', 'int $toLocationId', 'int $quantity']],
+        'App\Services\ProductLocationStockService::consume' => ['returns' => 'void', 'params' => ['App\Models\Inventory\Product|App\Models\Inventory\ProductVariant $product', 'int $quantity', '?int $preferWarehouseId = NULL']],
+        'App\Services\ProductLocationStockService::receive' => ['returns' => 'void', 'params' => ['App\Models\Inventory\Product|App\Models\Inventory\ProductVariant $product', 'int $quantity', '?int $locationId = NULL']],
+        'App\Services\ProductLocationStockService::applyDelta' => ['returns' => 'int', 'params' => ['App\Models\Inventory\Product|App\Models\Inventory\ProductVariant $product', 'int $locationId', 'int $delta', 'bool $allowNegativeBin = false']],
+
+        'App\Services\StockReservationService::reserve' => ['returns' => 'App\Models\Inventory\StockReservation', 'params' => [
+            'App\Models\Inventory\Product $product', '?App\Models\Inventory\ProductVariant $variant', 'int $quantity', 'string $owner', 'string $reference',
+            '?int $locationId = NULL', '?Carbon\CarbonInterface $expiresAt = NULL', '?App\Models\Inventory\ProductSerial $serial = NULL',
+            '?App\Models\Inventory\ProductBatch $batch = NULL',
+        ]],
+        'App\Services\StockReservationService::release' => ['returns' => 'int', 'params' => ['string $owner', 'string $reference', '?int $organizationId = NULL']],
+        'App\Services\StockReservationService::consume' => ['returns' => 'int', 'params' => [
+            'string $owner', 'string $reference', '?Illuminate\Database\Eloquent\Model $by = NULL', '?int $organizationId = NULL',
+        ]],
+        'App\Services\StockReservationService::available' => ['returns' => 'int', 'params' => [
+            'App\Models\Inventory\Product $product', '?App\Models\Inventory\ProductVariant $variant = NULL', '?int $locationId = NULL',
+        ]],
+        'App\Services\StockReservationService::reserved' => ['returns' => 'int', 'params' => [
+            'App\Models\Inventory\Product $product', '?App\Models\Inventory\ProductVariant $variant = NULL', '?int $locationId = NULL',
+        ]],
+        'App\Services\StockReservationService::holds' => ['returns' => 'Illuminate\Database\Eloquent\Collection', 'params' => [
+            'string $owner', 'string $reference', '?int $organizationId = NULL',
+        ]],
 
         'App\Services\TrackedStockAllocationService::allocateForOrderItem' => ['returns' => 'int', 'params' => ['App\Models\Inventory\Product $product', 'int $quantity', 'App\Models\Order\OrderItem $orderItem']],
         'App\Services\TrackedStockAllocationService::releaseForOrderItem' => ['returns' => 'int', 'params' => ['App\Models\Order\OrderItem $orderItem', '?int $limit = NULL']],

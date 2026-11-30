@@ -5,23 +5,42 @@ import Card from '@/Components/ui/Card.vue';
 import Button from '@/Components/ui/Button.vue';
 import TaxInput from '@/Components/TaxInput.vue';
 import CustomerPicker from '@/Components/CustomerPicker.vue';
+import ProductPicker from '@/Components/ui/ProductPicker.vue';
 import DiscountInput from '@/Components/DiscountInput.vue';
 import { useOrderTotals, lineNetCents } from '@/composables/useOrderTotals';
+import { formatTaxRate, rateValue } from '@/lib/lineTax';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { displayDateTime, toIsoDate } from '@/lib/dates';
+import { displayCalendarDate, displayDateTime, toIsoDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
-import { ArrowLeft, Plus, Trash2, PackageOpen } from 'lucide-vue-next';
+import { ArrowLeft, Plus, Trash2, PackageOpen } from '@lucide/vue';
 
 const { t } = useI18n();
 
 const props = defineProps({
     order: Object,
+    // The tax entered for the whole order (order.tax less its line taxes).
+    orderLevelTax: { type: [String, Number], default: 0 },
     products: Array,
     // Waiting for approval: it cannot be shipped or delivered yet.
     awaitingApproval: { type: Boolean, default: false },
+    // Y-m-d while preorder items hold the order from shipping.
+    awaitingRelease: { type: String, default: null },
 });
+
+// Status only moves forward (the server enforces it): cancelled and delivered
+// are final and a shipped order can only be delivered.
+const reachableStatuses = {
+    cancelled: ['cancelled'],
+    delivered: ['delivered'],
+    shipped: ['shipped', 'delivered'],
+};
+const canMoveTo = (status) => {
+    const allowed = reachableStatuses[props.order.status];
+
+    return !allowed || allowed.includes(status);
+};
 
 const form = useForm({
     customer_id: props.order.customer_id ?? null,
@@ -31,7 +50,7 @@ const form = useForm({
     status: props.order.status,
     order_date: toIsoDate(props.order.order_date),
     shipping: props.order.shipping || 0,
-    tax: props.order.tax || 0,
+    tax: parseFloat(props.orderLevelTax) || 0,
     discount_type: props.order.discount_type ?? '',
     discount_value: props.order.discount_value != null ? parseFloat(props.order.discount_value) : null,
     notes: props.order.notes || '',
@@ -43,6 +62,10 @@ const form = useForm({
         unit_price: parseFloat(item.unit_price),
         discount_type: item.discount_type ?? '',
         discount_value: item.discount_value != null ? parseFloat(item.discount_value) : null,
+        tax_rate: item.tax_rate != null ? parseFloat(item.tax_rate) : '',
+        // A line without a rate keeps the tax amount it was saved with
+        // (imported lines); a rated line's tax is recomputed on save.
+        tax: item.tax_rate == null ? parseFloat(item.tax) || 0 : 0,
     })),
 });
 
@@ -73,14 +96,21 @@ const variantsFor = (item) => {
     return product.variants.filter(v => v.is_active || v.id === item.product_variant_id);
 };
 
-const submit = () => {
-    form.put(route('orders.update', props.order.id), {
-        preserveScroll: true,
-    });
-};
-
 // Preview only: the server recomputes every total on save.
 const totals = useOrderTotals(form);
+
+const submit = () => {
+    // Once a line has a tax rate the order's tax is the sum of the line
+    // taxes, and the server refuses an order-level tax on top of it.
+    form
+        .transform((data) => (totals.value.lineRates ? { ...data, tax: 0 } : data))
+        .put(route('orders.update', props.order.id), {
+            preserveScroll: true,
+        });
+};
+
+// A line's product's tax rate (variants share it); blank when it has none.
+const productTaxRate = (product) => (product?.tax_rate != null && product.tax_rate !== '' ? parseFloat(product.tax_rate) : '');
 
 const addItem = () => {
     form.items.push({
@@ -91,6 +121,8 @@ const addItem = () => {
         unit_price: 0,
         discount_type: '',
         discount_value: null,
+        tax_rate: '',
+        tax: 0,
     });
 };
 
@@ -107,6 +139,9 @@ const onProductChange = (index) => {
     if (product && !product.has_variants) {
         item.unit_price = parseFloat(product.price) || 0;
     }
+    // A different product starts at its own tax rate.
+    item.tax_rate = productTaxRate(product);
+    item.tax = 0;
 };
 
 const onVariantChange = (index) => {
@@ -129,7 +164,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('orders.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('orders.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('orders.index')" class="text-text-tertiary hover:text-text-primary">{{ t('orders.title') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -147,9 +182,9 @@ const fieldError = 'mt-1 text-xs text-status-danger';
         </PageHeader>
 
         <form @submit.prevent="submit" class="mt-6">
-            <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
                 <!-- Left column -->
-                <div class="space-y-4 lg:col-span-2">
+                <div class="space-y-4 xl:col-span-2">
                     <!-- Customer info -->
                     <Card :padded="false">
                         <div class="px-5 pt-5"><h3 class="text-sm font-semibold text-text-primary">{{ t('orders.create.customerInfo') }}</h3></div>
@@ -197,25 +232,25 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                 <div
                                     v-for="(item, index) in form.items"
                                     :key="index"
-                                    class="rounded-lg border border-border-subtle bg-surface-canvas p-4"
+                                    class="@container rounded-lg border border-border-subtle bg-surface-canvas p-4"
                                 >
-                                    <div class="grid grid-cols-1 gap-3 md:grid-cols-12">
+                                    <!-- Laid out by the card's width: the sidebar columns and
+                                         app navigation leave far less room than the viewport. -->
+                                    <div class="grid grid-cols-2 gap-3 @lg:grid-cols-[repeat(3,minmax(0,1fr))_auto] @3xl:grid-cols-12">
                                         <!-- Product selection -->
-                                        <div class="md:col-span-5">
+                                        <div class="col-span-full @3xl:col-span-5">
                                             <label :for="`product-${index}`" :class="fieldLabel">{{ t('common.product') }}</label>
-                                            <select
+                                            <ProductPicker
                                                 :id="`product-${index}`"
                                                 v-model="item.product_id"
-                                                @change="onProductChange(index)"
-                                                :class="fieldInput"
+                                                :products="products"
+                                                :stock-label="t('components.productPicker.onHand')"
+                                                :invalid="Boolean(form.errors[`items.${index}.product_id`])"
                                                 required
+                                                @change="onProductChange(index)"
                                             >
-                                                <option value="">{{ t('orders.edit.selectProduct') }}</option>
-                                                <option v-for="product in products" :key="product.id" :value="product.id">
-                                                    <template v-if="product.has_variants">{{ product.name }} ({{ product.sku }})</template>
-                                                    <template v-else>{{ product.name }} ({{ product.sku }}) - {{ t('orders.create.stockCount', { count: product.stock }) }}</template>
-                                                </option>
-                                            </select>
+                                                <template #details="{ product }"><span v-if="!product.has_variants" class="block text-xs text-text-secondary">{{ formatMoney(product.price, product.currency) }}</span></template>
+                                            </ProductPicker>
                                             <p v-if="form.errors[`items.${index}.product_id`]" :class="fieldError">
                                                 {{ form.errors[`items.${index}.product_id`] }}
                                             </p>
@@ -240,7 +275,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                         </div>
 
                                         <!-- Quantity -->
-                                        <div class="md:col-span-2">
+                                        <div class="@3xl:col-span-2">
                                             <label :for="`quantity-${index}`" :class="fieldLabel">{{ t('orders.edit.qty') }}</label>
                                             <input
                                                 :id="`quantity-${index}`"
@@ -257,7 +292,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                         </div>
 
                                         <!-- Unit price -->
-                                        <div class="md:col-span-2">
+                                        <div class="@3xl:col-span-2">
                                             <label :for="`price-${index}`" :class="fieldLabel">{{ t('orders.edit.unitPrice') }}</label>
                                             <input
                                                 :id="`price-${index}`"
@@ -273,19 +308,19 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                             </p>
                                         </div>
 
-                                        <!-- Subtotal -->
-                                        <div class="md:col-span-2">
-                                            <label :class="fieldLabel">{{ t('common.subtotal') }}</label>
+                                        <!-- Net -->
+                                        <div class="@3xl:col-span-2">
+                                            <p :class="fieldLabel">{{ t('tax.net') }}</p>
                                             <div class="flex h-9 items-center rounded-md border border-border-subtle bg-surface-sunken px-3">
-                                                <span class="text-sm font-semibold tabular-nums text-text-primary">
+                                                <span class="whitespace-nowrap text-sm font-semibold tabular-nums text-text-primary">
                                                     {{ formatMoney(lineNetCents(item) / 100, order.currency) }}
                                                 </span>
                                             </div>
                                         </div>
 
                                         <!-- Remove button -->
-                                        <div class="flex items-end md:col-span-1">
-                                            <button
+                                        <div class="flex items-end @3xl:col-span-1">
+                                            <button :aria-label="t('common.delete')"
                                                 type="button"
                                                 @click="removeItem(index)"
                                                 class="rounded-md p-1.5 text-text-tertiary transition-colors hover:bg-surface-sunken hover:text-status-danger"
@@ -295,15 +330,42 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                             </button>
                                         </div>
                                     </div>
-                                    <div class="mt-3 md:w-1/2">
-                                        <DiscountInput
-                                            :id="`item_${index}_discount`"
-                                            v-model:type="item.discount_type"
-                                            v-model:value="item.discount_value"
-                                            :label="t('discounts.lineDiscount')"
-                                            :error="form.errors[`items.${index}.discount_value`] || form.errors[`items.${index}.discount_type`]"
-                                            compact
-                                        />
+                                    <div class="mt-3 grid grid-cols-2 gap-3 @sm:grid-cols-3 @3xl:grid-cols-12">
+                                        <div class="col-span-full @3xl:col-span-6">
+                                            <DiscountInput
+                                                :id="`item_${index}_discount`"
+                                                v-model:type="item.discount_type"
+                                                v-model:value="item.discount_value"
+                                                :label="t('discounts.lineDiscount')"
+                                                :error="form.errors[`items.${index}.discount_value`] || form.errors[`items.${index}.discount_type`]"
+                                                compact
+                                            />
+                                        </div>
+                                        <!-- Line tax -->
+                                        <div class="@3xl:col-span-2">
+                                            <label :for="`tax-rate-${index}`" class="mb-1 block text-[11px] text-text-tertiary">{{ t('tax.lineRate') }}</label>
+                                            <input
+                                                :id="`tax-rate-${index}`"
+                                                v-model="item.tax_rate"
+                                                type="number"
+                                                min="0"
+                                                max="100"
+                                                step="0.001"
+                                                :class="fieldInput"
+                                            />
+                                            <p v-if="form.errors[`items.${index}.tax_rate`]" :class="fieldError">
+                                                {{ form.errors[`items.${index}.tax_rate`] }}
+                                            </p>
+                                        </div>
+                                        <div class="text-end @3xl:col-span-2">
+                                            <p class="mb-1 text-[11px] text-text-tertiary">{{ t('tax.lineTax') }}</p>
+                                            <p class="whitespace-nowrap tabular-nums text-text-secondary">{{ formatMoney(totals.lineTaxes[index], order.currency) }}</p>
+                                            <p v-if="rateValue(item.tax_rate) === null && item.tax > 0" class="text-[11px] text-text-tertiary">{{ t('tax.enteredAmount') }}</p>
+                                        </div>
+                                        <div class="text-end @3xl:col-span-2">
+                                            <p class="mb-1 text-[11px] text-text-tertiary">{{ t('tax.gross') }}</p>
+                                            <p class="whitespace-nowrap font-semibold tabular-nums text-text-primary">{{ formatMoney(lineNetCents(item) / 100 + totals.lineTaxes[index], order.currency) }}</p>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -325,13 +387,14 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                             <div>
                                 <label for="status" :class="fieldLabel">{{ t('orders.create.statusLabel') }}</label>
                                 <select id="status" v-model="form.status" :class="fieldInput" required>
-                                    <option value="pending">{{ t('orders.status.pending') }}</option>
-                                    <option value="processing">{{ t('orders.status.processing') }}</option>
-                                    <option value="shipped" :disabled="awaitingApproval">{{ t('orders.status.shipped') }}</option>
-                                    <option value="delivered" :disabled="awaitingApproval">{{ t('orders.status.delivered') }}</option>
-                                    <option value="cancelled">{{ t('orders.status.cancelled') }}</option>
+                                    <option value="pending" :disabled="!canMoveTo('pending')">{{ t('orders.status.pending') }}</option>
+                                    <option value="processing" :disabled="!canMoveTo('processing')">{{ t('orders.status.processing') }}</option>
+                                    <option value="shipped" :disabled="awaitingApproval || !!awaitingRelease || !canMoveTo('shipped')">{{ t('orders.status.shipped') }}</option>
+                                    <option value="delivered" :disabled="awaitingApproval || !!awaitingRelease || !canMoveTo('delivered')">{{ t('orders.status.delivered') }}</option>
+                                    <option value="cancelled" :disabled="!canMoveTo('cancelled')">{{ t('orders.status.cancelled') }}</option>
                                 </select>
                                 <p v-if="awaitingApproval" class="mt-1 text-xs text-text-tertiary">{{ t('orders.approval.statusBlocked') }}</p>
+                                <p v-if="awaitingRelease" class="mt-1 text-xs text-text-tertiary">{{ t('backorders.show.preorderBanner', { date: displayCalendarDate(awaitingRelease) }) }}</p>
                                 <p v-if="form.errors.status" :class="fieldError">{{ form.errors.status }}</p>
                             </div>
 
@@ -379,7 +442,15 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                 <span class="text-text-secondary">{{ t('discounts.orderDiscount') }}</span>
                                 <span class="font-medium tabular-nums text-text-primary">-{{ formatMoney(totals.orderDiscount, order.currency) }}</span>
                             </div>
-                            <TaxInput v-model="form.tax" :base="totals.taxable" :error="form.errors.tax" />
+                            <template v-if="totals.lineRates">
+                                <div v-for="entry in totals.taxByRate" :key="entry.rate" class="flex justify-between text-sm">
+                                    <span class="text-text-secondary">{{ t('tax.byRate', { rate: formatTaxRate(entry.rate), amount: formatMoney(entry.taxable, order.currency) }) }}</span>
+                                    <span class="font-medium tabular-nums text-text-primary">{{ formatMoney(entry.tax, order.currency) }}</span>
+                                </div>
+                                <p class="text-xs text-text-tertiary">{{ t('tax.fromLineRates') }}</p>
+                                <p v-if="form.errors.tax" :class="fieldError">{{ form.errors.tax }}</p>
+                            </template>
+                            <TaxInput v-else v-model="form.tax" :base="totals.taxable" :error="form.errors.tax" />
                             <div>
                                 <label for="shipping" class="mb-1 block text-sm text-text-secondary">{{ t('common.shipping') }}</label>
                                 <input id="shipping" v-model.number="form.shipping" type="number" step="0.01" min="0" :class="fieldInput" />

@@ -21,14 +21,20 @@ use App\Models\Inventory\Product;
 use App\Models\Inventory\ProductVariant;
 use App\Models\Order\Order;
 use App\Models\Warehouse;
+use App\Services\BackorderService;
+use App\Services\Documents\FulfillmentDocumentService;
+use App\Services\Inventory\KitSaleService;
 use App\Services\OrderService;
 use App\Services\Shipping\OrderShippingPanel;
+use App\Services\WarehouseAccessService;
 use App\Support\ApprovalSettings;
+use App\Support\PaymentVisibility;
 use App\Support\Search;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
@@ -67,9 +73,7 @@ class OrderController extends Controller
             })
             ->when($request->input('search'), function ($query, $search) {
                 $query->where(function ($q) use ($search) {
-                    $q->where('order_number', 'like', "%{$search}%")
-                        ->orWhere('customer_name', 'like', "%{$search}%")
-                        ->orWhere('customer_email', 'like', "%{$search}%");
+                    Search::apply($q, ['order_number', 'customer_name', 'customer_email', 'external_id', 'external_reference', 'metadata->channel_order_number', 'metadata->shopify->name'], $search);
                 });
             })
             ->when($request->input('status'), function ($query, $status) {
@@ -77,6 +81,9 @@ class OrderController extends Controller
             })
             ->when($request->input('source'), function ($query, $source) {
                 $query->bySource($source);
+            })
+            ->when($request->boolean('backordered'), function ($query) {
+                $query->whereNotNull('backordered_at');
             })
             // Filtering by payment status would reveal which orders are paid,
             // so it only applies for users who may see payments.
@@ -114,14 +121,14 @@ class OrderController extends Controller
 
         return Inertia::render('Orders/Index', [
             'orders' => $orders,
-            'filters' => $request->only($canViewPayments ? ['search', 'status', 'source', 'payment_status'] : ['search', 'status', 'source']),
+            'filters' => $request->only($canViewPayments ? ['search', 'status', 'source', 'payment_status', 'backordered'] : ['search', 'status', 'source', 'backordered']),
             'statuses' => ['pending', 'processing', 'shipped', 'delivered', 'cancelled'],
             'canViewPayments' => $canViewPayments,
             'paymentStatuses' => $canViewPayments ? PaymentStatus::values() : [],
             'canRecordPayments' => $request->user()->hasPermission(Permission::RECORD_PAYMENTS),
             'untrackedOrderCount' => (int) ($untracked->count ?? 0),
             'markPaidBefore' => filled($untracked->latest ?? null)
-                ? \Illuminate\Support\Carbon::parse($untracked->latest)->addDay()->toDateString()
+                ? Carbon::parse($untracked->latest)->addDay()->toDateString()
                 : null,
             'sources' => ['manual', 'ebay', 'shopify', 'amazon'],
             'activeWarehouse' => $activeWarehouse,
@@ -193,7 +200,7 @@ class OrderController extends Controller
             $this->orderService->create($validated, $request->user());
 
             return redirect()->route('orders.index')
-                ->with('success', 'Order created successfully.');
+                ->with('success', __('Order created successfully.'));
         } catch (ValidationException $e) {
             // Discount problems found while pricing the order are field
             // errors; let Laravel send them back to the form.
@@ -213,7 +220,7 @@ class OrderController extends Controller
 
             return redirect()->back()
                 ->withInput()
-                ->with('error', 'Could not save the order due to a database error. Please try again, or contact support if the problem persists.');
+                ->with('error', __('Could not save the order due to a database error. Please try again, or contact support if the problem persists.'));
         } catch (BusinessRuleException $e) {
             // Business-rule exceptions thrown inside the transaction
             // (insufficient stock, unknown product, etc.) carry safe
@@ -231,7 +238,7 @@ class OrderController extends Controller
      */
     public function show(Order $order): Response
     {
-        $order->load(['items.product', 'items.variant', 'organization', 'creator', 'approver']);
+        $order->load(['items.product', 'items.variant', 'items.kitComponents.componentProduct' => fn ($query) => $query->withTrashed(), 'organization', 'creator', 'approver']);
 
         // Ensure user can only view orders from their organization
         if ($order->organization_id !== auth()->user()->organization_id) {
@@ -249,12 +256,14 @@ class OrderController extends Controller
         return Inertia::render('Orders/Show', [
             // Canonical API resource shape, so the detail page and the REST
             // endpoint expose the same order shape (P2-15).
-            'order' => (new OrderResource($order))->resolve(request()),
+            'order' => $this->withKitComponents($order, (new OrderResource($order))->resolve(request())),
             'canApprove' => $canApprove,
             // False when the order never needed approval (the organization
             // does not require it): the page hides the approval card.
             'approvalRequired' => $order->approval_status !== OrderApprovalStatus::NOT_REQUIRED,
             'awaitingApproval' => $order->isPendingApproval(),
+            'canPrintPickList' => app(FulfillmentDocumentService::class)->canPrintPickList($order)
+                && app(WarehouseAccessService::class)->canAccessWarehouse(auth()->user(), $order->warehouse_id),
             'canRecordPayments' => $canViewPayments && auth()->user()->hasPermission(Permission::RECORD_PAYMENTS),
             'paymentMethods' => $canViewPayments
                 ? array_map(fn (PaymentMethod $method) => ['value' => $method->value, 'label' => $method->label()], PaymentMethod::cases())
@@ -289,6 +298,7 @@ class OrderController extends Controller
         // Load each line's variant (so the form can show and round-trip it)
         // and the linked customer (so the customer picker starts on it).
         $order->load(['items.variant', 'customer']);
+        PaymentVisibility::hideOnOrders($request->user(), $order);
 
         // Keep the variants the order already uses selectable even if they
         // have since been deactivated, so editing the order doesn't force a
@@ -300,8 +310,14 @@ class OrderController extends Controller
 
         return Inertia::render('Orders/Edit', [
             'order' => $order,
+            // The tax entered for the whole order, without the line taxes
+            // order.tax already includes, so saving the form unchanged does
+            // not add the line taxes a second time.
+            'orderLevelTax' => $this->orderService->orderLevelTax($order),
             'products' => $products,
             'awaitingApproval' => $order->isPendingApproval(),
+            // Y-m-d while preorder items hold the order from shipping.
+            'awaitingRelease' => $order->awaitingReleaseUntil()?->toDateString(),
         ]);
     }
 
@@ -328,18 +344,17 @@ class OrderController extends Controller
                 // against a stale, pre-transaction model (e.g. restock twice).
                 $order = Order::whereKey($order->getKey())->lockForUpdate()->firstOrFail();
 
-                // A cancelled order's stock was already restored on cancel;
-                // reactivating it would oversell (a live order with its
-                // inventory handed back). Cancellation is terminal — create a
-                // new order instead.
-                if ($order->status === OrderStatus::CANCELLED
-                    && isset($validated['status'])
-                    && $validated['status'] !== OrderStatus::CANCELLED->value) {
-                    throw new InvalidStateException('A cancelled order cannot be reactivated. Create a new order instead.', 'invalid_state_transition');
-                }
-
                 $isCancelling = $validated['status'] === 'cancelled'
                     && $order->status !== OrderStatus::CANCELLED;
+
+                // Status only moves forward (see Order::statusTransitionError()):
+                // a cancelled order's stock was already restored, and a shipped
+                // or delivered order's goods have left, so neither can be moved
+                // back. Cancelling is checked by OrderService::cancel().
+                $transitionError = $isCancelling ? null : $order->transitionErrorTo($validated['status'] ?? null);
+                if ($transitionError !== null) {
+                    throw new InvalidStateException($transitionError, 'invalid_state_transition');
+                }
 
                 if ($isCancelling) {
                     // The same cancel REST and GraphQL use: refuses an order
@@ -392,7 +407,7 @@ class OrderController extends Controller
         }
 
         return redirect()->route('orders.index')
-            ->with('success', 'Order updated successfully.');
+            ->with('success', __('Order updated successfully.'));
     }
 
     /**
@@ -425,7 +440,7 @@ class OrderController extends Controller
         }
 
         return redirect()->route('orders.index')
-            ->with('success', 'Order deleted successfully.');
+            ->with('success', __('Order deleted successfully.'));
     }
 
     /**
@@ -444,7 +459,7 @@ class OrderController extends Controller
 
         // Check if order is pending approval
         if (! $order->isPendingApproval()) {
-            return redirect()->back()->with('error', 'Order has already been processed.');
+            return redirect()->back()->with('error', __('Order has already been processed.'));
         }
 
         $validated = $request->validate([
@@ -457,7 +472,7 @@ class OrderController extends Controller
             return redirect()->back()->with('error', $e->getMessage());
         }
 
-        return redirect()->back()->with('success', 'Order approved successfully.');
+        return redirect()->back()->with('success', __('Order approved successfully.'));
     }
 
     /**
@@ -476,7 +491,7 @@ class OrderController extends Controller
 
         // Check if order is pending approval
         if (! $order->isPendingApproval()) {
-            return redirect()->back()->with('error', 'Order has already been processed.');
+            return redirect()->back()->with('error', __('Order has already been processed.'));
         }
 
         $validated = $request->validate([
@@ -489,7 +504,33 @@ class OrderController extends Controller
             return redirect()->back()->with('error', $e->getMessage());
         }
 
-        return redirect()->back()->with('success', 'Order rejected.');
+        return redirect()->back()->with('success', __('Order rejected.'));
+    }
+
+    /**
+     * Fulfil an order's outstanding backorders from stock that has arrived. The
+     * order screen offers this once stock is available; it reconciles as far as
+     * the current available stock allows and clears the backorder when done.
+     */
+    public function fulfillBackorder(Request $request, Order $order)
+    {
+        if ($order->organization_id !== $request->user()->organization_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        try {
+            app(BackorderService::class)->reconcileOrder($order, $request->user());
+        } catch (BusinessRuleException $e) {
+            // e.g. the stock sits in bins the order's warehouse cannot draw
+            // from, or a reservation took it: flash rather than 500.
+            return redirect()->back()->with('error', $e->getMessage());
+        } catch (\Illuminate\Auth\Access\AuthorizationException $e) {
+            // The stock is in bins this user's warehouse access does not
+            // cover; someone with access to them can fulfil it.
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', __('Backorders fulfilled where stock allowed.'));
     }
 
     /**
@@ -529,7 +570,7 @@ class OrderController extends Controller
      */
     private function formProducts(int $organizationId, array $keepVariantIds = []): array
     {
-        return Product::forOrganization($organizationId)
+        $products = Product::forOrganization($organizationId)
             ->active()
             ->with(['variants' => fn ($query) => $query->where(function ($q) use ($keepVariantIds) {
                 $q->where('is_active', true);
@@ -538,17 +579,28 @@ class OrderController extends Controller
                 }
             })])
             ->orderBy('name')
-            ->get(['id', 'name', 'sku', 'price', 'currency', 'price_in_currencies', 'stock', 'has_variants', 'category_id', 'location_id'])
+            ->get(['id', 'organization_id', 'name', 'sku', 'barcode', 'type', 'price', 'currency', 'price_in_currencies', 'tax_rate', 'stock', 'has_variants', 'category_id', 'location_id']);
+
+        // A kit's own stock is never sold: it offers how many can be made from
+        // its components (0 when it cannot be sold), worked out once for all kits.
+        $kits = $products->where('type', 'kit');
+        $makeable = $kits->isEmpty() ? [] : app(KitSaleService::class)->availableFor($kits->values());
+
+        return $products
             ->map(fn (Product $product) => [
                 'id' => $product->id,
                 'name' => $product->name,
                 'sku' => $product->sku,
+                'barcode' => $product->barcode,
                 'price' => $product->price,
                 // A line in another currency is prefilled from these, as
                 // OrderService prices a line sent without a unit price.
                 'currency' => filled($product->currency) ? strtoupper(trim((string) $product->currency)) : Organization::currencyFor($organizationId),
                 'prices' => (object) array_change_key_case(array_filter((array) ($product->price_in_currencies ?? []), 'is_numeric'), CASE_UPPER),
-                'stock' => (int) $product->stock,
+                // Pre-fills a new line's tax rate (variants share it).
+                'tax_rate' => $product->tax_rate,
+                'stock' => $product->type === 'kit' ? (int) ($makeable[$product->id] ?? 0) : (int) $product->stock,
+                'is_kit' => $product->type === 'kit',
                 'has_variants' => (bool) $product->has_variants,
                 'variants' => $product->has_variants
                     ? $product->variants->map(fn (ProductVariant $variant) => [
@@ -567,5 +619,35 @@ class OrderController extends Controller
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * Adds each kit line's snapshot components (what the sale took) to the
+     * order's resolved item rows, as `kit_components`.
+     *
+     * @param  array<string, mixed>  $data  the resolved OrderResource
+     * @return array<string, mixed>
+     */
+    private function withKitComponents(Order $order, array $data): array
+    {
+        $byItem = $order->items->mapWithKeys(fn ($item) => [
+            $item->id => $item->kitComponents
+                ->map(fn ($row) => [
+                    'product_id' => $row->component_product_id,
+                    'name' => $row->componentProduct?->name,
+                    'sku' => $row->componentProduct?->sku,
+                    'quantity_per_kit' => $row->quantity_per_kit,
+                    'quantity_taken' => $row->quantity_taken,
+                ])
+                ->values()
+                ->all(),
+        ]);
+
+        $data['items'] = array_map(
+            fn (array $row) => $row + ['kit_components' => $byItem[$row['id']] ?? []],
+            $data['items'] ?? [],
+        );
+
+        return $data;
     }
 }

@@ -9,10 +9,10 @@ use App\Http\Requests\Customer\StoreCustomerRequest;
 use App\Http\Requests\Customer\UpdateCustomerRequest;
 use App\Models\Customer;
 use App\Models\CustomerContact;
+use App\Support\PaymentVisibility;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -58,7 +58,8 @@ class CustomerController extends Controller
     public function create(): Response
     {
         return Inertia::render('Customers/Create', [
-            'pluginComponents' => plugin_slots('customers.create', ['business-details']),
+            'pluginFields' => apply_filters('customer_form_data', [], null, request()),
+            'pluginComponents' => plugin_slots('customers.create', ['header', 'before-form', 'business-details', 'after-form']),
         ]);
     }
 
@@ -70,8 +71,7 @@ class CustomerController extends Controller
      */
     public function store(StoreCustomerRequest $request)
     {
-        // Plugin fields (plugin_data.{slug}) are not customer columns; plugins read them from the request.
-        $validated = Arr::except($request->validated(), 'plugin_data');
+        $validated = \App\Support\CustomerForm::payload($request->validated(), $request);
 
         $validated['organization_id'] = $request->user()->organization_id;
         $validated['is_active'] = $validated['is_active'] ?? true;
@@ -89,7 +89,7 @@ class CustomerController extends Controller
         }
 
         return redirect()->route('customers.index')
-            ->with('success', 'Customer created successfully.');
+            ->with('success', __('Customer created successfully.'));
     }
 
     /**
@@ -106,6 +106,7 @@ class CustomerController extends Controller
 
         // Newest first: the page lists the most recent orders.
         $customer->load(['orders' => fn ($query) => $query->latest('order_date')->latest('id')]);
+        PaymentVisibility::hideOnOrders($request->user(), $customer->orders);
 
         $organization = $customer->organization;
 
@@ -147,8 +148,9 @@ class CustomerController extends Controller
         }
 
         return Inertia::render('Customers/Edit', [
-            'pluginComponents' => plugin_slots('customers.edit', ['business-details']),
             'customer' => $customer,
+            'pluginFields' => apply_filters('customer_form_data', [], $customer, $request),
+            'pluginComponents' => plugin_slots('customers.edit', ['header', 'before-form', 'business-details', 'after-form']),
         ]);
     }
 
@@ -165,7 +167,7 @@ class CustomerController extends Controller
             abort(404);
         }
 
-        $validated = Arr::except($request->validated(), 'plugin_data');
+        $validated = \App\Support\CustomerForm::payload($request->validated(), $request, $customer);
 
         $customer->update($validated);
 
@@ -180,7 +182,7 @@ class CustomerController extends Controller
         }
 
         return redirect()->route('customers.index')
-            ->with('success', 'Customer updated successfully.');
+            ->with('success', __('Customer updated successfully.'));
     }
 
     /**
@@ -200,12 +202,12 @@ class CustomerController extends Controller
         if ($customer->orders()->count() > 0) {
             if ($request->wantsJson()) {
                 return response()->json([
-                    'message' => 'Cannot delete customer with associated orders.',
+                    'message' => __('Cannot delete customer with associated orders.'),
                 ], 422);
             }
 
             return redirect()->route('customers.index')
-                ->with('error', 'Cannot delete customer with associated orders.');
+                ->with('error', __('Cannot delete customer with associated orders.'));
         }
 
         $customer->delete();
@@ -217,6 +219,6 @@ class CustomerController extends Controller
         }
 
         return redirect()->route('customers.index')
-            ->with('success', 'Customer deleted successfully.');
+            ->with('success', __('Customer deleted successfully.'));
     }
 }

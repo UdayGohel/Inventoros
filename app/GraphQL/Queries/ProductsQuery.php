@@ -6,10 +6,13 @@ namespace App\GraphQL\Queries;
 
 use App\GraphQL\Concerns\RequiresPermissions;
 use App\Models\Inventory\Product;
-use Closure;
+use App\Services\StockReservationService;
+use App\Support\ListSortColumns;
+use App\Support\Search;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Validation\Rule;
 use Rebing\GraphQL\Support\Facades\GraphQL;
 use Rebing\GraphQL\Support\Query;
 
@@ -61,11 +64,13 @@ class ProductsQuery extends Query
             ],
             'sort_by' => [
                 'type' => Type::string(),
-                'description' => 'Sort field (default: created_at)',
+                'rules' => ['nullable', 'string', Rule::in(ListSortColumns::PRODUCTS)],
+                'description' => 'Sort field: '.implode(', ', ListSortColumns::PRODUCTS).' (default: created_at)',
             ],
             'sort_dir' => [
                 'type' => Type::string(),
-                'description' => 'Sort direction: asc or desc (default: desc)',
+                'rules' => ['nullable', 'string', ListSortColumns::DIRECTION_RULE],
+                'description' => 'Sort direction: asc or desc, in any case (default: desc)',
             ],
             'limit' => [
                 'type' => Type::int(),
@@ -74,7 +79,7 @@ class ProductsQuery extends Query
         ];
     }
 
-    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo, Closure $getSelectFields)
+    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo)
     {
         // Read authorization: mirror the REST route's permission gate.
         // GraphQL previously enforced none, so any authenticated user could
@@ -92,9 +97,7 @@ class ProductsQuery extends Query
         if (! empty($args['search'])) {
             $search = $args['search'];
             $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('sku', 'like', "%{$search}%")
-                    ->orWhere('barcode', 'like', "%{$search}%");
+                Search::apply($q, ['name', 'sku', 'barcode'], $search);
             });
         }
 
@@ -118,8 +121,13 @@ class ProductsQuery extends Query
         $sortDir = $args['sort_dir'] ?? 'desc';
         $query->orderBy($sortBy, $sortDir);
 
-        $limit = min($args['limit'] ?? 50, 100);
+        $limit = max(0, min($args['limit'] ?? 50, 100));
 
-        return $query->limit($limit)->get();
+        $products = $query->limit($limit)->get();
+
+        // reserved_stock / available_stock for the list in one query.
+        app(StockReservationService::class)->preloadReserved($products);
+
+        return $products;
     }
 }

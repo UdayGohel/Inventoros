@@ -1,4 +1,3 @@
-import { execSync } from 'child_process';
 import { readFileSync } from 'fs';
 import path from 'path';
 import { test, expect, type Page } from '@playwright/test';
@@ -34,8 +33,19 @@ test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 375, height: 812 } });
 
 test.beforeAll(() => {
-    execSync('php artisan db:seed --class=E2ELayoutSeeder --force', { cwd: process.cwd(), stdio: 'inherit' });
+    // Global setup seeds these records before the shared staff login is saved.
     fx = JSON.parse(readFileSync(path.join(process.cwd(), 'e2e/.auth/layout-fixtures.json'), 'utf8'));
+});
+
+test('return form and submit actions fit a 320px screen', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 812 });
+    await page.goto(`/returns/create?order_id=${fx.order}`);
+    await expect(page.getByRole('heading', { name: 'Create Return / Exchange' })).toBeVisible();
+    await page.getByRole('checkbox', { name: 'USB-C Hub Adapter 7-in-1', exact: true }).check();
+    await expectFitsPhone(page);
+    const submit = await page.getByRole('button', { name: 'Submit Return Request', exact: true }).boundingBox();
+    expect(submit!.x).toBeGreaterThanOrEqual(0);
+    expect(submit!.x + submit!.width).toBeLessThanOrEqual(320);
 });
 
 async function layoutProblems(page: Page) {
@@ -117,6 +127,12 @@ test.describe('customer portal at 375px', () => {
         const [y, m, d] = fx.order_date.split('-').map(Number);
         const expected = new Date(y, m - 1, d).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
         await expect(page.locator('header').filter({ has: page.locator('h1') }).first()).toContainText(expected);
+
+        await page.setViewportSize({ width: 320, height: 812 });
+        const itemTable = page.locator('table').first();
+        expect((await itemTable.boundingBox())!.width).toBeGreaterThanOrEqual(512);
+        expect(await itemTable.locator('td').first().evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(180);
+        await expectFitsPhone(page);
 
         await page.goto(`/portal/${fx.portal_slug}/orders`);
         await expectFitsPhone(page);

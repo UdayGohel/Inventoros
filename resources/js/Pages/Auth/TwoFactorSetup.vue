@@ -6,7 +6,7 @@ import Button from '@/Components/ui/Button.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
-import { ShieldCheck } from 'lucide-vue-next';
+import { ShieldCheck } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 
 const props = defineProps({
@@ -21,6 +21,7 @@ const showRecoveryCodes = ref(false);
 
 const enableForm = useForm({
     code: '',
+    current_password: '',
 });
 
 const disableForm = useForm({
@@ -56,7 +57,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('settings.account.index')" class="text-text-tertiary hover:text-text-primary">{{ $t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('settings.account.index')" class="text-text-tertiary hover:text-text-primary">{{ $t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('settings.index')" class="text-text-tertiary hover:text-text-primary">{{ $t('nav.settings') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -148,6 +149,19 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                             autocomplete="one-time-code"
                         />
                         <p v-if="enableForm.errors.code" :class="fieldError">{{ enableForm.errors.code }}</p>
+                    </div>
+
+                    <div>
+                        <label for="enable_current_password" :class="fieldLabel">{{ t('settings.account.currentPassword') }}</label>
+                        <input
+                            id="enable_current_password"
+                            v-model="enableForm.current_password"
+                            type="password"
+                            :class="fieldInput"
+                            required
+                            autocomplete="current-password"
+                        />
+                        <p v-if="enableForm.errors.current_password" :class="fieldError">{{ enableForm.errors.current_password }}</p>
                     </div>
 
                     <Button type="submit" variant="default" :loading="enableForm.processing" :disabled="enableForm.processing">

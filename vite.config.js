@@ -1,12 +1,13 @@
 import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import vue from '@vitejs/plugin-vue';
+import tailwindcss from '@tailwindcss/vite';
 import { readdirSync, existsSync } from 'fs';
 import { resolve } from 'path';
 
 // Dynamically discover plugin entry points
 function getPluginEntryPoints() {
-    const pluginsDir = resolve(__dirname, 'plugins');
+    const pluginsDir = resolve(import.meta.dirname, 'plugins');
     const entryPoints = [];
 
     if (existsSync(pluginsDir)) {
@@ -39,6 +40,7 @@ export default defineConfig({
                 },
             },
         }),
+        tailwindcss(),
     ],
     define: {
         // vue-i18n's default message compiler uses new Function(), which a
@@ -47,8 +49,8 @@ export default defineConfig({
     },
     resolve: {
         alias: {
-            '@': resolve(__dirname, 'resources/js'),
-            '@plugins': resolve(__dirname, 'plugins'),
+            '@': resolve(import.meta.dirname, 'resources/js'),
+            '@plugins': resolve(import.meta.dirname, 'plugins'),
         },
     },
 });

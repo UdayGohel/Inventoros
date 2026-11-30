@@ -1,4 +1,5 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -11,7 +12,7 @@ import PeriodFilter from '@/Components/Reports/PeriodFilter.vue';
 import { formatCurrency, formatNumber, formatPercent } from '@/lib/reportFormat';
 import { Head, Link } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
-import { ArrowLeft, Award, Medal, CircleDot } from 'lucide-vue-next';
+import { ArrowLeft, Award, Medal, CircleDot } from '@lucide/vue';
 
 const { t } = useI18n();
 
@@ -28,8 +29,8 @@ const classVariant = (cls) => ({ A: 'success', B: 'info', C: 'neutral' }[cls] ||
 const classIcon = { A: Award, B: Medal, C: CircleDot };
 const classTone = { A: 'success', B: 'info', C: 'brand' };
 
-const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary';
-const thRightClass = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight text-text-secondary';
+const thClass = 'px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary';
+const thRightClass = 'px-4 py-2.5 text-end text-xs font-medium tracking-tight text-text-secondary';
 </script>
 
 <template>
@@ -38,7 +39,7 @@ const thRightClass = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight 
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('reports.index')" class="text-text-tertiary transition-colors hover:text-text-primary">{{ t('reports.title') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -81,7 +82,7 @@ const thRightClass = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight 
                 </div>
                 <div class="p-3">
                     <p v-if="truncated" class="px-2 pb-2 text-xs text-status-warning">{{ t('reports.common.truncated', { count: rows.length }) }}</p>
-                    <div class="w-full overflow-x-auto">
+                    <TableViewport class="w-full overflow-x-auto">
                         <table class="w-full text-sm">
                             <thead>
                                 <tr class="border-b border-border-subtle">
@@ -101,14 +102,14 @@ const thRightClass = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight 
                                     class="border-b border-border-subtle transition-colors last:border-b-0 hover:bg-surface-overlay"
                                 >
                                     <td class="px-4 py-3 tabular-nums text-text-tertiary">{{ index + 1 }}</td>
-                                    <td class="px-4 py-3">
+                                    <td class="cell-wrap px-4 py-3">
                                         <p class="font-medium text-text-primary">{{ row.name }}</p>
                                         <p class="font-mono text-xs text-text-tertiary">{{ row.sku }}</p>
                                     </td>
-                                    <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ formatNumber(row.units) }}</td>
-                                    <td class="px-4 py-3 text-right font-semibold tabular-nums text-text-primary">{{ formatCurrency(row.revenue) }}</td>
-                                    <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ formatPercent(row.share_pct) }}</td>
-                                    <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ formatPercent(row.cumulative_pct) }}</td>
+                                    <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ formatNumber(row.units) }}</td>
+                                    <td class="px-4 py-3 text-end font-semibold tabular-nums text-text-primary">{{ formatCurrency(row.revenue) }}</td>
+                                    <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ formatPercent(row.share_pct) }}</td>
+                                    <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ formatPercent(row.cumulative_pct) }}</td>
                                     <td class="px-4 py-3"><Badge :variant="classVariant(row.class)" size="sm">{{ row.class }}</Badge></td>
                                 </tr>
                                 <tr v-if="rows.length === 0">
@@ -116,7 +117,7 @@ const thRightClass = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight 
                                 </tr>
                             </tbody>
                         </table>
-                    </div>
+                    </TableViewport>
                 </div>
             </Card>
         </section>

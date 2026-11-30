@@ -89,6 +89,25 @@ When a token was created with a list of abilities, the token must also include t
 
 A request lacking the required permission returns `403 forbidden`.
 
+## Purchase-order receiving destinations
+
+`POST /api/v1/purchase-orders/{id}/receive` accepts an optional
+`receiving_location_id` on each item alongside `id` and `quantity_to_receive`.
+Omitting it or sending `null` uses the line's existing planned destination, or
+the product's primary location. A selected bin applies only to this receipt and
+does not change either default. It must be active, belong to the organization
+and be accessible to the receiver. Planned receipts remain within their planned
+warehouse. Invalid selections roll back the whole delivery and return a nested
+validation error; unauthorized warehouse access returns `403`.
+
+Purchase-order create, update and receive accept at most 500 `items` per
+request, like orders, transfers and returns. A purchase order created in the
+web app with more than 500 lines cannot have all its lines replaced or received
+in one API call: receive it in batches of up to 500 lines, or edit it in the
+web app.
+
+See the [receiving guide](../features/purchase-order-receiving.md) for an example.
+
 ## Rate limiting
 
 | Scope                      | Limit             | Keyed by             | Defined in                                  |
@@ -196,7 +215,7 @@ All paths are relative to `/api/v1`.
 | Stock Adjustments     | `GET/POST /stock-adjustments`, `GET /stock-adjustments/{id}`                                     |
 | Stock Audits          | `GET/POST /stock-audits`, `GET /stock-audits/{id}`, `POST /stock-audits/{id}/{start,complete}`, `POST /stock-audits/{id}/items/{item}/count` |
 | Suppliers             | `GET/POST /suppliers`, `GET/PUT/DELETE /suppliers/{id}`                                          |
-| Purchase Orders       | `GET/POST /purchase-orders`, `GET/PUT/DELETE /purchase-orders/{id}`, `POST /purchase-orders/{id}/{receive,send,cancel,submit-for-approval}` |
+| Purchase Orders       | `GET/POST /purchase-orders`, `GET/PUT/DELETE /purchase-orders/{id}`, `POST /purchase-orders/{id}/{receive,send,mark-sent,cancel,submit-for-approval}` |
 | Approvals             | `GET /approvals`, `GET /approvals/mine`, `POST /approvals/{type}/{id}/{approve,reject}` (`type` is `purchase_order`, `stock_adjustment`, `stock_transfer` or `sales_order`) |
 | Work Orders           | `GET/POST /work-orders`, `GET/DELETE /work-orders/{id}`, `POST /work-orders/{id}/{start,complete,cancel}` |
 | Barcode Lookup        | `GET /barcode/{code}`                                                                            |
@@ -224,7 +243,7 @@ TOKEN="1|paste-your-token-here"
 curl -G "${APP_URL}/api/v1/products" \
   -H "Authorization: Bearer ${TOKEN}" \
   -H "Accept: application/json" \
-  --data-urlencode "low_stock=1" \
+  --data-urlencode "out_of_stock=1" \
   --data-urlencode "per_page=25"
 ```
 
@@ -408,9 +427,19 @@ Queries: `products`, `product`, `orders`, `order`, `suppliers`, `supplier`, `pur
 
 Orders carry their `shipments`, and their `payments`, `amount_paid`, `balance_due` and `payment_status` when the user and token hold `view_payments`.
 
-Mutations: `createProduct`, `updateProduct`, `deleteProduct`, `createOrder`, `updateOrder`, `createStockAdjustment`, `requestStockAdjustmentApproval`, `createSupplier`, `updateSupplier`, `createCustomer`, `updateCustomer`, `createReturnOrder`, `approveReturnOrder`, `receiveReturnOrder`, `createStockTransfer`, `completeStockTransfer`, `createPurchaseOrder`, `updatePurchaseOrder`, `receivePurchaseOrder` and `decideApproval`.
+Mutations: `createProduct`, `updateProduct`, `deleteProduct`, `createOrder`, `updateOrder`, `createStockAdjustment`, `requestStockAdjustmentApproval`, `createSupplier`, `updateSupplier`, `createCustomer`, `updateCustomer`, `createReturnOrder`, `approveReturnOrder`, `receiveReturnOrder`, `createStockTransfer`, `completeStockTransfer`, `transitionStockTransfer`, `createPurchaseOrder`, `updatePurchaseOrder`, `receivePurchaseOrder` and `decideApproval`.
 
 Every field is gated like the matching REST route: the user must hold the permission and the token must allow it, so a scoped token is enforced the same way over GraphQL. Mutations call the same services as the web app and REST API, so a return received or a transfer completed over GraphQL restocks and moves bins exactly as it would anywhere else. List queries accept `limit` (default 50, max 100). The endpoint shares the REST rate limit of 60 requests per minute.
+
+Collection fields, including nested relationships, return at most 100 records.
+The endpoint accepts one operation per request; array batching is disabled.
+A mutation operation may contain at most 10 root fields, aliases included
+(`GRAPHQL_MUTATION_MAX_ROOT_FIELDS`). Orders accept at most 500 lines over
+REST and GraphQL, like purchase orders, transfers and returns.
+Queries must fit the existing depth/field-complexity limits and a separate
+50,000-response-node budget that accounts for nested collection cardinality.
+Oversized queries are rejected before their resolvers execute. Use the REST
+endpoints for larger collections and exports.
 
 ```bash
 curl -X POST "${APP_URL}/graphql" \
@@ -422,3 +451,9 @@ curl -X POST "${APP_URL}/graphql" \
 ## Versioning
 
 The current API is `v1`, served at `/api/v1`. Future incompatible changes will be released under `/api/v2`; `v1` will continue to receive non-breaking additions.
+
+### Warehouse stock balances
+
+`GET /api/v1/stock-balances` requires `view_products` and lists stock per product or variant SKU and location. Filter by `search`, `warehouse_id`, `location_id`, `out_of_stock` or `include_zero`; sort by any displayed column with `sort_by` and `sort_dir`. Pagination defaults to 25 and is capped at 100. Warehouse assignments are enforced, including for filters. Unassigned units are visible only to unrestricted users.
+
+Rows include `on_hand`, location-scoped `reserved`, `available` and `in_transit`. Available is capped by total SKU availability; when unlocated reservations also constrain that total, availability at different bins must not be summed. Incoming stock is unavailable until receipt. The Stock by warehouse screen and its permission-gated CSV export use the same query; MCP exposes `list_stock_balances`.

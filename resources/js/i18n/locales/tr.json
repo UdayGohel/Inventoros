@@ -1,4 +1,85 @@
 {
+  "receivingDestination": {
+    "label": "Kabul rafı",
+    "existing": "Mevcut hedefi kullan",
+    "hint": "Değişiklikler yalnızca bu teslim alım için geçerlidir.",
+    "empty": "Kullanılabilir kabul rafı yok."
+  },
+  "fulfillment": {
+    "pickList": "Toplama listesi",
+    "packingSlip": "Paketleme listesi"
+  },
+  "auditPaging": {
+    "perPage": "Sayfa başına satır",
+    "search": "Ürün, SKU veya barkod ara",
+    "all": "Tüm satırlar",
+    "pending": "Sayılmadı",
+    "counted": "Sayıldı",
+    "variance": "Fark içerenler",
+    "review": "İnceleme gerekiyor",
+    "results": "{from}-{to} / {total}",
+    "ambiguous": "Birden fazla satır eşleşiyor. Bir konum seçin veya ilgili satıra sayımı girin."
+  },
+  "auditReview": {
+    "required": "Farklar için onay iste",
+    "hint": "Denetim tamamlanmadan önce farklar incelenmelidir.",
+    "pending": "İnceleme bekliyor",
+    "approved": "Onaylandı",
+    "recount_requested": "Yeniden sayım istendi",
+    "not_required": "İnceleme gerekmiyor",
+    "approve": "Sayımı onayla",
+    "requestRecount": "Yeniden sayım iste",
+    "notes": "İnceleme notları",
+    "remaining": "İnceleme veya yeniden sayım gereken: {count}.",
+    "errors": {
+      "state": "Bu sayım mevcut durumunda incelenemez.",
+      "stale": "Sayım değişti. Yenileyip son değeri inceleyin.",
+      "decided": "Bu sayım zaten incelendi.",
+      "self": "Sayımınızı başka bir sorumlu onaylamalıdır.",
+      "failed": "İnceleme kaydedilemedi. Yenileyip tekrar deneyin."
+    }
+  },
+  "stockReset": {
+    "title": "Stokları sıfırla",
+    "hint": "Etkin olmayan ve silinen ürünler dahil tüm kuruluşun stoklarını sıfırlar. Ürünler, siparişler ve geçmiş korunur. Kullanılabilir seri numaraları kayıttan düşülür ve parti bakiyeleri sıfırlanır.",
+    "products": "Stoklu ürünler",
+    "variants": "Stoklu varyantlar",
+    "locations": "Konum bakiyeleri",
+    "serials": "Kullanılabilir seri numaraları",
+    "batches": "Parti bakiyeleri",
+    "blocked": "Stokları sıfırlamadan önce aktarımları, sayımları ve üretimi tamamlayın veya iptal edin ve ayırmaları kaldırın.",
+    "reason": "Neden",
+    "password": "Mevcut parola",
+    "confirm": "Onaylamak için {phrase} yazın",
+    "writtenOff": "Kayıttan düşüldü",
+    "refresh": "Önizlemeyi yenile",
+    "pending": "Kuyrukta",
+    "running": "Stok sıfırlanıyor",
+    "completed": "Stok sıfırlandı",
+    "failed": "Stok sıfırlama başarısız",
+    "viewRun": "Geçerli işlemi görüntüle",
+    "runId": "İşlem referansı",
+    "queuedHint": "Stok sıfırlama işleminiz sıraya alındı. Bu sayfa otomatik olarak güncellenir.",
+    "countsHint": "Bunlar onayladığınız önizlemede etkilenen kayıtlardır.",
+    "completedHint": "Stok sıfıra ayarlandı. Katalog ve işlem geçmişi korundu.",
+    "failedHint": "İşlem tamamlanmadı. Yeniden denemeden önce yeni bir önizlemeyi inceleyin.",
+    "limitHint": "Yapılandırılmış sınır {limit} etkilenen stok kaydıdır. Sunucu yöneticisi daha büyük bakım için sınırı ayarlayabilir.",
+    "integrityHint": "Stok kayıtlarının kuruluş sahipliği tutarsız. Sıfırlamadan önce kayıtları düzeltin.",
+    "reservedSerials": "Ayrılmış seri numaraları",
+    "errors": {
+      "changed": "Bu önizlemeden sonra stok değişti. Yeni bir önizlemeyi inceleyin.",
+      "pending": "Başka bir sıfırlama zaten kuyrukta veya çalışıyor.",
+      "expired": "Bu önizlemenin süresi doldu veya kullanıldı. Yeni bir önizlemeyi inceleyin.",
+      "limit": "Bu sıfırlama yapılandırılmış kayıt sınırını aşıyor.",
+      "blocked": "Stokları sıfırlamadan önce aktarımları, sayımları ve üretimi tamamlayın veya iptal edin ve ayırmaları kaldırın.",
+      "integrity": "Stok kayıtlarının kuruluş sahipliği tutarsız. Sıfırlamadan önce kayıtları düzeltin.",
+      "failed": "İşlem tamamlanmadı. Yeniden denemeden önce yeni bir önizlemeyi inceleyin."
+    }
+  },
+  "inventoryCleanup": {
+    "perPage": "Sayfa başına ürün",
+    "selectionHint": "Sayfalar arasında geçiş yaparken seçimler korunur."
+  },
   "auditLabels": {
     "notCounted": "Sayılmadı",
     "never": "Hiç"
@@ -32,6 +113,13 @@
     "showing": "{total} kayıttan {from}-{to} gösteriliyor"
   },
   "stockAudits": {
+    "history": {
+      "title": "Sayım geçmişi",
+      "hint": "Kaydedilen her sayım saklanır. Geçmiş etkinleştirilmeden önceki sayımlar için yalnızca son değer kullanılabilir.",
+      "snapshot": "Önceki son kayıtlı sayım",
+      "view": "Sayım geçmişini görüntüle",
+      "empty": "Henüz kaydedilmiş sayım yok."
+    },
     "completeConfirm": "Bu sayım tamamlansın mı? Her fark için stok düzeltmesi oluşturulur.",
     "completeUncountedConfirm": "{total} üründen {uncounted} tanesi sayılmadı. Sayım yine de tamamlansın mı? Sayılmayan ürünler mevcut stoklarını korur; yalnızca sayılanlar düzeltilir.",
     "backToList": "Listeye Dön",
@@ -128,9 +216,37 @@
       "deleteConfirm": "Bu sayımı silmek istediğinize emin misiniz? Bu işlem geri alınamaz.",
       "updateCountFailed": "Sayım güncellenemedi",
       "saveCountError": "Sayım kaydedilirken bir hata oluştu"
+    },
+    "drafts": {
+      "title": "Sayım taslakları ({count})",
+      "hint": "Taslaklar gönderilene veya silinene kadar bu sekmede kalır. Çevrimdışıyken sekmeyi açık tutun.",
+      "offline": "Çevrimdışı. Miktarları buraya girin ve bağlandığınızda gönderin.",
+      "savedLocally": "Sayım sunucu tarafından onaylanmadı. Taslağınız bu sekmede saklanıyor.",
+      "serverRejected": "Sunucu bu sayımı kabul etmedi. Taslak korundu. Yeniden denemeden önce sayfayı yenileyip yetkilerinizi ve sayım durumunu kontrol edin.",
+      "storageUnavailable": "Bu tarayıcı yenilemeden sonra taslakları koruyamıyor. Sayımlar gönderilene kadar sayfayı açık tutun.",
+      "send": "Kaydedilen sayımları gönder",
+      "discardAll": "Tüm taslakları sil",
+      "discard": "Taslağı sil",
+      "discardConfirm": "Gönderilmemiş bu sayım silinsin mi?",
+      "discardAllConfirm": "Bu denetimin gönderilmemiş tüm sayımları silinsin mi?",
+      "review": "Taslağı incele",
+      "localCount": "Taslak: {count}",
+      "conflict": "Bu sayım sunucuda değişti. Taslağı kaydetmeden önce güncel sayımı inceleyin.",
+      "latest": "Güncel kayıtlı sayım: {count}. Notlar: {notes}",
+      "reviewConfirm": "Kayıtlı sayım {count}. Notlar: {notes}. İncelediniz mi ve yerine taslağınızı kaydetmek istiyor musunuz?",
+      "reviewLatest": "Kayıtlı sayımı inceledim",
+      "invalidCount": "0 ile 2147483647 arasında bir tam sayı ve 500 karakterden kısa notlar girin.",
+      "completeHint": "Bu denetimi tamamlamadan önce tüm taslakları gönderin veya silin.",
+      "keepDraft": "Kapat ve taslağı koru",
+      "queuedScans": "Tarama kuyruğu: {count}"
     }
   },
   "common": {
+    "sortBy": "Sıralama ölçütü",
+    "sortDirection": "Yön",
+    "ascending": "Artan",
+    "descending": "Azalan",
+    "pagination": "Sayfalama",
     "save": "Kaydet",
     "saveChanges": "Değişiklikleri Kaydet",
     "saving": "Kaydediliyor...",
@@ -213,7 +329,13 @@
     "add": "Ekle",
     "export": "Dışa Aktar",
     "new": "Yeni",
-    "editWithName": "Düzenle: {name}"
+    "editWithName": "Düzenle: {name}",
+    "filters": "Filtreler",
+    "expandTable": "Tam tablo görünümü",
+    "selectAll": "Tümünü Seç",
+    "moveUp": "Yukarı taşı",
+    "moveDown": "Aşağı taşı",
+    "close": "Kapat"
   },
   "nav": {
     "dashboard": "Gösterge Paneli",
@@ -237,6 +359,7 @@
     "webhooks": "Webhooks",
     "warehouses": "Depolar",
     "workOrders": "İş Emirleri",
+    "reservations": "Rezervasyonlar",
     "account": "Hesap",
     "profile": "Profil",
     "logOut": "Çıkış Yap",
@@ -271,7 +394,11 @@
       "navigate": "gezin",
       "open": "aç",
       "close": "kapat"
-    }
+    },
+    "sectionSwitcher": "Bölümler",
+    "accountMenu": "Hesap menüsü",
+    "collapseSidebar": "Kenar çubuğunu daralt",
+    "expandSidebar": "Kenar çubuğunu genişlet"
   },
   "dashboard": {
     "atSellingPrice": "satış fiyatıyla",
@@ -345,9 +472,37 @@
       "title": "Gösterge panelini özelleştir",
       "help": "Gösterge panelinizde göstermek veya gizlemek için bileşenleri açıp kapatın.",
       "savePreferences": "Tercihleri kaydet"
+    },
+    "design": {
+      "overview": "Çalışma alanına genel bakış",
+      "replenishment": "Stok yenileme",
+      "reviewStock": "Stoku incele",
+      "minimum": "Minimum",
+      "stockLevel": "Mevcut: {stock}; minimum: {minimum}",
+      "shortfall": "Minimumun {count} altında",
+      "financialWatch": "Finansal izleme",
+      "share": "Pay",
+      "allOutstanding": "Tüm alacaklar",
+      "monthToDate": "İçinde bulunulan ay",
+      "atCost": "Maliyet üzerinden",
+      "reviewSystem": "Sistemi incele",
+      "saveError": "Tercihler kaydedilemedi. Tekrar deneyin.",
+      "shortfallHelp": "Eksik miktar, minimum stokla aradaki farktır. Satın almadan önce tedarikçiyi ve yeniden sipariş ayarlarını kontrol edin.",
+      "viewProduct": "Ürünü görüntüle",
+      "stockMovement": "Stok hareketi",
+      "last30Days": "Son 30 gün",
+      "unitsIn": "Giriş",
+      "unitsOut": "Çıkış",
+      "movementSummary": "Son 30 günde {in} birim giriş ve {out} birim çıkış",
+      "noMovement": "Son 30 günde stok hareketi olmadı.",
+      "vsLastMonth": "Geçen ayın aynı günlerine göre {change}"
     }
   },
   "products": {
+    "kit": {
+      "canMake": "{count} adet hazırlanabilir",
+      "notSellable": "Satılamaz"
+    },
     "title": "Envanter",
     "addProduct": "Ürün Ekle",
     "searchProducts": "Ürün Ara",
@@ -401,6 +556,7 @@
       "title": "Ürün Düzenle",
       "backToInventory": "Envantere Dön",
       "updateProduct": "Ürünü Güncelle",
+      "saveAndView": "Kaydet ve görüntüle",
       "stockReadOnlyHint": "Stok, stok düzeltmeleriyle değişir; böylece her değişiklik kayıt altına alınır.",
       "adjustStockLink": "Stoku düzelt",
       "variantStockReadOnlyHint": "Kayıtlı bir varyantın stokunu stok düzeltmesiyle değiştirin."
@@ -435,6 +591,10 @@
       "variantCount": "{count} varyant",
       "variantStockTracked": "Stok varyant bazında takip ediliyor. Toplam varyant stoku",
       "stockInfo": "Stok Bilgileri",
+      "reservedStock": "Rezerve",
+      "availableStock": "Kullanılabilir",
+      "reservationsHint": "Rezerve edilen birimler taahhüt edilmiştir ve başka kimse onları satamaz, taşıyamaz veya silemez.",
+      "viewReservations": "Rezervasyonları görüntüle",
       "currentStock": "Mevcut Stok",
       "minStock": "Min Stok",
       "maxStock": "Maks Stok",
@@ -509,6 +669,10 @@
       "reorderPointHint": "Otomatik yeniden siparişi tetikleyen stok seviyesi",
       "reorderQuantity": "Yeniden Sipariş Miktarı",
       "reorderQuantityHint": "Stok yeniden sipariş noktasına ulaştığında sipariş edilecek miktar",
+      "allowBackorder": "Bekleyen siparişe izin ver",
+      "allowBackorderHint": "Stokta olmadığında bu ürün için sipariş kabul et ve stok geldiğinde karşıla.",
+      "releaseDate": "Çıkış tarihi",
+      "releaseDateHint": "Henüz çıkmamış bir ürün için. Bu tarihe kadar, bekleyen siparişler açıkken stok olmadan sipariş edilebilir ve onu içeren siparişler gönderilemez.",
       "leaveEmptyToDisable": "Devre dışı bırakmak için boş bırakın",
       "inventoryTracking": "Envanter Takibi",
       "inventoryTrackingHint": "Bu ürünün tekil birimlerinin nasıl takip edileceğini seçin.",
@@ -537,6 +701,7 @@
     }
   },
   "orders": {
+    "channelOrderNumber": "Kanal sipariş numarası",
     "itemsCol": "Ürünler",
     "sources": {
       "manual": "Manuel",
@@ -608,6 +773,7 @@
       "addAtLeastOneProduct": "Lütfen siparişe en az bir ürün ekleyin."
     },
     "show": {
+      "kitContains": "İçeriği",
       "orderNumber": "Sipariş #{number}",
       "createdOn": "{date} tarihinde oluşturuldu",
       "editOrder": "Siparişi Düzenle",
@@ -703,6 +869,7 @@
       "addItems": "Kalem Ekle",
       "selectProduct": "Bir ürün seçin",
       "unitCost": "Birim Maliyet",
+      "netCostHint": "Birim maliyetler nettir (vergi hariç). Yeni satırlar ürünün vergi oranıyla başlar.",
       "supplierSku": "Tedarikçi SKU",
       "orderItems": "Sipariş Kalemleri ({count})",
       "createPo": "Satın Alma Siparişi Oluştur",
@@ -724,6 +891,9 @@
       "ordered": "Sipariş Edilen",
       "received": "Teslim Alınan",
       "sendToSupplier": "Tedarikçiye Gönder",
+      "markSent": "Gönderildi Olarak İşaretle",
+      "confirmMarkSent": "{number} tedarikçiye e-posta gönderilmeden gönderildi olarak işaretlensin mi? Siparişi başka bir yolla, örneğin tedarikçinin web sitesinden verdiyseniz bunu kullanın.",
+      "markSentHint": "Başka bir yolla mı sipariş verdiniz? Teslim almaya başlamak için gönderildi olarak işaretleyin.",
       "editPo": "Satın Alma Siparişini Düzenle",
       "cancelOrder": "Siparişi İptal Et",
       "deleteOrder": "Siparişi Sil",
@@ -736,6 +906,8 @@
       "cannotUndo": "Bu işlem geri alınamaz."
     },
     "receive": {
+      "fillAll": "Kalan tüm miktarları doldur",
+      "fillRemaining": "Kalan miktarı doldur",
       "title": "Ürün Teslim Al - {poNumber}",
       "orderTotal": "Sipariş Toplamı: {total}",
       "itemsToReceive": "Teslim Alınacak Ürünler",
@@ -780,7 +952,19 @@
     "source": "Kaynak",
     "sourceLink": "Tedarikçi bağlantısı",
     "sourcePurchaseOrder": "SAS {number}",
-    "recordedBy": "Kaydeden"
+    "recordedBy": "Kaydeden",
+    "costCurrency": "Maliyet para birimi",
+    "supplierCurrencyDiffers": "Tedarikçi artık {currency} ile faturalandırıyor.",
+    "approximately": "≈ {amount}",
+    "rateOf": "{date} kuru",
+    "staleRateOf": "{date} tarihli eski kur",
+    "fallbackRateOf": "{date} tarihli yedek kur",
+    "noRate": "Kayıtlı {currency} kuru yok",
+    "rateTitle": "1 {from} = {rate} {to}",
+    "currencyNotRecorded": "Para birimi kaydedilmemiş",
+    "supplierCharged": "Tedarikçi fiyatı: {amount}",
+    "convertedNote": "≈ ile işaretli tutarlar, bilgi amaçlı olarak kuruluşunuz için kayıtlı döviz kurlarıyla {currency} birimine çevrilmiştir.",
+    "convertedHistoryNote": "≈ ile işaretli tutarlar, her maliyetin kaydedildiği gün için kayıtlı kurla {currency} birimine çevrilmiştir."
   },
   "quickReorder": {
     "createPo": "SAS Oluştur",
@@ -790,7 +974,10 @@
     "suggestedQty": "Önerilen adet",
     "noSupplier": "Tedarikçi yok",
     "addSupplier": "Tedarikçi ekle",
-    "hint": "Her birincil tedarikçi için bir taslak satın alma siparişi oluşturur. Tedarikçisi olmayan ürünler atlanır."
+    "hint": "Her birincil tedarikçi için bir taslak satın alma siparişi oluşturur. Tedarikçisi olmayan ürünler atlanır.",
+    "chooseVariants": "Varyant seç",
+    "variantHint": "Bu ürünü tedarik etmek için satın alma siparişinde varyant SKU’larını seçin.",
+    "createFailed": "Satın alma siparişi taslağı oluşturulamadı. Tekrar deneyin."
   },
   "suppliers": {
     "title": "Tedarikçiler",
@@ -1398,6 +1585,7 @@
       "download": "İndir",
       "availableUntil": "{date} tarihine kadar kullanılabilir",
       "statuses": {
+        "prepared": "Hazırlandı",
         "pending": "Beklemede",
         "processing": "İşleniyor",
         "completed": "Tamamlandı",
@@ -1434,7 +1622,9 @@
       "normal": "Normal",
       "high": "Yüksek",
       "urgent": "Acil"
-    }
+    },
+    "loadFailed": "Bildirimler yüklenemedi. Lütfen tekrar deneyin.",
+    "actionFailed": "Bildirimler güncellenemedi. Lütfen tekrar deneyin."
   },
   "plugins": {
     "title": "Eklentiler",
@@ -1495,6 +1685,9 @@
   "settings": {
     "title": "Ayarlar",
     "organization": {
+      "logoTitle": "Şirket logosu",
+      "logoHint": "PNG, JPEG veya WebP. En fazla 2 MB ve 2048 × 2048 piksel.",
+      "logoRemove": "Logoyu kaldır",
       "title": "Organizasyon Ayarları",
       "generalInfo": "Genel Bilgiler",
       "regionalSettings": "Bölgesel Ayarlar",
@@ -1737,6 +1930,10 @@
         "customRolesSelected": "{count} özel rol seçildi | {count} özel rol seçildi"
       },
       "show": {
+        "effectivePermissions": "Etkin izinler",
+        "effectivePermissionsHint": "Bu kuruluştaki rol izinleri. Depo erişimi ve kayıt kısıtlamaları geçerliliğini korur.",
+        "allowed": "Verildi",
+        "notGranted": "Verilmedi",
         "title": "Kullanıcı Detayları",
         "editUser": "Kullanıcıyı Düzenle",
         "backToUsers": "Kullanıcılara Dön",
@@ -1755,7 +1952,8 @@
         "deleteUser": "Kullanıcıyı Sil",
         "confirmDelete": "{name} kullanıcısını silmek istediğinize emin misiniz?",
         "cannotUndo": "Bu işlem geri alınamaz.",
-        "titleWithName": "Kullanıcı: {name}"
+        "titleWithName": "Kullanıcı: {name}",
+        "ownAccountHint": "Kendi hesabınızı silemezsiniz."
       },
       "subtitle": "Organizasyonunuzdaki kullanıcıları yönetin, rol ve izin atayın.",
       "noUsersTitle": "Kullanıcı bulunamadı.",
@@ -1855,6 +2053,7 @@
         "payment_voided": "Ödeme iptal edildi",
         "invoice_emailed": "Fatura e-postayla gönderildi",
         "emailed": "E-postayla gönderildi",
+        "marked_sent": "Gönderildi olarak işaretlendi",
         "auto_reorder": "Otomatik yeniden sipariş",
         "quick_reorder": "Hızlı yeniden sipariş",
         "return_lines_updated": "İade satırları güncellendi",
@@ -2090,6 +2289,10 @@
           "label": "Satın Alma Siparişlerini Onayla",
           "description": "Gönderilmeden önce onay gerektiren satın alma siparişlerini onaylayabilir veya reddedebilir"
         },
+        "override_purchase_order_exchange_rate": {
+          "label": "Satın Alma Siparişi Kurlarını Geçersiz Kılma",
+          "description": "Bir satın alma siparişinin kurunu elle girebilir veya eski bir kuru kabul edebilir"
+        },
         "view_orders": {
           "label": "Siparişleri Görüntüle",
           "description": "Siparişleri görüntüleyebilir"
@@ -2129,6 +2332,10 @@
         "manage_organization": {
           "label": "Organizasyonu Yönet",
           "description": "Organizasyon detaylarını yönetebilir"
+        },
+        "manage_exchange_rates": {
+          "label": "Döviz Kurlarını Yönetme",
+          "description": "Kur kaynağını seçebilir, kurları eşitleyebilir ve elle kur girebilir"
         },
         "view_plugins": {
           "label": "Eklentileri Görüntüle",
@@ -2382,10 +2589,13 @@
     "server": {
       "alreadyInstalled": "Inventoros zaten kurulu.",
       "connectionSuccessful": "Veritabanı bağlantısı başarılı.",
-      "connectionFailed": "Veritabanı bağlantısı başarısız: {error}",
+      "connectionFailed": "Veritabanı bağlantısı başarısız. Sunucu, port, veritabanı adı, kullanıcı ve parolayı kontrol edin.",
       "databaseInstalled": "Veritabanı kuruldu.",
       "unfinishedInstall": "Veritabanında, muhtemelen tamamlanmamış önceki bir kurulumdan kalan tablolar var ve bunların üzerine kurulum başarısız oldu: {error}",
-      "adminCreated": "Yönetici hesabı oluşturuldu."
+      "adminCreated": "Yönetici hesabı oluşturuldu.",
+      "locked": "Önce kurulum sihirbazının kilidini kurulum belirteciyle açın.",
+      "invalidToken": "Bu kurulum belirteci doğru değil.",
+      "unlocked": "Kurulum sihirbazının kilidi açıldı."
     },
     "welcome": {
       "title": "Inventoros'a Hoş Geldiniz",
@@ -2402,9 +2612,20 @@
       "step4": "Kurulumu Tamamla",
       "step4Desc": "Kurulumu sonlandırın ve Inventoros'u kullanmaya başlayın",
       "beforeBegin": "Başlamadan önce",
-      "beforeBeginDesc": "PHP 8.2+, MySQL/PostgreSQL ve gerekli PHP uzantılarının yüklü olduğundan emin olun.",
+      "beforeBeginDesc": "PHP 8.4.1+, MySQL/PostgreSQL ve gerekli PHP uzantılarının yüklü olduğundan emin olun.",
       "startInstallation": "Kurulumu Başlat",
-      "license": "MIT Lisansı ile açık kaynak"
+      "license": "AGPL-3.0 Lisansı ile açık kaynak",
+      "unlockTitle": "Kurulum sihirbazının kilidini açın",
+      "unlockDesc": "Devam etmek için kurulum belirtecini girin. Böylece kurulumu yalnızca sunucuya erişimi olan biri tamamlayabilir.",
+      "tokenEnv": "Kurulum betiği veya Docker ile kurulduysa: .env dosyasındaki INVENTOROS_SETUP_TOKEN değeridir.",
+      "tokenFile": "Aksi halde (cPanel veya elle kurulum): sunucudaki Inventoros klasöründe storage/app/private/setup-token dosyasındadır.",
+      "tokenLabel": "Kurulum belirteci",
+      "unlock": "Kilidi aç",
+      "unlocking": "Kilit açılıyor...",
+      "tooManyAttempts": "Çok fazla deneme. Bir dakika bekleyip tekrar deneyin.",
+      "unlockFailed": "Kurulum sihirbazının kilidi açılamadı: {error}",
+      "tokenUnavailableTitle": "Kullanılabilir kurulum belirteci yok",
+      "tokenUnavailable": "INVENTOROS_SETUP_TOKEN ayarlanmamış ve kurulum sihirbazı storage/app/private/setup-token dosyasını yazamadı. .env dosyasında INVENTOROS_SETUP_TOKEN ayarlayın veya storage/app/private klasörünü yazılabilir yapın, ardından bu sayfayı yenileyin."
     },
     "requirements": {
       "title": "Sistem Gereksinimleri",
@@ -2529,6 +2750,8 @@
       "sku": "SKU",
       "price": "Fiyat",
       "stock": "Stok",
+      "reserved": "Rezerve",
+      "available": "Kullanılabilir",
       "noVariants": "Varyant bulunamadı",
       "totalVariants": "Toplam Varyant",
       "totalStock": "Toplam Stok"
@@ -2632,12 +2855,16 @@
       "emptyHint": "İlk partiyi kaydetmek için \"Parti Ekle\"ye tıklayın."
     },
     "languageSwitcher": {
-      "ariaLabel": "Dil: {name}"
+      "ariaLabel": "Dil: {name}",
+      "loadError": "Bu dil yüklenemedi. Lütfen tekrar deneyin."
     },
     "organizationSwitcher": {
       "ariaLabel": "Kuruluş: {name}",
       "listLabel": "Kuruluşlar",
       "heading": "Kuruluş değiştir"
+    },
+    "emptyState": {
+      "filteredHint": "Başka bir arama deneyin veya filtreleri temizleyin."
     },
     "dataTable": {
       "noData": "Veri yok."
@@ -2669,6 +2896,22 @@
       "empty": "Henüz kayıtlı seri numarası yok.",
       "emptyHint": "İlk seri numarasını kaydetmek için \"Seri No Ekle\"ye tıklayın.",
       "noMatches": "Seçili filtreyle eşleşen seri numarası yok."
+    },
+    "productPicker": {
+      "search": "Ad, SKU veya barkod ara",
+      "clear": "Ürünü temizle",
+      "chooseVariant": "Varyant seçin",
+      "onHand": "Stok · tüm konumlar",
+      "atSource": "Kaynakta kullanılabilir",
+      "chooseSource": "Kullanılabilirliği görmek için kaynak seçin",
+      "loadingSource": "Kaynak stoku kontrol ediliyor…",
+      "sourceError": "Kaynak stoku yüklenemedi",
+      "refine": "{total} sonuçtan {shown} gösteriliyor. Aramayı daraltın.",
+      "results": "{count} ürün"
+    },
+    "formFeedback": {
+      "title": "Bu alanları kontrol edin",
+      "hint": "Girdileriniz korunur. Aşağıdaki sorunları düzeltip tekrar deneyin."
     }
   },
   "warehouses": {
@@ -2927,6 +3170,17 @@
       "batchNumber": "Parti numarası",
       "batchNumberHint": "Otomatik oluşturmak için boş bırakın. Bu ürünün aynı numaralı mevcut partisine eklenir.",
       "expiryDate": "Son kullanma tarihi"
+    },
+    "setup": {
+      "title": "Önce bir montaj ürünü oluşturun",
+      "description": "İş emirleri, malzeme listesi olan etkin bir montaj ürünü gerektirir. Ürünü oluşturun, ardından bileşenleri ve miktarlarını ekleyin.",
+      "createAssembly": "Montaj ürünü oluştur",
+      "requestSetup": "Ürün yöneticisinden bir montaj ürünü ve bileşenlerini oluşturmasını isteyin.",
+      "chooseAssembly": "Taslak oluşturmadan önce malzemeleri incelemek için bir montaj ürünü seçin.",
+      "reviewHint": "İş emri oluşturmadan önce malzeme listesini inceleyin.",
+      "reviewComponents": "Malzeme listesini incele",
+      "draftHint": "Bir taslak oluşturulur. Üretim başlarken stok yeniden kontrol edilir.",
+      "productHint": "Kaydettikten sonra ürünü açın ve malzeme listesine bileşenleri ekleyin."
     }
   },
   "reportBuilder": {
@@ -2970,7 +3224,10 @@
       "name": "Rapor Adı",
       "description": "Açıklama",
       "chartType": "Grafik Türü",
-      "chartField": "Grafik Alanı"
+      "chartField": "Grafik Alanı",
+      "operator": "İşleç",
+      "sortField": "Sıralama alanı",
+      "sortDirection": "Sıralama yönü"
     },
     "placeholders": {
       "name": "Rapor adını girin...",
@@ -3224,6 +3481,27 @@
     "verifiedOne": "{name}: {expected} / {scanned}",
     "overScanned": "{name}: {scanned} tarandı, yalnızca {expected} bekleniyordu",
     "notOnTransfer": "{name} bu transferde yok."
+  },
+  "backorders": {
+    "settings": {
+      "tab": "Bekleyen siparişler",
+      "title": "Bekleyen siparişler",
+      "description": "Stokta olmayan ürünler için sipariş kabul edin ve stok gelene kadar sevkiyatı bekletin.",
+      "enabled": "Bekleyen siparişlere izin ver",
+      "enabledHelp": "Açıkken, aşağıda izin verilen bir ürün mevcut stokun üzerinde sipariş edilebilir.",
+      "defaultAllow": "Yeni ürünlerde varsayılan olarak etkinleştir",
+      "defaultAllowHelp": "Yeni ürünler bekleyen siparişe izin verilmiş olarak başlar. Her ürünü yine ayrı ayrı değiştirebilirsiniz."
+    },
+    "filterLabel": "Bekleyen siparişler",
+    "filterAll": "Tüm siparişler",
+    "filterOnly": "Yalnızca bekleyenler",
+    "show": {
+      "heldBanner": "Bu siparişte bekleyen ürünler var ve stok gelene kadar sevkiyatı bekletiliyor.",
+      "fulfillAction": "Bekleyenleri karşıla",
+      "lineSplit": "{fulfilled} karşılandı, {backordered} bekliyor",
+      "preorderBanner": "Bu sipariş ön sipariş ürünleri içeriyor ve {date} tarihinden önce gönderilemez.",
+      "preorderLine": "Ön sipariş, çıkış {date}"
+    }
   },
   "approvals": {
     "title": "Onaylar",
@@ -3722,6 +4000,42 @@
     "licensedUnder": "{license} ile lisanslanmıştır",
     "sourceCode": "Kaynak kodu"
   },
+  "reservations": {
+    "title": "Stok rezervasyonları",
+    "subtitle": "Bir siparişe, bir eklentiye veya bir rezervasyona ayrılmış eldeki birimler; satılamaz veya taşınamaz.",
+    "searchPlaceholder": "Referansa göre ara",
+    "owner": "Sahip",
+    "allOwners": "Tüm sahipler",
+    "filter": "Filtrele",
+    "product": "Ürün",
+    "quantity": "Rezerve",
+    "heldIn": "Rezerve yeri",
+    "productTotal": "Ürün toplamı",
+    "serial": "Seri {number}",
+    "batch": "Parti {number}",
+    "reference": "Referans",
+    "expires": "Sona erer",
+    "noExpiry": "Süresiz",
+    "release": "Serbest bırak",
+    "confirmRelease": "{owner} sahibinin {reference} rezervasyonu serbest bırakılsın mı? Birimler yeniden kullanılabilir olur.",
+    "empty": "Eşleşen rezervasyon yok.",
+    "forProduct": "{product} için rezervasyonlar",
+    "allProducts": "Tüm ürünler",
+    "showing": "{total} kayıttan {from}-{to}",
+    "statuses": {
+      "active": "Etkin",
+      "expired": "Süresi doldu",
+      "consumed": "Tüketildi",
+      "released": "Serbest bırakıldı",
+      "all": "Tümü"
+    },
+    "reasons": {
+      "released": "Sahibi serbest bıraktı",
+      "admin": "Bir yönetici serbest bıraktı",
+      "expired": "Süresi doldu",
+      "uninstalled": "Eklenti kaldırıldı"
+    }
+  },
   "stockTransfers": {
     "title": "Stok Transferleri",
     "subtitle": "Envanteri konumlar arasında transfer edin.",
@@ -3735,7 +4049,8 @@
       "pending": "Beklemede",
       "in_transit": "Yolda",
       "completed": "Tamamlandı",
-      "cancelled": "İptal Edildi"
+      "cancelled": "İptal Edildi",
+      "prepared": "Hazırlandı"
     },
     "create": {
       "title": "Stok Transferi Oluştur",
@@ -3759,7 +4074,8 @@
       "from": "Kaynak",
       "to": "Hedef",
       "items": "Kalemler",
-      "empty": "Stok transferi bulunamadı. Envanteri konumlar arasında taşımak için ilk transferinizi oluşturun.",
+      "empty": "Henüz stok transferi yok",
+      "emptyHint": "Konumlar arasında stok taşımak için bir transfer oluşturun.",
       "itemCount": "{count} kalem | {count} kalem",
       "showingTransfers": "{from} ile {to} arası, toplam {total} transfer"
     },
@@ -3774,12 +4090,243 @@
       "cancelTransfer": "Transferi İptal Et",
       "completeHint": "Transferi tamamlamak, stoku kaynak konumdan düşer ve hedef konuma ekler.",
       "confirmComplete": "Bu transferi tamamlamak istediğinize emin misiniz? Stok seviyeleri düzeltilecektir.",
-      "confirmCancel": "Bu transferi iptal etmek istediğinize emin misiniz?"
+      "confirmCancel": "Bu transferi iptal etmek istediğinize emin misiniz?",
+      "prepareTransfer": "Stoku hazırla",
+      "shipTransfer": "Transferi gönder",
+      "receiveTransfer": "Transferi teslim al"
     }
   },
   "tax": {
     "amount": "Vergi tutarı",
     "rate": "Oran",
-    "rateHint": "İsteğe bağlı: tutarı indirimlerden sonraki ara toplamdan hesaplamak için bir vergi oranı girin. Yalnızca tutar kaydedilir."
+    "rateHint": "İsteğe bağlı: tutarı indirimlerden sonraki ara toplamdan hesaplamak için bir vergi oranı girin. Yalnızca tutar kaydedilir.",
+    "productRate": "Vergi oranı (%)",
+    "productRateHint": "Bu ürünün satıldığı oran, örneğin %20 KDV için 20. Satış fiyatı net (vergi hariç) kalır. Yeni sipariş satırları bu oranla başlar.",
+    "grossPrice": "Vergi dahil satış fiyatı",
+    "grossPriceHint": "Net satış fiyatını hesaplamak için vergi dahil bir fiyat yazın.",
+    "grossNeedsRate": "Vergi dahil fiyat girmek için bir vergi oranı belirleyin.",
+    "grossWithRate": "{amount} ({rate} vergi dahil)",
+    "lineRate": "Vergi %",
+    "lineTax": "Vergi",
+    "net": "Net",
+    "gross": "Brüt",
+    "enteredAmount": "Girilen tutar",
+    "fromLineRates": "Vergi, satırların vergi oranlarından gelir. Sipariş için tek bir vergi tutarı girmek üzere satırlardaki oranları temizleyin.",
+    "fromLineRatesPo": "Vergi, satırların vergi oranlarından gelir. Satın alma siparişi için tek bir vergi tutarı girmek üzere satırlardaki oranları temizleyin.",
+    "byRate": "{amount} üzerinden {rate} vergi",
+    "otherTax": "Diğer vergi",
+    "afterOrderDiscount": "Satır vergisi, sipariş indirimi satırlara dağıtıldıktan sonra hesaplanır."
+  },
+  "warehouseStock": {
+    "onHand": "Eldeki stok",
+    "title": "Depoya göre stok",
+    "includeZero": "Sıfır bakiyeleri dahil et"
+  },
+  "storage": {
+    "title": "Dosya depolama",
+    "description": "Yüklenen dosyalar için yerel ve harici depolama.",
+    "configure": "INVENTOROS_UPLOADS_DISK ve AWS kimlik bilgilerini .env veya config/filesystems.php içinde yapılandırın, yapılandırma önbelleğini yenileyin ve kuyruk çalışanlarını yeniden başlatın.",
+    "existingFiles": "Mevcut dosyalar kayıtlı disklerini korur. Depolamayı değiştirirken eski disk tanımlarını saklayın.",
+    "probe": "Bağlantı testi küçük, geçici ve özel bir dosya yazar, okur ve siler.",
+    "driver": "Sürücü",
+    "notConfigured": "Yapılandırılmadı",
+    "usedFor": "Kullanım",
+    "bucket": "Kova",
+    "region": "Bölge",
+    "connected": "Bağlantı doğrulandı: yazma, okuma ve silme başarılı.",
+    "failed": "{step} sırasında bağlantı başarısız. Sunucu yapılandırmasını ve izinleri kontrol edin.",
+    "unchecked": "Yakın zamanda bağlantı testi yapılmadı.",
+    "checkedAt": "Kontrol zamanı: {time}",
+    "cleanupFailed": "Test dosyası kaldırılamadı. İzinleri düzelttikten sonra connection-checks önekini kontrol edin.",
+    "requestFailed": "Test çalıştırılamadı. Kısa süre sonra tekrar deneyin.",
+    "checking": "Kontrol ediliyor…",
+    "check": "Bağlantıyı kontrol et",
+    "purposes": {
+      "products": "Ürün görselleri",
+      "logos": "Kuruluş logoları",
+      "labels": "Kargo etiketleri",
+      "imports": "Kuyruktaki içe aktarmalar",
+      "exports": "Oluşturulan dışa aktarmalar"
+    },
+    "steps": {
+      "connect": "bağlanma",
+      "write": "yazma",
+      "read": "okuma",
+      "delete": "silme"
+    }
+  },
+  "batchExpiryReport": {
+    "title": "Parti son kullanma tarihleri",
+    "description": "Süresi dolmuş partileri bulun ve yaklaşan tarihleri planlayın.",
+    "scope": "Arşivlenmiş ürünler dahil tüm kuruluşun kalan parti miktarları. Partiler depolara atanmaz. Yalnızca tarihi olan ve birim kalan partiler gösterilir.",
+    "asOf": "Kuruluşun takvim gününe göre {date} itibarıyla. Bugün süresi dolan partiler gün sonuna kadar geçerlidir.",
+    "search": "Ürün, SKU veya parti",
+    "window": "Son kullanma dönemi",
+    "export": "CSV dışa aktar",
+    "product": "Ürün",
+    "batch": "Parti",
+    "units": "Kalan birimler",
+    "expiry": "Son kullanma tarihi",
+    "status": "Durum",
+    "archived": "Arşivlenmiş ürün",
+    "expiredUnits": "Süresi dolmuş birimler",
+    "notExpiredUnits": "Henüz süresi dolmamış birimler",
+    "lotCount": "{count} eşleşen parti",
+    "exportLimit": "CSV geçerli sıralamadaki ilk {count} partiyi içerir. Daha az parti aktarmak için filtreleri daraltın.",
+    "empty": "Bu filtrelerle eşleşen tarihli kalan parti yok.",
+    "windows": {
+      "7": "Süresi dolanlar + gelecek 7 gün",
+      "30": "Süresi dolanlar + gelecek 30 gün",
+      "90": "Süresi dolanlar + gelecek 90 gün",
+      "expired": "Yalnızca süresi dolanlar",
+      "all": "Tüm tarihler"
+    },
+    "statuses": {
+      "expired": "Süresi dolmuş",
+      "today": "Bugün doluyor",
+      "upcoming": "Yaklaşıyor"
+    }
+  },
+  "variantReplenishment": {
+    "title": "Varyant ikmali",
+    "description": "Depo stok hedeflerini belirleyin ve varyantlar için taslak satın alma siparişleri oluşturun.",
+    "add": "İkmal kuralı ekle",
+    "variant": "Varyant",
+    "point": "Yeniden sipariş noktası",
+    "target": "Hedef stok",
+    "multiple": "Sipariş katı (isteğe bağlı)",
+    "minimum": "Asgari sipariş miktarı",
+    "on_hand": "Mevcut",
+    "incoming": "Gelen",
+    "position": "Stok pozisyonu",
+    "suggested_quantity": "Önerilen sipariş",
+    "receiveAt": "Teslim alma: {warehouse} / {location}",
+    "automatic": "Her gün otomatik taslak oluştur",
+    "manual": "Yalnızca elle taslak oluştur",
+    "unavailable": "Bu kuralın varyantını, tedarikçisini, para birimini veya teslim alma yerini inceleyin.",
+    "draft": "Taslak sipariş oluştur",
+    "confirmDelete": "Bu kural silinsin mi? Mevcut siparişler korunacaktır.",
+    "searchVariant": "Varyant ara",
+    "searchLocation": "Konum ara",
+    "searchSupplier": "Tedarikçi ara",
+    "loadOptions": "Seçenekleri ara",
+    "optionsError": "Seçenekler yüklenemedi. Yeniden deneyin."
+  },
+  "exchangeRates": {
+    "rate": "Kur",
+    "provider": "Kur kaynağı",
+    "effectiveDate": "Geçerlilik tarihi",
+    "retrievedAt": "Alındı",
+    "noRateYet": "Henüz kur yok",
+    "fallback": "Yedek",
+    "stale": "Eski",
+    "staleDays": "{count} günlük",
+    "enteredBy": "Giren: {name}",
+    "source": {
+      "manual": "Elle girildi",
+      "confirmed": "Elle onaylandı"
+    },
+    "errors": {
+      "provider_unavailable": "{provider} kur kaynağı kullanılamıyor.",
+      "fetch_failed": "{provider} kaynağına ulaşılamadı.",
+      "unsupported": "{provider} bu para birimi için kur vermiyor.",
+      "no_rate": "Bu para birimi için henüz kayıtlı kur yok."
+    },
+    "po": {
+      "title": "Döviz kuru",
+      "help": "Tutarlar {from} cinsindendir. Bu kurla {to} cinsine çevrilir.",
+      "loading": "Döviz kuru aranıyor...",
+      "keptRate": "Bu taslakta belirlenen kur, siz değiştirene kadar korunur.",
+      "rateSource": "{provider}, {date} kuru",
+      "fallbackNotice": "Varsayılan kaynak kullanılamıyor, bu nedenle kur yedek kaynak {provider} tarafından sağlandı.",
+      "staleNotice": "Bu kur {count} günlük ve {days} günlük sınırı aşıyor. Yalnızca siz kabul ederseniz kullanılır.",
+      "savedWithout": "Satın alma siparişi yine de kur olmadan kaydedilebilir.",
+      "lookupFailed": "Döviz kuru alınamadı.",
+      "noRate": "Kullanılabilir döviz kuru yok.",
+      "manualLabel": "Kur: 1 {from} = ? {to}",
+      "convertedTotal": "{currency} cinsinden toplam:",
+      "totalIn": "{currency} cinsinden toplam",
+      "useStale": "Bu kuru kullan",
+      "enterManually": "Kuru elle gir",
+      "useProviderRate": "Kaynağın kurunu kullan"
+    },
+    "show": {
+      "enteredBy": "Elle giren: {name}",
+      "confirmedBy": "{provider} kuru, onaylayan: {name}",
+      "fromFallback": "{provider} (yedek kaynak)",
+      "locked": "Kilitli",
+      "draftRate": "Taslak",
+      "providerGone": "Bu kaynak artık kullanılamıyor. Kaydedilen kur korunur.",
+      "lockedHelp": "Sipariş gönderildiğinde kilitlendi ({date}). Sonraki kur güncellemeleri onu değiştirmez.",
+      "draftHelp": "Sipariş taslak olduğu sürece kur değişebilir. Gönderildiğinde kilitlenir.",
+      "notRecorded": "Bu sipariş için {from} biriminden {to} birimine kur kaydedilmedi. Teslim alınan maliyetler {from} cinsinden kaydedilir.",
+      "recordHelp": "Kur kaydedildiği anda kilitlenir.",
+      "record": "Kuru kaydet"
+    },
+    "receive": {
+      "convertedAt": "Teslim alınan maliyetler 1 {from} = {rate} {to} kuruyla kaydedilir.",
+      "noRate": "Kayıtlı kur yok: teslim alınan maliyetler {currency} cinsinden kaydedilir."
+    },
+    "settings": {
+      "title": "Döviz kurları",
+      "description": "Tedarikçi para birimindeki satın alma siparişleri için {currency} cinsine çevrilen kurlar.",
+      "hubDescription": "Diğer para birimlerindeki satın alma siparişleri için kaynak, eşitleme ve elle girilen kurlar",
+      "providerMissing": "Seçilen \"{provider}\" kaynağı kullanılamıyor, bu nedenle satın alma siparişleri yeni kur almıyor. Eklentisi etkin olmayabilir. Başka bir kaynak seçin.",
+      "fallbackMissing": "\"{provider}\" yedek kaynağı kullanılamıyor. Başka birini seçin veya hiçbirini seçmeyin.",
+      "provider": "Kur kaynağı",
+      "providerHelp": "Kurların geldiği yer. Inventoros hiçbir zaman kendiliğinden başka bir kaynağa geçmez.",
+      "defaultProvider": "Varsayılan kaynak",
+      "fromPlugin": "Eklenti: {plugin}",
+      "capability": {
+        "automatic": "Otomatik alınır",
+        "manual": "Elle girilir",
+        "historical": "Geçmiş kurlar",
+        "shareable": "Herkese açık veri"
+      },
+      "fallbackProvider": "Yedek kaynak",
+      "noFallback": "Yok",
+      "fallbackHelp": "Yalnızca varsayılan kaynak başarısız olduğunda kullanılır ve her zaman yedek olarak belirtilir.",
+      "providerSettings": "{provider} ayarları",
+      "secretSaved": "Kaydedildi. Korumak için boş bırakın.",
+      "staleAfter": "Kurları şu kadar gün sonra eski say",
+      "staleAfterHelp": "Daha eski bir kur eski olarak gösterilir ve bir siparişte yalnızca biri kabul ederse kullanılır.",
+      "sync": "Para birimleri ve eşitleme",
+      "syncHelp": "Etkin tedarikçilerinizin kullandığı her para birimi ve burada eklediğiniz para birimleri için kur tutulur.",
+      "refreshNow": "Şimdi yenile",
+      "syncEnabled": "Kurları otomatik eşitle",
+      "frequency": "Sıklık",
+      "frequencies": {
+        "hourly": "Saatte bir",
+        "every_six_hours": "6 saatte bir",
+        "daily": "Günlük",
+        "weekly": "Haftalık"
+      },
+      "currencies": "Para birimleri",
+      "currenciesHelp": "{currency} karşısında kur tutulacak yabancı para birimleri.",
+      "fromSuppliers": "tedarikçiler",
+      "providerCurrenciesUnknown": "Kaynağın para birimi listesi şu anda yüklenemedi.",
+      "unsupportedDimmed": "Soluk gösterilen para birimleri seçilen kaynakta yok.",
+      "lastStatus": "Son eşitleme",
+      "syncStatus": {
+        "success": "Başarılı",
+        "partial": "Kısmen başarılı",
+        "failed": "Başarısız",
+        "never": "Henüz çalışmadı"
+      },
+      "lastSuccess": "Son başarı",
+      "lastAttempt": "Son deneme",
+      "nextAttempt": "Sonraki deneme",
+      "lastError": "Son hata",
+      "save": "Ayarları kaydet",
+      "currentRates": "Güncel kurlar",
+      "currentRatesHelp": "Her para birimi için kayıtlı en yeni kur, {currency} cinsinden. {days} günden eski kurlar eski olarak işaretlenir.",
+      "noTrackedCurrencies": "Henüz yabancı para birimi yok. Başka bir para birimi kullanan bir tedarikçi ekleyin veya yukarıdan para birimi seçin.",
+      "manualRates": "Elle girilen kurlar",
+      "manualRatesHelp": "Elle girilen kurlar varsayılan veya yedek kaynak olduğunda kullanılır. Satın alma siparişleri verildikleri kuru korur.",
+      "rateIn": "1 {currency} kaç {organizationCurrency}",
+      "addRate": "Kur ekle",
+      "noManualRates": "Elle girilmiş kur yok.",
+      "confirmDeleteRate": "{date} tarihli {currency} kuru silinsin mi? Onu kullanan satın alma siparişleri kurlarını korur."
+    }
   }
 }

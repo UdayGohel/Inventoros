@@ -6,6 +6,8 @@ namespace App\Mcp\Tools;
 
 use App\Mcp\Concerns\AuthenticatesMcpRequest;
 use App\Models\Order\Order;
+use App\Support\PageSize;
+use App\Support\Search;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -33,7 +35,7 @@ class ListOrdersTool extends Tool
             'sort_by' => $schema->string()->enum(['created_at', 'updated_at', 'order_number', 'customer_name', 'total', 'status', 'order_date'])->description('Sort column.'),
             'sort_dir' => $schema->string()->enum(['asc', 'desc'])->description('Sort direction (default: desc).'),
             'page' => $schema->integer()->description('1-indexed page.'),
-            'per_page' => $schema->integer()->description('Default 15, max 100.'),
+            'per_page' => $schema->integer()->min(1)->max(100)->description('Default 15, max 100.'),
         ];
     }
 
@@ -48,9 +50,7 @@ class ListOrdersTool extends Tool
             ->when($request->get('warehouse_id'), fn ($q, $id) => $q->where('warehouse_id', $id))
             ->when($request->get('search'), function ($q, $search) {
                 $q->where(function ($q) use ($search) {
-                    $q->where('order_number', 'like', "%{$search}%")
-                        ->orWhere('customer_name', 'like', "%{$search}%")
-                        ->orWhere('customer_email', 'like', "%{$search}%");
+                    Search::apply($q, ['order_number', 'customer_name', 'customer_email', 'external_id', 'external_reference', 'metadata->channel_order_number', 'metadata->shopify->name'], $search);
                 });
             })
             ->when($request->get('status'), fn ($q, $status) => $q->byStatus($status))
@@ -63,7 +63,7 @@ class ListOrdersTool extends Tool
         $sortDir = $request->get('sort_dir') === 'asc' ? 'asc' : 'desc';
         $query->orderBy($sortBy, $sortDir);
 
-        $perPage = min((int) ($request->get('per_page') ?? 15), 100);
+        $perPage = PageSize::resolve($request->get('per_page'), 15, 100);
         $page = max((int) ($request->get('page') ?? 1), 1);
 
         $paginator = $query->paginate(perPage: $perPage, page: $page);
@@ -72,6 +72,7 @@ class ListOrdersTool extends Tool
             'data' => collect($paginator->items())->map(fn (Order $o) => [
                 'id' => $o->id,
                 'order_number' => $o->order_number,
+                'channel_order_number' => $o->channel_order_number,
                 'customer_name' => $o->customer_name,
                 'customer_email' => $o->customer_email,
                 'status' => $o->status,

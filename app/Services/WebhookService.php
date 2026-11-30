@@ -38,29 +38,48 @@ final class WebhookService
             ->get();
 
         foreach ($webhooks as $webhook) {
-            $payload = [
-                'id' => 'wh_' . Str::random(24),
-                'event' => $event,
-                'timestamp' => now()->toIso8601String(),
-                'organization_id' => $organizationId,
-                'data' => $data,
-            ];
-
-            // HOOK: let plugins skip this endpoint for this event (filters,
-            // pauses). Nothing is logged or sent for a skipped endpoint.
-            if (! self::shouldDeliver($webhook, $event, $payload)) {
-                continue;
-            }
-
-            $delivery = WebhookDelivery::create([
-                'webhook_id' => $webhook->id,
-                'event' => $event,
-                'payload' => $payload,
-                'status' => 'pending',
-            ]);
-
-            WebhookDeliveryJob::dispatch($delivery);
+            self::queueDelivery($webhook, $event, $data, $organizationId);
         }
+    }
+
+    /**
+     * Send an event to one webhook only (the "send test" button), never to
+     * the organization's other endpoints.
+     *
+     * @param array<string, mixed> $data
+     */
+    public static function dispatchTo(Webhook $webhook, string $event, array $data): void
+    {
+        self::queueDelivery($webhook, $event, $data, (int) $webhook->organization_id);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private static function queueDelivery(Webhook $webhook, string $event, array $data, int $organizationId): void
+    {
+        $payload = [
+            'id' => 'wh_' . Str::random(24),
+            'event' => $event,
+            'timestamp' => now()->toIso8601String(),
+            'organization_id' => $organizationId,
+            'data' => $data,
+        ];
+
+        // HOOK: let plugins skip this endpoint for this event (filters,
+        // pauses). Nothing is logged or sent for a skipped endpoint.
+        if (! self::shouldDeliver($webhook, $event, $payload)) {
+            return;
+        }
+
+        $delivery = WebhookDelivery::create([
+            'webhook_id' => $webhook->id,
+            'event' => $event,
+            'payload' => $payload,
+            'status' => 'pending',
+        ]);
+
+        WebhookDeliveryJob::dispatch($delivery);
     }
 
     /**
@@ -110,6 +129,50 @@ final class WebhookService
         $expectedSignature = self::sign($payload, $secret);
 
         return hash_equals($expectedSignature, $signature);
+    }
+
+    /**
+     * HMAC-SHA256 of "{timestamp}.{payload}", sent as X-Webhook-Signature-V2
+     * next to X-Webhook-Timestamp so a receiver can refuse replays.
+     *
+     * @param  string  $payload  The exact request body
+     * @param  string  $secret  The webhook secret
+     * @param  int  $timestamp  Unix seconds, as sent in X-Webhook-Timestamp
+     */
+    public static function signWithTimestamp(string $payload, string $secret, int $timestamp): string
+    {
+        return hash_hmac('sha256', $timestamp.'.'.$payload, $secret);
+    }
+
+    /**
+     * Verify a timestamped signature and that its timestamp is within
+     * $tolerance seconds of now.
+     *
+     * @param  string  $payload  The exact request body
+     * @param  string  $secret  The webhook secret
+     * @param  string  $signature  The X-Webhook-Signature-V2 header
+     * @param  string  $timestamp  The X-Webhook-Timestamp header
+     * @param  int  $tolerance  Allowed clock difference in seconds
+     * @param  int|null  $now  Current unix time (defaults to now)
+     */
+    public static function verifyTimestampedSignature(
+        string $payload,
+        string $secret,
+        string $signature,
+        string $timestamp,
+        int $tolerance = 300,
+        ?int $now = null,
+    ): bool {
+        if (preg_match('/^\d{1,12}\z/', $timestamp) !== 1) {
+            return false;
+        }
+
+        $now ??= now()->getTimestamp();
+        if (abs($now - (int) $timestamp) > $tolerance) {
+            return false;
+        }
+
+        return hash_equals(self::signWithTimestamp($payload, $secret, (int) $timestamp), $signature);
     }
 
     /**

@@ -20,7 +20,7 @@
 import { onBeforeUnmount, ref, watch } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
-import { CircleCheck, CircleAlert, Info, TriangleAlert, X } from 'lucide-vue-next';
+import { CircleCheck, CircleAlert, Info, TriangleAlert, X } from '@lucide/vue';
 
 const { t } = useI18n();
 const page = usePage();
@@ -70,6 +70,7 @@ function dismiss(id) {
 }
 
 function push(type, text) {
+    if (type === 'status' && text === 'verification-link-sent') text = t('profile.info.verificationSent');
     const variant = VARIANTS[type];
     const id = ++nextId;
 
@@ -109,7 +110,7 @@ defineExpose({ messages });
 <template>
     <div
         v-if="messages.length"
-        class="fixed bottom-4 right-4 z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2"
+        class="fixed bottom-4 end-4 z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2"
         data-testid="flash-messages"
     >
         <TransitionGroup
@@ -131,7 +132,7 @@ defineExpose({ messages });
                 <p class="min-w-0 flex-1 text-[13px] leading-snug">{{ message.text }}</p>
                 <button
                     type="button"
-                    class="-mr-1 -mt-0.5 shrink-0 rounded p-0.5 opacity-60 transition-opacity hover:opacity-100 motion-reduce:transition-none"
+                    class="-me-1 -mt-0.5 inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded p-1 opacity-80 transition-opacity hover:opacity-100 motion-reduce:transition-none ds-focus-ring"
                     :aria-label="t('common.dismiss')"
                     @click="dismiss(message.id)"
                 >

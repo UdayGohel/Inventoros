@@ -15,8 +15,11 @@ use App\Models\Shipping\ShipmentItem;
 use App\Models\Shipping\ShippingSetting;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\FileStorageService;
 use App\Services\OrderService;
 use App\Services\WarehouseAccessService;
+use App\Support\PublicHostGuard;
+use GuzzleHttp\Handler\CurlHandler;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -25,6 +28,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Psr\Http\Message\ResponseInterface;
 
 /**
  * The single home for shipment state. Every surface (web, REST, MCP, the
@@ -52,6 +56,9 @@ use Illuminate\Support\Facades\Storage;
 final class ShipmentService
 {
     public const LABEL_DISK = 'local';
+
+    /** Largest carrier label file that is downloaded and stored. */
+    public const LABEL_MAX_BYTES = 10 * 1024 * 1024;
 
     public function __construct(
         private readonly OrderService $orders,
@@ -91,6 +98,18 @@ final class ShipmentService
 
             if ($locked->isPendingApproval()) {
                 throw new ShippingException("Order {$locked->order_number} is waiting for approval and cannot be shipped until it is approved.");
+            }
+
+            // Ship-together: an order with outstanding backorders is held until
+            // every line's stock has arrived (and its backorder reconciled).
+            if ($locked->backordered_at !== null) {
+                throw new ShippingException("Order {$locked->order_number} has items on backorder and cannot ship until all stock arrives.");
+            }
+
+            // Street date: preorder items cannot ship before their release.
+            $releaseDate = $locked->awaitingReleaseUntil();
+            if ($releaseDate !== null) {
+                throw new ShippingException("Order {$locked->order_number} has preorder items and cannot ship before {$releaseDate->toDateString()}.");
             }
 
             $lines = $this->resolveLines($locked, $data['items'] ?? []);
@@ -211,8 +230,8 @@ final class ShipmentService
                 'carrier_name' => $label->carrierName,
                 'service' => $label->service,
                 'tracking_number' => $label->trackingNumber,
-                'tracking_url' => $label->trackingUrl ?? TrackingUrls::guess($label->carrierName, $label->trackingNumber),
-                'label_url' => $label->labelUrl,
+                'tracking_url' => $this->httpUrl($label->trackingUrl) ?? TrackingUrls::guess($label->carrierName, $label->trackingNumber),
+                'label_url' => $this->httpUrl($label->labelUrl),
                 'carrier_tracker_id' => $label->carrierTrackerId,
                 'cost' => $label->cost,
                 'currency' => $label->currency,
@@ -235,7 +254,7 @@ final class ShipmentService
      */
     public function labelContents(Shipment $shipment): string
     {
-        $disk = Storage::disk(self::LABEL_DISK);
+        $disk = Storage::disk($shipment->label_disk ?? self::LABEL_DISK);
 
         if ($shipment->label_path !== null && $disk->exists($shipment->label_path)) {
             return (string) $disk->get($shipment->label_path);
@@ -245,7 +264,7 @@ final class ShipmentService
             throw new ShippingException('The label file is not available.');
         }
 
-        return (string) $disk->get((string) $shipment->label_path);
+        return (string) Storage::disk($shipment->label_disk ?? self::LABEL_DISK)->get((string) $shipment->label_path);
     }
 
     /**
@@ -404,7 +423,7 @@ final class ShipmentService
     {
         $extra = array_filter([
             'carrier_tracker_id' => $shipment->carrier_tracker_id === null ? $update->carrierTrackerId : null,
-            'tracking_url' => $shipment->tracking_url === null ? $update->trackingUrl : null,
+            'tracking_url' => $shipment->tracking_url === null ? $this->httpUrl($update->trackingUrl) : null,
         ]);
 
         if ($extra !== []) {
@@ -594,10 +613,30 @@ final class ShipmentService
         }
 
         try {
-            $response = Http::timeout(30)->get($shipment->label_url);
+            // The URL comes from the carrier: only public hosts, pinned to the
+            // checked DNS answer, no redirects, and a bounded body.
+            $tooLarge = fn () => new \RuntimeException('The shipping label exceeds the size limit.');
+            $response = Http::withOptions(PublicHostGuard::connectionOptions($shipment->label_url) + [
+                'on_headers' => function (ResponseInterface $headers) use ($tooLarge): void {
+                    if ((int) $headers->getHeaderLine('Content-Length') > self::LABEL_MAX_BYTES) {
+                        throw $tooLarge();
+                    }
+                },
+                'progress' => function ($expected, int|float $downloaded) use ($tooLarge): void {
+                    if ($downloaded > self::LABEL_MAX_BYTES) {
+                        throw $tooLarge();
+                    }
+                },
+            ])
+                ->setHandler(new CurlHandler)
+                ->timeout(30)
+                ->get($shipment->label_url);
 
             if (! $response->successful() || $response->body() === '') {
                 throw new \RuntimeException("Label download returned HTTP {$response->status()}.");
+            }
+            if (strlen($response->body()) > self::LABEL_MAX_BYTES) {
+                throw $tooLarge();
             }
 
             $extension = str_contains((string) $response->header('Content-Type'), 'pdf') || str_ends_with(strtolower(parse_url($shipment->label_url, PHP_URL_PATH) ?? ''), '.pdf')
@@ -605,14 +644,17 @@ final class ShipmentService
                 : 'png';
             $path = "shipping-labels/{$shipment->organization_id}/shipment-{$shipment->id}.{$extension}";
 
-            Storage::disk(self::LABEL_DISK)->put($path, $response->body());
-            $shipment->forceFill(['label_path' => $path])->save();
+            $disk = app(FileStorageService::class)->uploadsDisk();
+            if (! Storage::disk($disk)->put($path, $response->body(), ['visibility' => 'private'])) {
+                throw new \RuntimeException('The shipping label could not be stored.');
+            }
+            $shipment->forceFill(['label_path' => $path, 'label_disk' => $disk])->save();
 
             return true;
         } catch (\Throwable $e) {
             Log::warning('Could not download shipping label; it can be retried from the order page', [
                 'shipment_id' => $shipment->id,
-                'error' => $e->getMessage(),
+                'error_type' => $e::class,
             ]);
 
             return false;
@@ -626,6 +668,7 @@ final class ShipmentService
     private function notifyCustomer(Shipment $shipment): void
     {
         if (! $shipment->notify_customer
+            || ! apply_filters('shipment_should_notify_customer', true, $shipment)
             || $shipment->customer_notification_queued_at !== null
             || $shipment->customer_notified_at !== null) {
             return;
@@ -763,6 +806,20 @@ final class ShipmentService
         }
 
         return array_filter($normalised) === [] ? null : $normalised;
+    }
+
+    /**
+     * A carrier-supplied link, kept only when it is an absolute http(s) URL.
+     */
+    private function httpUrl(?string $url): ?string
+    {
+        $url = $this->clean($url);
+
+        if ($url === null || strlen($url) > 2048 || ! parse_url($url, PHP_URL_HOST)) {
+            return null;
+        }
+
+        return in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true) ? $url : null;
     }
 
     private function clean(mixed $value): ?string

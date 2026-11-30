@@ -18,15 +18,17 @@ Everything in this guide is backed by code and tests: the hook tables are checke
 10. [Plugin UI](#plugin-ui)
 11. [MCP tools](#mcp-tools)
 12. [Outbound webhook events](#outbound-webhook-events)
-13. [Organizations and memberships](#organizations-and-memberships)
-14. [Core PHP API](#core-php-api)
-15. [Building and packaging a plugin](#building-and-packaging-a-plugin)
-16. [Publishing to the marketplace](#publishing-to-the-marketplace)
-17. [Licences for paid plugins](#licences-for-paid-plugins)
-18. [Examples](#examples)
-19. [Best practices](#best-practices)
-20. [Security notes](#security-notes)
-21. [Debugging](#debugging)
+13. [Exchange rate providers](#exchange-rate-providers)
+14. [Organizations and memberships](#organizations-and-memberships)
+15. [Stock reservations](#stock-reservations)
+16. [Core PHP API](#core-php-api)
+17. [Building and packaging a plugin](#building-and-packaging-a-plugin)
+18. [Publishing to the marketplace](#publishing-to-the-marketplace)
+19. [Licences for paid plugins](#licences-for-paid-plugins)
+20. [Examples](#examples)
+21. [Best practices](#best-practices)
+22. [Security notes](#security-notes)
+23. [Debugging](#debugging)
 
 ## Plugin structure
 
@@ -140,7 +142,7 @@ Because every package is signed, marketplace installs work even when manual ZIP 
 
 ```bash
 INVENTOROS_MARKETPLACE_URL=https://inventoros.com   # must be a bare https origin
-INVENTOROS_MARKETPLACE_PUBLIC_KEY=base64-ed25519-public-key
+INVENTOROS_MARKETPLACE_PUBLIC_KEY=base64-ed25519-public-key   # defaults to inventoros.com's key
 INVENTOROS_MARKETPLACE_CACHE_SECONDS=300
 INVENTOROS_MARKETPLACE_MAX_DOWNLOAD_BYTES=52428800
 ```
@@ -246,8 +248,10 @@ add_action('stock_changed', function ($product, $variant, array $change) {
     //     'locations' => [                // bins that moved, by location id
     //         4 => ['before' => 12, 'after' => 9],
     //     ],
+    //     'reserved' => ['before' => 5, 'after' => 2], // only when stock reservations changed
     // ];
     // A move between two bins leaves before === after and lists both bins.
+    // Available to promise is after - reserved['after'] (when present).
     my_plugin_queue_inventory_push($product->id, $variant?->id);
 });
 
@@ -276,6 +280,10 @@ add_action('stock_changed', function ($product, $variant, array $change) {
 | `variant_deleted` | `$variant`, `$user` | A product variant is deleted on any surface, after commit. |
 | `stock_changed` | `$product`, `$variant`, `$change` | A product's or variant's on-hand stock, or one of the product's location bins, changed on any surface (adjustments, orders, receipts, transfers, returns, audits, imports, commands). Once per product or variant per transaction, after commit. See [Domain change hooks](#domain-change-hooks). |
 | `stock_adjusted` | `$stock_adjustment`, `$product` | A stock adjustment is committed. `$product` is null for a variant adjustment. |
+| `stock_reserved` | `$reservation` | A stock reservation (hold) is placed and committed. Not fired when a retried `reserve()` returns the existing hold. See [Stock reservations](#stock-reservations). |
+| `stock_reservation_released` | `$reservation` | A hold is released and committed: by its owner, by an admin from the holds list, on expiry, or because its plugin was uninstalled. `$reservation->release_reason` is `released`, `admin`, `expired` or `uninstalled`. |
+| `stock_reservation_consumed` | `$reservation`, `$by` | A hold is consumed and committed: an order carrying it was created (`$by` is the order), or its owner called `consume()` (`$by` is what it passed, or null). |
+| `reservation_shortfall` | `$product`, `$variant`, `$shortfall` | After commit, when a physical correction (a recount, a damage or loss write-off) left fewer units on hand than active holds promise, for the product total, a variant or one location bin. See [Stock reservations](#stock-reservations). |
 | `low_stock_alert` | `$product` | A product's stock drops to or below its minimum. |
 | `out_of_stock_alert` | `$product` | A product's stock reaches zero. |
 | `variant_low_stock_alert` | `$variant` | A variant with its own minimum stock drops to or below it. Variants without one count toward the product's `low_stock_alert`. |
@@ -345,6 +353,7 @@ A filter callback receives the value first, then the listed context, and must re
 |--------|-----------|-----------------|
 | `product_display_name` | `$name`, `$product` | The product name shown on the product list and detail pages, in global search and as `display_name` in the REST product resource. The stored `name` is unchanged. |
 | `product_price_display` | `$price`, `$product` | The price shown on the product list and detail pages and as `display_price` in the REST product resource. `$price` is a float (or null). The stored `price`, order pricing and reports are unchanged. |
+| `product_available_quantity` | `$available`, `$product`, `$variant` | The available-to-promise figure shown for a product or variant (on hand less stock reservations): on the product page, as `available_stock` in the REST resource, and in GraphQL and MCP product payloads. `$variant` is null for a product. Display only: no stock check reads it. |
 | `product_search_query` | `$query`, `$search_term` | Product search on the product list, global search and `GET /api/v1/products?search=`. `$query` is the nested group of OR conditions that match the term: add alternatives with `orWhere()`. Tenant and other filters sit outside the group, so a plugin cannot widen them. |
 | `product_list_query` | `$query`, `$request` | The product list query. The organization scope is re-applied afterwards. |
 | `product_list_data` | `$products`, `$request` | The paginated products before the list page renders. |
@@ -355,6 +364,12 @@ A filter callback receives the value first, then the listed context, and must re
 | `customer_update_validation_rules` | `$rules`, `$customer`, `$request` | Validation rules of a customer edit, from the web form and `PUT /api/v1/customers/{id}`. Same conventions as `customer_store_validation_rules`. |
 | `product_store_validation_rules` | `$rules`, `$request` | Validation rules of the web product create form. |
 | `product_store_data` | `$validated_data`, `$request` | Validated data before a product is created from the web form. |
+| `customer_form_data` | `$values`, `$customerOrNull`, `$request` | Initial namespaced extension values for customer forms. |
+| `order_invoice_document` | `$documentOrNull`, `$provider`, `$order`, `$forCustomerPortal` | For orders with `metadata.invoice_document_provider`, return `['view' => 'plugin::invoice', 'data' => [...]]` to render the issued snapshot. An unavailable renderer returns 409 instead of substituting a different invoice. Downloads, email attachments and customer portal PDFs share this path. |
+| `customer_store_validation_rules` | `$rules`, `$request` | Customer create rules on web and REST. |
+| `customer_update_validation_rules` | `$rules`, `$customer`, `$request` | Customer update rules on web and REST. |
+| `customer_store_data` | `$data`, `$request` | Validated customer create payload, before persistence. |
+| `customer_update_data` | `$data`, `$customer`, `$request` | Validated customer update payload; preserve other metadata namespaces. |
 | `product_store_response` | `$response`, `$product`, `$request` | The response after a product is created from the web form. |
 | `product_update_validation_rules` | `$rules`, `$product`, `$request` | Validation rules of the web product edit form. |
 | `product_update_data` | `$validated_data`, `$product`, `$request` | Validated data before a product is updated from the web form. |
@@ -436,6 +451,8 @@ register_menu_item([
 ]);
 ```
 
+Menu items appear in the sidebar's **Plugins** section: the plug icon on the sidebar rail opens it, and it opens on its own while the user is on one of the items' pages (set `active_routes` to the route names that should count). The section is hidden when no item is visible to the user.
+
 Items whose route does not exist are dropped. Submenu entries (`'submenu' => [[...], ...]`) are filtered by their own `permission` the same way, and take a `label_key` too.
 
 `label_key` translates the item: the browser shows the key from your bundle's messages (`plugin.i18n.addMessages('en', { nav: { title: 'My Plugin' } })`, see [Translations](#translations)) in the user's language, falling back to English, and shows `label` until your bundle has loaded or when the key is missing. The key must sit under `plugins.{your-slug}.`; any other key is ignored (and logged), so a plugin cannot borrow or spoof a core string. Plain `label` strings keep working on their own. On cores without this, `label_key` is ignored and `label` is shown.
@@ -480,7 +497,7 @@ Pages and slots that render plugin components:
 | `categories.index`, `locations.index` | `header`, `footer` |
 | `customers.index`, `warehouses.index`, `stock-audits.index`, `cycle-counts.index`, `stock-transfers.index`, `returns.index`, `work-orders.index` | `header`, `footer` |
 | `customers.show` | `header`, `actions`, `business-details`, `footer` |
-| `customers.create`, `customers.edit` | `business-details` |
+| `customers.create`, `customers.edit` | `header`, `before-form`, `business-details`, `after-form` |
 | `warehouses.show`, `stock-audits.show`, `stock-transfers.show`, `returns.show`, `work-orders.show` | `header`, `actions`, `footer` |
 | `settings.index` | `header`, `sections`, `footer` |
 
@@ -523,6 +540,7 @@ add_page_component('products.show', 'tabs', [
     'plugin' => 'my-plugin',
     'component' => 'SupplierHistory',
     'label' => 'Supplier history',             // the tab's label
+    'label_key' => 'plugins.my-plugin.tabs.history', // optional translated label
     'permission' => 'view_purchase_orders',    // users without it see no tab
     'data' => fn ($user) => ['productId' => request()->route('product')?->id],
     'position' => 10,                          // tab order
@@ -635,7 +653,7 @@ export default function setup(plugin) {
 | `plugin.i18n` | Since `apiVersion` 2. `addMessages(locale, messages)`, `t(key, params)`, `te(key)` and the read-only `locale`, on the app's own translations and scoped to the plugin. See [Translations](#translations). |
 | `plugin.registerComponent(name, component)` | Provide the component for a server placement (`add_page_component()`) or a dashboard widget. |
 | `plugin.registerPage(page, component)` | Provide the page component rendered by `register_page(..., 'Plugin::{slug}/{page}')`. |
-| `plugin.registerSlotComponent(slot, component, { position, props, label })` | Render a component in a slot without a server placement. `slot` is `"<page>:<slot>"`, for example `"products.show:sidebar"`. For a `tabs` slot, `label` is the tab label. |
+| `plugin.registerSlotComponent(slot, component, { position, props, label, label_key })` | Render a component in a slot without a server placement. `slot` is `"<page>:<slot>"`, for example `"products.show:sidebar"`. For a `tabs` slot, `label_key` resolves a plugin translation and `label` supplies the fallback. |
 
 The same members are available globally on `window.Inventoros`, where the register functions take the slug explicitly: `registerComponent(slug, name, component)`, `registerSlotComponent(slot, component, options)` and `registerPage('Plugin::slug/Page', component)`. `window.Inventoros.plugin(slug)` returns the scoped SDK. `window.Inventoros.i18n` is read-only (`t`, `te` and `locale` on the app's own keys). `window.Inventoros.apiVersion` is `2` on installs that offer the members marked "since `apiVersion` 2"; check it, or that a member exists (`plugin.ui.Input ?? fallback`), when a plugin supports older installs.
 
@@ -722,9 +740,11 @@ Core, not your tool, decides who may use it. `$permission` is a permission name 
 
 Tools are registered while the plugin is active. On Inventoros versions without this, check `function_exists('register_mcp_tool')`.
 
+Core runs `laravel/mcp` 1.x. Every MCP request is handled on its own: there is no MCP session, so `Request::sessionId()` and the `SessionInitialized` event do not exist. If a tool needs to connect several calls, take an identifier as an argument. `Tool`, `Request`, `Response` and the tool attributes are unchanged from 0.x, so a tool written for earlier Inventoros releases keeps working.
+
 ## Outbound webhook events
 
-Users subscribe webhooks to events in Settings > Webhooks. A plugin can add its own events and send them through core's delivery, which signs every payload (`X-Webhook-Signature`), retries failures with back-off, refuses private and loopback targets, and logs each delivery:
+Users subscribe webhooks to events in Settings > Webhooks. A plugin can add its own events and send them through core's delivery, which signs every payload (`X-Webhook-Signature`, plus `X-Webhook-Timestamp` and `X-Webhook-Signature-V2`), retries failures with back-off, refuses private and loopback targets, and logs each delivery:
 
 ```php
 register_webhook_event(string $event, string $description, ?string $group = null): void
@@ -777,11 +797,165 @@ add_action('webhook_delivery_attempted', function ($delivery, $webhook, array $r
 });
 ```
 
-- `webhook_delivery_request` may not set `X-Webhook-Signature`, `X-Webhook-Event`, `X-Webhook-Delivery`, `Host`, `Content-Type`, `Content-Length` or other transport headers; header names must be tokens and values may not contain line breaks (anything else is dropped), at most 20 extra headers. A body that is not a string is ignored. The timeout is clamped to 1 to 30 seconds.
+- `webhook_delivery_request` may not set `X-Webhook-Signature`, `X-Webhook-Signature-V2`, `X-Webhook-Timestamp`, `X-Webhook-Event`, `X-Webhook-Delivery`, `Host`, `Content-Type`, `Content-Length` or other transport headers; header names must be tokens and values may not contain line breaks (anything else is dropped), at most 20 extra headers. A body that is not a string is ignored. The timeout is clamped to 1 to 30 seconds.
 - `webhook_delivery_retry_policy` allows at most 10 tries, each back-off between 1 second and 24 hours; malformed values keep the default (5 tries: 1 minute, 5 minutes, 30 minutes, 2 hours, 24 hours).
 - A filter or listener that throws is logged and ignored: the delivery goes ahead as if it were not there.
 
 On Inventoros versions without these hooks, check `array_key_exists('webhook_delivery_request', \App\Services\HookRegistry::getFilters())`.
+
+## Exchange rate providers
+
+Purchase orders in a supplier's currency are converted at an exchange rate from the organization's selected provider (Settings > Exchange rates). Core ships `frankfurter` (ECB reference rates) and `manual` (rates an administrator enters). A plugin adds another source from its main file:
+
+```php
+register_exchange_rate_provider(string $slug, App\Services\ExchangeRates\ExchangeRateProvider|string $provider): void
+```
+
+The provider implements `App\Services\ExchangeRates\ExchangeRateProvider`:
+
+| Method | Returns |
+|---|---|
+| `id()` | Stable id, stored on every rate and purchase order. It must be your plugin slug or start with `{slug}.`; `frankfurter` and `manual` are reserved. |
+| `name()`, `description()` | Shown on the settings page and on purchase orders. |
+| `capabilities()` | `new ProviderCapabilities(automatic: bool, historical: bool, shareable: bool)` |
+| `configFields()` | `ProviderConfigField` list: `key`, `label`, `type` (`text`, `url` or `secret`), `required`, `help`. |
+| `supportedCurrencies(array $config)` | ISO 4217 codes; core caches the list for a day. |
+| `fetch(string $base, array $symbols, ?CarbonImmutable $date, array $config)` | `FetchedRates`: 1 `$base` in each symbol, and the date the rates are for. |
+
+Capabilities decide how core treats your provider:
+
+- `automatic`: core may call `fetch()`, on demand when a purchase order needs a rate and on the sync schedule. False for a provider whose rates are only entered by hand.
+- `historical`: `fetch()` accepts a past `$date` (a purchase order dated in the past asks for that date). Without it, only today's rates are requested.
+- `shareable`: the data is public and the same for every customer. Core then stores one copy for the whole installation and makes one request for every organization that needs the same pair. **If your data is licensed per customer (each organization uses its own API key), declare `shareable: false`**: rates are then fetched with each organization's own settings, stored per organization and never shown to another one.
+
+**A provider with settings is never shared.** If `configFields()` returns any field (an API key, an account, a base URL), each organization fetches with its own values, and a rate one organization fetched could otherwise be served to all the others. Core therefore treats such a provider as not shareable, stores its rates per organization and shows it as not shared on the settings page, whatever `capabilities()` declares. Only a provider without settings can be shareable.
+
+`$config` is the organization's settings for your provider, keyed by your field keys. Secret fields are encrypted at rest with the app key, never sent to the browser, and kept when an administrator leaves the field blank.
+
+Report failures with `ExchangeRateException`, never by returning made-up rates:
+
+| Factory | When | Core then |
+|---|---|---|
+| `ExchangeRateException::unavailable($message)` | Timeouts, connection errors, HTTP 5xx | Retries later with back-off, uses stored rates meanwhile |
+| `ExchangeRateException::rateLimited($message, $retryAfterSeconds)` | HTTP 429 | Stops asking for the run and waits at least `$retryAfterSeconds` |
+| `ExchangeRateException::unsupported($message)` | The pair, base or date cannot be quoted | Reports the currency as unsupported, no early retry |
+| `ExchangeRateException::invalidResponse($message)` | The response is malformed | Records the error, no early retry |
+| `ExchangeRateException::misconfigured($message)` | A missing or rejected API key | Records the error for the administrator |
+
+Anything else your provider throws (a `TypeError`, an HTTP client exception, a bug) is caught by core, logged, and handled like `unavailable` for your provider and that organization only: other organizations and providers in the same sync run are not affected, and the purchase order form shows no rate instead of an error. Throw `ExchangeRateException` yourself so the administrator gets a useful reason.
+
+Core only asks for currencies listed in `config/currencies.php` (and in your `supportedCurrencies()` once known) and for dates from `exchange_rates.earliest_date` (1999-01-04 by default) onwards. A request you answered with `unsupported` is not repeated for a day.
+
+Your error messages are shown to administrators on Settings > Exchange rates and stored as the last sync error, never to people who only create purchase orders. Core removes URL user info and query strings, and values that look like keys or tokens, before storing or showing them, but do not put credentials in messages in the first place.
+
+Leave a symbol you cannot quote out of the result rather than throwing for the whole request. `FetchedRates` validates what you return (three-letter codes, positive decimal rates with at most ten integer digits, a real date not in the future) and turns anything else into an `invalidResponse`. Pass rates as decimal strings when your source has them as text; floats are accepted and normalized to ten decimals.
+
+Core, not the provider, decides when to ask, stores every rate with its effective date (history is kept), applies the organization's staleness limit, and never replaces your rate with another provider's unless the administrator configured that provider as the fallback, in which case it is labelled as such. Purchase orders snapshot the rate and lock it when they are sent.
+
+### Example
+
+```php
+<?php
+// plugins/acme-fx/Plugin.php
+
+use App\Services\ExchangeRates\ExchangeRateException;
+use App\Services\ExchangeRates\ExchangeRateProvider;
+use App\Services\ExchangeRates\FetchedRates;
+use App\Services\ExchangeRates\ProviderCapabilities;
+use App\Services\ExchangeRates\ProviderConfigField;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
+
+final class AcmeFxProvider implements ExchangeRateProvider
+{
+    public function id(): string
+    {
+        return 'acme-fx';
+    }
+
+    public function name(): string
+    {
+        return 'Acme FX';
+    }
+
+    public function description(): string
+    {
+        return 'Intraday rates from Acme FX. Needs an Acme FX API key.';
+    }
+
+    public function capabilities(): ProviderCapabilities
+    {
+        // Licensed per customer: never shared between organizations.
+        return new ProviderCapabilities(automatic: true, historical: true, shareable: false);
+    }
+
+    public function configFields(): array
+    {
+        return [
+            new ProviderConfigField('api_key', 'API key', 'secret', required: true, help: 'From your Acme FX dashboard.'),
+        ];
+    }
+
+    public function supportedCurrencies(array $config): array
+    {
+        return $this->get('currencies', [], $config)['codes'] ?? [];
+    }
+
+    public function fetch(string $base, array $symbols, ?CarbonImmutable $date, array $config): FetchedRates
+    {
+        $body = $this->get('rates', [
+            'from' => $base,
+            'to' => implode(',', $symbols),
+            'date' => $date?->toDateString(),
+        ], $config);
+
+        // FetchedRates rejects a malformed answer; unknown symbols are simply absent.
+        return new FetchedRates($base, (string) ($body['date'] ?? ''), (array) ($body['rates'] ?? []));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function get(string $path, array $query, array $config): array
+    {
+        if (blank($config['api_key'] ?? null)) {
+            throw ExchangeRateException::misconfigured('Enter your Acme FX API key in Settings > Exchange rates.');
+        }
+
+        try {
+            $response = Http::acceptJson()
+                ->withToken($config['api_key'])
+                ->timeout(8)
+                ->connectTimeout(4)
+                ->get('https://api.acme-fx.example/v2/'.$path, array_filter($query));
+        } catch (ConnectionException $e) {
+            throw ExchangeRateException::unavailable('Acme FX could not be reached.', $e);
+        }
+
+        return match (true) {
+            $response->successful() => (array) $response->json(),
+            $response->status() === 429 => throw ExchangeRateException::rateLimited('Acme FX rate limit reached.', (int) $response->header('Retry-After') ?: null),
+            $response->status() === 401 => throw ExchangeRateException::misconfigured('Acme FX rejected the API key.'),
+            in_array($response->status(), [400, 404, 422], true) => throw ExchangeRateException::unsupported('Acme FX cannot quote this request.'),
+            default => throw ExchangeRateException::unavailable("Acme FX answered with HTTP {$response->status()}."),
+        };
+    }
+}
+
+register_exchange_rate_provider('acme-fx', new AcmeFxProvider);
+```
+
+Test it with `Http::fake()`; never call a live service from tests.
+
+### Lifecycle
+
+Providers are registered while the plugin is active, like its other extensions. When the plugin is deactivated or removed its provider is gone from the next request on:
+
+- Organizations that selected it keep the id. The settings page says the provider is not available, new purchase orders are saved without a rate (never with another provider's rate), and the scheduled sync records the problem. Core does not switch them to another provider.
+- Purchase orders that already used it keep their rate snapshot and show the provider's id as no longer available. Stored rates stay in the database.
+
+Reactivating the plugin restores everything. On Inventoros versions without this, check `function_exists('register_exchange_rate_provider')`.
 
 ## Organizations and memberships
 
@@ -821,7 +995,7 @@ app(OrganizationMembershipService::class)->add($organization, $user, 'member', $
 
 ### Moving stock between organizations
 
-`InterCompanyTransferService::transfer($actor, $fromOrganizationId, $toOrganizationId, $lines, $notes, $idempotencyKey)` moves stock as one atomic operation: an `inter_company_out` adjustment in the source organization (never below zero) and an `inter_company_in` adjustment in the destination, both referencing one `InterCompanyTransfer`, so each organization's ledger shows its side. The actor must be a member of both organizations holding `transfer_stock` in each, with warehouse access to every location named (a user restricted to some warehouses must name a location on both sides, and cannot move variant stock, which has no locations). Each line names `from_product_id`, `to_product_id` and `quantity`, and optionally the variants (required for a product sold by variant) and the locations on each side; products and locations of the wrong organization are refused as not found. Pass an idempotency key so a retried call returns the first transfer instead of moving the stock twice. Read transfers with `InterCompanyTransfer::involving($organizationId)`, never unfiltered.
+`InterCompanyTransferService::transfer($actor, $fromOrganizationId, $toOrganizationId, $lines, $notes, $idempotencyKey)` moves stock as one atomic operation: an `inter_company_out` adjustment in the source organization (never below zero) and an `inter_company_in` adjustment in the destination, both referencing one `InterCompanyTransfer`, so each organization's ledger shows its side. The actor must be a member of both organizations holding `transfer_stock` in each, with warehouse access to every location named (a user restricted to some warehouses must name a location on both sides, including when moving variants between their location bins). Each line names `from_product_id`, `to_product_id` and `quantity`, and optionally the variants (required for a product sold by variant) and the locations on each side; products and locations of the wrong organization are refused as not found. Pass an idempotency key so a retried call returns the first transfer instead of moving the stock twice. Read transfers with `InterCompanyTransfer::involving($organizationId)`, never unfiltered.
 
 ```php
 use App\Services\Organizations\InterCompanyTransferService;
@@ -849,6 +1023,109 @@ $transfer = app(InterCompanyTransferService::class)->transfer($user, $holdingId,
 
 Hooks that a core service fires after commit (`stock_changed`, `stock_adjusted` and the other domain hooks) run in the request's active organization, which can differ from the record's when the change was made inside `runAs()`. Listeners must use the record's own `organization_id`, as they already must in queued jobs.
 
+## Stock reservations
+
+A plugin that promises stock (a rental booking, a wave being picked, a kit run, units published to a sales channel) holds it with a stock reservation. Core then keeps every other path from selling, transferring out of a held bin, allocating or writing off those units:
+
+```
+available = on hand - SUM(active holds)
+```
+
+Available is computed under the same row lock as every decrement and never stored. With no holds, available equals on hand and nothing changes.
+
+| Hold | Constrains |
+|------|------------|
+| Product (no location) | The product total. It does not pin units to a bin, so transfers between bins are not limited by it. |
+| Bin (`$locationId`) | That bin, and the product total. |
+| Variant (`$variant`) | The variant's stock. A product sold by variant is reserved by variant. Variant holds may name a location bin; they cannot name a serial or batch. |
+| Serial (`serial:`) | One available serial (quantity 1). It is skipped by order allocation and cannot be marked sold, reserved or damaged until the hold is consumed or released. Counts toward the product total. |
+| Batch (`batch:`) | Units of one batch. Order allocation leaves them in the batch. Counts toward the product total. |
+
+Every core path that takes stock out checks against available: order create (web, REST, GraphQL, MCP, import) and edit, adjustments that refuse negative stock (manual adjustments on every surface, inter-company transfers out, work order component consumption, approval execution), bin removals and depletion, stock transfers out of a held bin, serial and batch allocation, and starting a work order. An inter-company transfer cannot name a held serial or take held batch units, and a kit's component lines are checked like any other line. A request above available fails and changes nothing.
+
+Physical corrections are the exception: a recount (`recount`, `count`) and a damage or loss write-off (`damage`, `loss`) record what is really on the shelf, so they are never refused because stock is promised (a bookkeeping `correction` is not one of them). They may take available below zero; core then fires `reservation_shortfall` after commit, and leaves the holds to their owner.
+
+### Reserving, releasing and consuming
+
+```php
+use App\Services\StockReservationService;
+
+$reservations = app(StockReservationService::class);
+
+// Hold 3 drills for booking B-1042 until the hire starts. Throws
+// InsufficientStockException when fewer than 3 are available.
+$hold = $reservations->reserve($drill, null, 3, 'my-rental', 'B-1042', expiresAt: $booking->starts_at);
+
+// Hold one specific camera body, or units in one bin.
+$reservations->reserve($camera, null, 1, 'my-rental', 'B-1043', serial: $serial);
+$reservations->reserve($drill, null, 2, 'my-rental', 'B-1044', locationId: $bin->id);
+
+// The booking was cancelled.
+$reservations->release('my-rental', 'B-1042');
+
+$reservations->available($drill);                  // on hand less holds
+$reservations->available($drill, null, $bin->id);  // in one bin
+$reservations->reserved($shirt, $large);           // held on a variant
+```
+
+- The owner is your plugin slug; holds are released when your plugin is uninstalled (`release_reason` `uninstalled`). `core` is reserved for core.
+- The reference is yours (a booking id, a wave id). One reference may hold several products: call `reserve()` once per product, variant, bin, serial or batch, then release or consume them together.
+- A kit cannot be reserved (`InvalidStateException`, `unsupported_kit`): selling a kit takes its components, so reserve those instead.
+- A retried `reserve()` with the same owner, reference and target returns the existing hold instead of holding twice. A different quantity under the same reference is refused (`InvalidStateException`, `reservation_conflict`): release it first. A released or expired reference can be reserved again; a consumed one cannot.
+- An expired hold stops counting the moment `expires_at` passes. The scheduled `reservations:release-expired` command (every five minutes) records the release and fires `stock_reservation_released`.
+- Outside a request (queued jobs, commands) no organization is active: pass `$organizationId` to `release()`, `consume()` and `holds()`.
+- Never write the `stock_reservations` table yourself.
+
+### Turning a hold into a sale
+
+Create the order with the reservation. It is checked against available plus that reservation's holds, draws the held bins, serials and batch units, and consumes the holds in the same transaction, exactly once:
+
+```php
+$order = app(OrderService::class)->create([
+    'customer_name' => $booking->customer_name,
+    'items' => [['product_id' => $drill->id, 'quantity' => 3]],
+    'reservation_owner' => 'my-rental',
+    'reservation_reference' => 'B-1042',
+], $actor, 'my-rental');
+```
+
+A reservation that is no longer active (consumed, released or expired) is refused with `InvalidStateException` (`reservation_not_active`). For any other core operation that takes the units out, call `consume()` inside the same transaction, before the operation:
+
+```php
+DB::transaction(function () use ($reservations, $drill, $actor) {
+    $reservations->consume('my-rental', 'B-1042');
+    StockAdjustment::adjust($drill, -3, 'rental_out', 'Hire B-1042', allowNegative: false, actor: $actor);
+});
+```
+
+### Hooks
+
+```php
+add_action('reservation_shortfall', function ($product, $variant, array $shortfall) {
+    // $shortfall = [
+    //     'location_id' => null,      // or the bin that is short
+    //     'on_hand' => 5,
+    //     'reserved' => 7,
+    //     'short' => 2,
+    //     'reservations' => $holds,   // the active holds in that scope
+    // ];
+    foreach ($shortfall['reservations']->where('owner_type', 'my-rental') as $hold) {
+        my_rental_flag_booking($hold->owner_reference, $shortfall['short']);
+    }
+});
+
+// A channel sync publishes available stock rather than on hand.
+add_action('stock_changed', function ($product, $variant, array $change) {
+    if (isset($change['reserved'])) {
+        my_channel_push($product->id, $variant?->id, $change['after'] - $change['reserved']['after']);
+    }
+});
+```
+
+`stock_reserved`, `stock_reservation_released` and `stock_reservation_consumed` fire after commit, and never for a rolled-back transaction. `product_available_quantity` changes only the figure shown on product pages and in the REST, GraphQL and MCP payloads (`available_stock`), never a check.
+
+Admins see every active hold under Inventory > Reservations, with its owner, reference and expiry; a user with `manage_stock` can release one there.
+
 ## Core PHP API
 
 Plugins change data through the same services the web screens, REST, GraphQL and MCP use, so stock, bins, tracked units, ledgers and hooks stay consistent. The methods below are the supported PHP API: each carries an `@api` tag in its docblock, and `tests/Feature/CorePhpApiContractTest.php` fails if one disappears or changes incompatibly. Between releases they only gain trailing optional parameters; anything else is a breaking change called out in the changelog. Every other public method in `app/` is internal and may change without notice.
@@ -859,10 +1136,12 @@ Resolve services from the container (`app(OrderService::class)`). Methods that t
 |-------|---------|
 | `App\Models\Inventory\StockAdjustment` | `adjust()`, `adjustVariant()` (static) |
 | `App\Services\OrderService` | `create()`, `cancel()`, `approve()`, `reject()`, `restockForDeletion()`, `replaceItems()`, `transitionStatus()`, `restockableQuantities()` |
+| `App\Services\OrderPaymentService` | `recordImported()` |
 | `App\Services\ReturnOrderService` | `create()`, `approve()`, `updateLines()`, `receive()`, `complete()`, `reject()`, `returnedQuantities()` |
 | `App\Services\Shipping\ShipmentService` | `create()`, `markShipped()`, `applyTrackingStatus()`, `cancel()`, `remainingQuantities()` |
 | `App\Services\StockAuditService` | `create()`, `start()`, `recordCount()`, `complete()` |
 | `App\Services\ProductLocationStockService` | `quantityAt()`, `onHandAt()`, `breakdown()`, `totalAssigned()`, `move()`, `consume()`, `receive()`, `applyDelta()` |
+| `App\Services\StockReservationService` | `reserve()`, `release()`, `consume()`, `available()`, `reserved()`, `holds()` |
 | `App\Services\TrackedStockAllocationService` | `allocateForOrderItem()`, `releaseForOrderItem()` |
 | `App\Services\ScanLookupService` | `resolve()`, `locationSummary()` |
 | `App\Services\ReorderService` | `primarySupplier()`, `suggestedQuantity()`, `createDraftPurchaseOrder()` |
@@ -871,6 +1150,10 @@ Resolve services from the container (`app(OrderService::class)`). Methods that t
 | `App\Services\Organizations\InterCompanyTransferService` | `transfer()` |
 
 Check a method's docblock for its rules (locks it takes, exceptions it throws, which hooks it fires). On an older core, feature-detect a newer parameter with `(new \ReflectionMethod(OrderService::class, 'cancel'))->getNumberOfParameters()`.
+
+`OrderPaymentService::recordImported()` records money already processed by a verified external provider, including historical receipts on cancelled orders. It requires a stable reference, is idempotent within the order and stays silent by default. See [the imported-payment contract](features/imported-order-payments.md) for currency checks, refunds, manual ledger reconciliation and announcement behavior. Feature-detect it with `method_exists(OrderPaymentService::class, 'recordImported')` before offering automated payment import on an older core.
+
+For delayed stock-audit counts, pass the item's `count_revision` as the optional sixth `StockAuditService::recordCount()` argument, `expectedRevision`. The service compares the current evidence under the audit and item locks and throws `InvalidStateException` with `errorCode = 'stale_count'` if it changed. The web and REST count endpoints accept the same token as `expected_revision` and return HTTP 409 on a conflict. Fetch and review the current count before deliberately retrying with its revision. Callers that omit the token keep the existing write behavior.
 
 ## Building and packaging a plugin
 
@@ -893,7 +1176,7 @@ Check a method's docblock for its rules (locks it takes, exceptions it throws, w
    zip -r my-plugin.zip my-plugin -x 'my-plugin/ui/node_modules/*'
    ```
 
-6. Optionally sign it for installs that require signed plugins: `php artisan update:sign my-plugin.zip` writes `my-plugin.zip.sig`; paste its contents into the upload form's signature field.
+6. Optionally sign it for installs that require signed plugins: `INVENTOROS_UPDATE_SECRET_KEY=<plugin secret key> php artisan update:sign my-plugin.zip` writes `my-plugin.zip.sig`; paste its contents into the upload form's signature field. Use a plugin keypair whose public key is the install's `INVENTOROS_PLUGIN_PUBLIC_KEY`, never the release signing key (see "Requiring signed plugins" in [SECURITY.md](../SECURITY.md)).
 
 Every Inventoros release attaches `hello-world-plugin.zip`, built exactly this way.
 
@@ -1093,6 +1376,9 @@ Schema::dropIfExists('plugin_analytics_views');
 - **Catch your own errors** in hooks that talk to other systems, so a failing mail server does not break product saves.
 - **Namespace your PHP classes** (`namespace MyPlugin;`) and prefix custom hook names and tables with your slug. Name routes `plg.{slug}.*` under `/p/{slug}/` (see [Route names and URIs](#route-names-and-uris)).
 - **Change stock only through `StockAdjustment::adjust()`** (or `StockAuditService`, `OrderService` and the other core services). It keeps the location bins in step with the on-hand total: pass `locationId` to book one bin; without it a decrease drains the bins in the order fulfilment uses (warehouse priority, then the primary location, then the fullest bin) and an increase lands in the primary bin. Pass `syncBins: false` only if you move the bins yourself with `ProductLocationStockService`.
+- **Variant location balances** use `variant_location_stocks`, independently of product bins. `ProductLocationStockService` accepts a `Product` or `ProductVariant` for reads and moves. `StockAdjustment::adjustVariant()` accepts `locationId`, `syncBins` and `preferWarehouseId`; the same bin rules as product adjustments apply. Holds, orders, receipts, returns and production keep the variant total and its bins in step. A variant's `stock_changed` payload includes its location changes, including moves that leave its total unchanged. Existing variant stock is assigned to the parent's primary location when upgrading; new variants seed there on creation. Unlocated stock remains unassigned.
+- **Prepared transfers:** `StockTransferService::prepare()` reserves source bins under `core` / `stock-transfer:{id}`. `ship()` consumes those holds and records `transfer_shipped` adjustments; `complete()` records `transfer_received` into the destination. `cancel()` releases unshipped holds; dispatched transfers must be received and returned with a reverse transfer. Existing pending immediate completions and old in-transit records keep their original bin-move semantics. New transfer lines accept `product_variant_id`.
+- **Warehouse and variant audits:** Stock audit creation accepts an optional `warehouse_id` in the web, REST and PHP service paths. Warehouse-scoped audits seed separate count lines per stocked bin, including variants. `product_variant_id` identifies a variant line; do not also count its parent as a second stock pool. With neither warehouse nor location selected, each active variant is counted once at its total. The existing location scope remains available.
 - **Return a registration closure from `Plugin.php`**, and keep named functions and classes in files you `require_once` (see [The main file](#the-main-file)).
 - **Declare `requires`** with the lowest Inventoros version you tested against.
 
@@ -1113,3 +1399,7 @@ A plugin runs PHP inside the application with full access to the database and fi
 - A plugin whose main file throws at boot is skipped for that request (and logged) rather than taking the application down.
 - A runtime bundle that fails to import is reported in the browser console as `[Inventoros] Plugin "{slug}" UI failed to load.`
 - Check `window.Inventoros` and the `pluginAssets` prop (Vue devtools, or `JSON.parse(document.querySelector('script[data-page]').textContent).props.pluginAssets`) to see which bundles the page is loading.
+
+### Shipment notification ownership
+
+A channel integration that sends the shipping email can return `false` from the `shipment_should_notify_customer` filter (`bool $send, Shipment $shipment`) for its own shipments. The core keeps the customer notification preference unchanged and does not claim or queue its email. Returning `true` cannot enable notifications on a shipment with `notify_customer=false`. Use `shipment_shipped` to queue channel work after commit.

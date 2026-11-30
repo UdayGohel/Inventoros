@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\ActivityLog;
+use App\Models\Auth\Organization;
 use App\Models\Inventory\Product;
+use App\Models\Inventory\ProductSupplier;
 use App\Models\Inventory\Supplier;
 use App\Models\Purchasing\PurchaseOrder;
 use App\Models\Purchasing\PurchaseOrderItem;
+use App\Services\ExchangeRates\PurchaseOrderExchangeRates;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Reorder quantities and draft purchase orders built from a product's primary
@@ -29,6 +33,12 @@ use Illuminate\Support\Collection;
 final class ReorderService
 {
     public function __construct(private readonly WarehouseStockLevelService $warehouseLevels) {}
+
+    /** Aggregate product demand cannot choose which variant SKU to buy. */
+    public function requiresVariantSelection(Product $product): bool
+    {
+        return $product->has_variants && (bool) ($product->getAttribute('variants_exists') ?? $product->variants()->exists());
+    }
 
     /**
      * Eager-load constraint that loads only a product's primary supplier link.
@@ -110,10 +120,33 @@ final class ReorderService
     /**
      * Unit cost for a line: the supplier's link cost, else the product's
      * purchase price, else its price.
+     *
+     * With $currency (the purchase order's), only an amount already in that
+     * currency is used: the link cost when the link is in it, the product's
+     * prices when the product is priced in it. Nothing else is converted
+     * here, so a line with no cost in the order's currency starts at zero
+     * for the buyer to fill in rather than at a figure in another currency.
      */
-    public function unitCost(Product $product, ?Supplier $primary = null): string
+    public function unitCost(Product $product, ?Supplier $primary = null, ?string $currency = null): string
     {
-        return Money::of($primary?->pivot?->cost_price ?? $product->purchase_price ?? $product->price ?? 0);
+        if ($currency === null) {
+            return Money::of($primary?->pivot?->cost_price ?? $product->purchase_price ?? $product->price ?? 0);
+        }
+
+        $currency = strtoupper(trim($currency));
+
+        if ($primary?->pivot?->cost_price !== null && ProductSupplier::costCurrencyOf($primary) === $currency) {
+            return Money::of($primary->pivot->cost_price);
+        }
+
+        $productCurrency = ProductSupplier::normalizeCurrency($product->currency)
+            ?? Organization::currencyFor($product->organization_id === null ? null : (int) $product->organization_id);
+
+        if ($productCurrency === $currency) {
+            return Money::of($product->purchase_price ?? $product->price ?? 0);
+        }
+
+        return Money::of(0);
     }
 
     /**
@@ -162,13 +195,27 @@ final class ReorderService
         string $activityAction,
         string $activityDescription,
     ): PurchaseOrder {
-        return PurchaseOrder::createWithNumber($organizationId, function (string $poNumber) use ($organizationId, $supplierId, $products, $userId, $notes, $activityAction, $activityDescription) {
+        foreach ($products as $product) {
+            if ($this->requiresVariantSelection($product)) {
+                throw ValidationException::withMessages([
+                    'product_ids' => 'Choose specific variant SKUs on the purchase order form for '.$product->name.'.',
+                ]);
+            }
+        }
+
+        $supplier = Supplier::forOrganization($organizationId)->findOrFail($supplierId);
+        $currency = filled($supplier->currency)
+            ? strtoupper(trim((string) $supplier->currency))
+            : Organization::currencyFor($organizationId);
+
+        $purchaseOrder = PurchaseOrder::createWithNumber($organizationId, function (string $poNumber) use ($organizationId, $supplierId, $products, $userId, $notes, $activityAction, $activityDescription, $currency) {
             $po = PurchaseOrder::create([
                 'organization_id' => $organizationId,
                 'supplier_id' => $supplierId,
                 'created_by' => $userId,
                 'po_number' => $poNumber,
                 'status' => PurchaseOrder::STATUS_DRAFT,
+                'currency' => $currency,
                 'order_date' => now(),
                 'subtotal' => 0,
                 'tax' => 0,
@@ -182,7 +229,7 @@ final class ReorderService
             foreach ($products as $product) {
                 $primary = $this->primarySupplier($product);
                 $quantity = $this->suggestedQuantity($product, $primary);
-                $unitCost = $this->unitCost($product, $primary);
+                $unitCost = $this->unitCost($product, $primary, $currency);
                 $lineTotal = Money::multiply($unitCost, $quantity);
 
                 PurchaseOrderItem::create([
@@ -222,6 +269,10 @@ final class ReorderService
 
             return $po;
         });
+
+        // A supplier billing in another currency: the draft takes the rate
+        // for today, outside the transaction (it may ask the provider).
+        return app(PurchaseOrderExchangeRates::class)->applyToDraft($purchaseOrder);
     }
 
     /**
@@ -234,6 +285,7 @@ final class ReorderService
     {
         return Product::query()
             ->where('organization_id', $organizationId)
+            ->withExists('variants')
             ->with(self::primarySupplierEagerLoad());
     }
 

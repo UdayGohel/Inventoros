@@ -10,7 +10,7 @@ This project and everyone participating in it is governed by our [Code of Conduc
 
 ### Reporting Bugs
 
-Before creating bug reports, please check the existing issues to avoid duplicates. When you create a bug report, include as many details as possible:
+Before creating bug reports, please check the existing issues to avoid duplicates. [New issues](https://github.com/Inventoros/Inventoros/issues/new/choose) offer forms for bug reports, feature requests and [accessibility barriers](ACCESSIBILITY.md) that ask for these details. When you create a bug report, include as many details as possible:
 
 - **Use a clear and descriptive title**
 - **Describe the exact steps to reproduce the problem**
@@ -69,13 +69,15 @@ We actively welcome your pull requests! Here's the process:
 7. **Write a clear commit message**
 8. **Submit your pull request**
 
+For UI changes, include before-and-after screenshots in the PR using attachments or external review storage. Keep design review notes, capture helpers, and screenshot evidence outside the application repository; do not commit `docs/design` or `.github/pr-evidence` bundles.
+
 ## Development Setup
 
 ### Prerequisites
 
 - PHP 8.4.1 or newer (8.4 and 8.5)
 - Composer
-- Node.js 20.19+ or 22.12+ and npm (Vite 7)
+- Node.js 20.19+ or 22.12+ and npm (Vite 8)
 - MySQL 8.0+ or PostgreSQL 13+
 - Git
 

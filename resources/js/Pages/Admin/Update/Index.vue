@@ -1,4 +1,5 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -15,7 +16,7 @@ import {
     Database,
     Trash2,
     RotateCcw,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 
 import { useI18n } from 'vue-i18n';
 import { displayDateTime } from '@/lib/dates';
@@ -168,7 +169,7 @@ const deleteBackup = async (backupFile) => {
     }
 };
 
-const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary';
+const thClass = 'px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary';
 </script>
 
 <template>
@@ -177,7 +178,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('settings.account.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('settings.account.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('settings.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.settings') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -291,11 +292,11 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                 <div class="p-5">
                     <div v-if="isUpdating" class="space-y-3">
                         <div class="flex items-center gap-3">
-                            <span class="h-4 w-4 animate-spin rounded-full border-2 border-brand border-r-transparent"></span>
+                            <span class="h-4 w-4 animate-spin rounded-full border-2 border-brand border-e-transparent"></span>
                             <span class="text-sm text-text-secondary">{{ t('admin.update.updatingApp') }}</span>
                         </div>
                         <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken">
-                            <div class="h-full w-1/3 animate-pulse rounded-full bg-brand"></div>
+                            <div class="h-full w-1/3 animate-pulse rounded-full bg-brand-solid"></div>
                         </div>
                     </div>
 
@@ -350,7 +351,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                 </div>
 
                 <div class="p-5">
-                    <div
+                    <TableViewport
                         v-if="backups && backups.length > 0"
                         class="w-full overflow-x-auto rounded-lg border border-border-subtle bg-surface-raised"
                     >
@@ -360,7 +361,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                                     <th :class="thClass">{{ t('admin.update.filename') }}</th>
                                     <th :class="thClass">{{ t('admin.update.size') }}</th>
                                     <th :class="thClass">{{ t('common.createdAt') }}</th>
-                                    <th :class="[thClass, 'text-right']">{{ t('common.actions') }}</th>
+                                    <th :class="[thClass, 'text-end']">{{ t('common.actions') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -394,7 +395,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                                 </tr>
                             </tbody>
                         </table>
-                    </div>
+                    </TableViewport>
 
                     <div v-else class="flex flex-col items-center gap-2 py-8 text-center">
                         <Database :size="22" class="text-text-tertiary" />

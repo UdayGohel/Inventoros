@@ -11,6 +11,7 @@ use App\Models\Inventory\ProductLocation;
 use App\Models\Inventory\ProductLocationStock;
 use App\Models\Warehouse;
 use App\Services\WarehouseAccessService;
+use App\Support\Search;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,8 +47,7 @@ class ProductLocationController extends Controller
             })
             ->when($request->input('search'), function ($query, $search) {
                 $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('code', 'like', "%{$search}%");
+                    Search::apply($q, ['name', 'code'], $search);
                 });
             })
             ->latest()
@@ -103,7 +103,7 @@ class ProductLocationController extends Controller
         }
 
         return redirect()->route('locations.index')
-            ->with('success', 'Location created successfully.');
+            ->with('success', __('Location created successfully.'));
     }
 
     /**
@@ -132,7 +132,7 @@ class ProductLocationController extends Controller
         $location->update($validated);
 
         return redirect()->route('locations.index')
-            ->with('success', 'Location updated successfully.');
+            ->with('success', __('Location updated successfully.'));
     }
 
     /**
@@ -154,7 +154,7 @@ class ProductLocationController extends Controller
         // Check if location has products (as their primary location)
         if ($location->products()->count() > 0) {
             return redirect()->back()
-                ->withErrors(['location' => 'Cannot delete location with associated products.']);
+                ->withErrors(['location' => __('Cannot delete location with associated products.')]);
         }
 
         // Check if the location still holds stock in a bin. Locations are
@@ -167,12 +167,16 @@ class ProductLocationController extends Controller
             ->where('quantity', '>', 0)
             ->exists()) {
             return redirect()->back()
-                ->withErrors(['location' => 'Cannot delete a location that still holds stock. Transfer its stock elsewhere first.']);
+                ->withErrors(['location' => __('Cannot delete a location that still holds stock. Transfer its stock elsewhere first.')]);
+        }
+
+        if (\App\Models\Inventory\VariantLocationStock::query()->where('location_id', $location->id)->where('quantity', '>', 0)->exists()) {
+            return redirect()->back()->withErrors(['location' => __('Cannot delete a location that still holds variant stock. Transfer its stock elsewhere first.')]);
         }
 
         $location->delete();
 
         return redirect()->route('locations.index')
-            ->with('success', 'Location deleted successfully.');
+            ->with('success', __('Location deleted successfully.'));
     }
 }

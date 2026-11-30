@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\User\StoreUserRequest;
 use App\Http\Requests\Admin\User\UpdateUserRequest;
@@ -11,6 +12,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\UserManagementService;
 use App\Support\RoleAssignmentGuard;
+use App\Support\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -37,8 +39,7 @@ class UserController extends Controller
             ->forOrganization($user->organization_id)
             ->when($request->input('search'), function ($query, $search) {
                 $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
+                    Search::apply($q, ['name', 'email'], $search);
                 });
             })
             ->when($request->input('role'), function ($query, $role) {
@@ -91,7 +92,7 @@ class UserController extends Controller
         $users->create($request->user(), $request->validated());
 
         return redirect()->route('users.index')
-            ->with('success', 'User created successfully.');
+            ->with('success', __('User created successfully.'));
     }
 
     /**
@@ -113,6 +114,8 @@ class UserController extends Controller
 
         return Inertia::render('Admin/Users/Show', [
             'user' => $user,
+            'permissions' => Permission::grouped(),
+            'effectivePermissions' => $user->getAllPermissions(),
         ]);
     }
 
@@ -163,7 +166,7 @@ class UserController extends Controller
         $users->update($currentUser, $user, $request->validated());
 
         return redirect()->route('users.index')
-            ->with('success', 'User updated successfully.');
+            ->with('success', __('User updated successfully.'));
     }
 
     /**
@@ -190,7 +193,7 @@ class UserController extends Controller
         // Don't allow deleting yourself
         if ($user->id === $currentUser->id) {
             return redirect()->back()
-                ->withErrors(['user' => 'You cannot delete your own account.']);
+                ->withErrors(['user' => __('You cannot delete your own account.')]);
         }
 
         // Don't allow deleting the last admin
@@ -201,13 +204,13 @@ class UserController extends Controller
 
             if ($adminCount <= 1) {
                 return redirect()->back()
-                    ->withErrors(['user' => 'Cannot delete the last administrator.']);
+                    ->withErrors(['user' => __('Cannot delete the last administrator.')]);
             }
         }
 
         $user->delete();
 
         return redirect()->route('users.index')
-            ->with('success', 'User deleted successfully.');
+            ->with('success', __('User deleted successfully.'));
     }
 }

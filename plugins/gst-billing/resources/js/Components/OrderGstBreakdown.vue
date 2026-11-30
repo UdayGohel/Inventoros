@@ -1,7 +1,7 @@
 <script setup>
 import { usePage } from '@inertiajs/vue3';
 import { ref, onMounted } from 'vue';
-import { Landmark, FileText, CheckCircle2 } from 'lucide-vue-next';
+import { Landmark, FileText, CheckCircle2 } from '@lucide/vue';
 import axios from 'axios';
 
 const page = usePage();

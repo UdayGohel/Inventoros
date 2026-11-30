@@ -1,15 +1,19 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
 import Button from '@/Components/ui/Button.vue';
 import Badge from '@/Components/ui/Badge.vue';
+import EmptyState from '@/Components/ui/EmptyState.vue';
+import { usePermissions } from '@/composables/usePermissions';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, reactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { ArrowLeft, AlertTriangle } from 'lucide-vue-next';
+import { ArrowLeft, AlertTriangle, Layers } from '@lucide/vue';
 
 const { t } = useI18n();
+const { canVisit, hasPermission } = usePermissions();
 
 const props = defineProps({
     assemblyProducts: Array,
@@ -19,7 +23,7 @@ const props = defineProps({
 
 const form = useForm({
     product_id: props.preselectedProductId || '',
-    product_variant_id: null,
+    product_variant_id: '',
     quantity: 1,
     warehouse_id: '',
     notes: '',
@@ -35,7 +39,7 @@ const selectedProduct = computed(() => {
 
 // Picking another assembly clears the variant choices made for the old one.
 watch(() => form.product_id, () => {
-    form.product_variant_id = null;
+    form.product_variant_id = '';
     Object.keys(componentVariants).forEach(key => delete componentVariants[key]);
 });
 
@@ -74,6 +78,7 @@ const trackingLabel = (type) => ({
 }[type] ?? null);
 
 const submit = () => {
+    if (!selectedProduct.value || !requiredComponents.value.length || form.processing) return;
     form
         .transform(data => ({
             ...data,
@@ -98,7 +103,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('work-orders.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('work-orders.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('work-orders.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.workOrders') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -115,7 +120,15 @@ const fieldError = 'mt-1 text-xs text-status-danger';
             </template>
         </PageHeader>
 
-        <form @submit.prevent="submit" class="mt-6">
+        <Card v-if="!assemblyProducts.length" class="mt-6" :padded="false">
+            <EmptyState :title="t('workOrders.setup.title')" :description="t('workOrders.setup.description')" :icon="Layers">
+                <template #actions>
+                    <Button v-if="canVisit('products.create')" as="Link" :href="route('products.create', { type: 'assembly' })">{{ t('workOrders.setup.createAssembly') }}</Button>
+                    <p v-else class="max-w-prose text-sm text-text-secondary">{{ t('workOrders.setup.requestSetup') }}</p>
+                </template>
+            </EmptyState>
+        </Card>
+        <form v-else @submit.prevent="submit" class="mt-6">
             <Card :padded="false">
                 <div class="space-y-6 p-5">
                     <!-- Assembly Product -->
@@ -134,6 +147,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                 {{ product.name }} ({{ product.sku }})
                             </option>
                         </select>
+                        <p v-if="!selectedProduct" class="mt-2 text-sm text-text-secondary">{{ t('workOrders.setup.chooseAssembly') }}</p>
                         <p v-if="form.errors.product_id" :class="fieldError">
                             {{ form.errors.product_id }}
                         </p>
@@ -150,7 +164,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                             :class="fieldInput"
                             required
                         >
-                            <option :value="null">{{ t('orders.create.chooseVariant') }}</option>
+                            <option value="">{{ t('orders.create.chooseVariant') }}</option>
                             <option v-for="variant in selectedProduct.variants" :key="variant.id" :value="variant.id">
                                 {{ variant.title }}<template v-if="variant.sku"> ({{ variant.sku }})</template>
                             </option>
@@ -170,6 +184,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                             v-model.number="form.quantity"
                             type="number"
                             min="1"
+                            max="999999"
                             :class="fieldInput"
                             required
                         />
@@ -207,6 +222,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                             id="notes"
                             v-model="form.notes"
                             rows="3"
+                            maxlength="2000"
                             :class="fieldArea"
                             :placeholder="t('workOrders.fields.notesPlaceholder')"
                         ></textarea>
@@ -225,13 +241,13 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                 {{ t('workOrders.create.materialsNeeded', { count: form.quantity, name: selectedProduct.name }, form.quantity) }}
                             </p>
                         </div>
-                        <div class="overflow-x-auto">
+                        <TableViewport class="overflow-x-auto">
                             <table class="min-w-full divide-y divide-border-subtle">
                                 <thead class="bg-surface-canvas">
                                     <tr>
-                                        <th class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-text-tertiary">{{ t('workOrders.components.component') }}</th>
-                                        <th class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-text-tertiary">{{ t('workOrders.components.sku') }}</th>
-                                        <th class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-text-tertiary">{{ t('workOrders.components.variant') }}</th>
+                                        <th class="px-4 py-2 text-start text-xs font-medium uppercase tracking-wider text-text-tertiary">{{ t('workOrders.components.component') }}</th>
+                                        <th class="px-4 py-2 text-start text-xs font-medium uppercase tracking-wider text-text-tertiary">{{ t('workOrders.components.sku') }}</th>
+                                        <th class="px-4 py-2 text-start text-xs font-medium uppercase tracking-wider text-text-tertiary">{{ t('workOrders.components.variant') }}</th>
                                         <th class="px-4 py-2 text-center text-xs font-medium uppercase tracking-wider text-text-tertiary">{{ t('workOrders.components.required') }}</th>
                                         <th class="px-4 py-2 text-center text-xs font-medium uppercase tracking-wider text-text-tertiary">{{ t('workOrders.components.available') }}</th>
                                         <th class="px-4 py-2 text-center text-xs font-medium uppercase tracking-wider text-text-tertiary">{{ t('workOrders.components.status') }}</th>
@@ -243,7 +259,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                         :key="comp.key"
                                         :class="!comp.sufficient && !comp.awaitingVariant ? 'bg-status-danger/10' : ''"
                                     >
-                                        <td class="px-4 py-3 text-sm text-text-primary">
+                                        <td class="cell-wrap px-4 py-3 text-sm text-text-primary">
                                             <div>{{ comp.name }}</div>
                                             <div class="mt-1 flex flex-wrap gap-1">
                                                 <Badge v-if="comp.kit" variant="info" size="sm">{{ t('workOrders.components.fromKit', { name: comp.kit.name }) }}</Badge>
@@ -261,7 +277,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                                 :class="fieldInput"
                                                 required
                                             >
-                                                <option :value="undefined">{{ t('orders.create.chooseVariant') }}</option>
+                                                <option value="">{{ t('orders.create.chooseVariant') }}</option>
                                                 <option v-for="variant in comp.variants" :key="variant.id" :value="variant.id">
                                                     {{ variant.title }}<template v-if="variant.sku"> ({{ variant.sku }})</template>
                                                 </option>
@@ -289,12 +305,12 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                     </tr>
                                 </tbody>
                             </table>
-                        </div>
+                        </TableViewport>
 
                         <!-- Insufficient Stock Warning -->
                         <div v-if="!allComponentsSufficient" class="border-t border-border-subtle bg-status-danger/10 px-4 py-3">
                             <p class="flex items-center text-sm text-status-danger">
-                                <AlertTriangle :size="16" class="mr-2 flex-shrink-0" />
+                                <AlertTriangle :size="16" class="me-2 shrink-0" />
                                 {{ t('workOrders.components.insufficientWarning') }}
                             </p>
                         </div>
@@ -303,18 +319,22 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                     <!-- No components warning -->
                     <div v-if="selectedProduct && requiredComponents.length === 0" class="rounded-lg border border-status-warning/40 bg-status-warning/10 p-4">
                         <p class="flex items-center text-sm text-status-warning">
-                            <AlertTriangle :size="16" class="mr-2" />
+                            <AlertTriangle :size="16" class="me-2" />
                             {{ t('workOrders.components.noComponentsDefined') }}
                         </p>
+                        <p class="mt-2 text-sm text-text-secondary">{{ t('workOrders.setup.reviewHint') }}</p>
+                        <Button v-if="canVisit('products.show') && hasPermission('edit_products')" class="mt-3" variant="secondary" as="Link" :href="route('products.show', selectedProduct.id) + '#product-components'">{{ t('workOrders.setup.reviewComponents') }}</Button>
+                        <p v-else class="mt-2 text-sm text-text-secondary">{{ t('workOrders.setup.requestSetup') }}</p>
                     </div>
                 </div>
 
                 <!-- Form Actions -->
-                <div class="flex items-center justify-end gap-3 border-t border-border-subtle px-5 py-4">
+                <div class="flex flex-wrap items-center justify-end gap-3 border-t border-border-subtle px-5 py-4">
+                    <p class="me-auto w-full text-xs text-text-secondary sm:w-auto sm:max-w-xs">{{ t('workOrders.setup.draftHint') }}</p>
                     <Button variant="secondary" as="Link" :href="route('work-orders.index')">
                         {{ t('common.cancel') }}
                     </Button>
-                    <Button type="submit" variant="default" :loading="form.processing" :disabled="form.processing">
+                    <Button type="submit" variant="default" :loading="form.processing" :disabled="form.processing || !selectedProduct || !requiredComponents.length">
                         {{ t('workOrders.createWorkOrder') }}
                     </Button>
                 </div>

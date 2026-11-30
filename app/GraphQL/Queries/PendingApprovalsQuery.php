@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\GraphQL\Queries;
 
+use App\GraphQL\Support\ListResourceLimits;
 use App\Services\ApprovalService;
-use Closure;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -24,10 +24,10 @@ class PendingApprovalsQuery extends Query
         return Type::nonNull(Type::listOf(Type::nonNull(GraphQL::type('ApprovalItem'))));
     }
 
-    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo, Closure $getSelectFields)
+    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo)
     {
         $user = auth()->user() ?? throw new AuthorizationException('Unauthorized');
 
-        return app(ApprovalService::class)->pendingFor($user)->all();
+        return app(ApprovalService::class)->pendingFor($user, ListResourceLimits::MAX_RESULTS)->all();
     }
 }

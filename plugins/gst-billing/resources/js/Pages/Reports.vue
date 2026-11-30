@@ -2,7 +2,7 @@
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import { Head, Link } from '@inertiajs/vue3';
-import { BarChart3, FileSpreadsheet } from 'lucide-vue-next';
+import { BarChart3, FileSpreadsheet } from '@lucide/vue';
 </script>
 
 <template>

@@ -1,4 +1,5 @@
 import { test, expect, generateTestId } from '../fixtures';
+import { fileURLToPath } from 'node:url';
 
 test.describe('Products', () => {
     test.beforeEach(async ({ page }) => {
@@ -77,13 +78,48 @@ test.describe('Products', () => {
         }
     });
 
-    test('should filter products by category', async ({ page }) => {
-        const categorySelect = page.locator('select[name="category"], #category-filter');
+    test('can reopen and save a product with an existing image', async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', error => errors.push(error.message));
+        const testId = generateTestId();
+        const sku = `IMAGE-${testId}`;
+        await page.goto('/products/create');
+        await page.locator('#name').fill(`Image fixture ${testId}`);
+        await page.locator('#sku').fill(sku);
+        await page.locator('#price').fill('10');
+        await page.locator('#stock').fill('0');
+        await page.locator('#min_stock').fill('0');
+        await page.locator('#category').selectOption({ index: 1 });
+        await page.locator('#location').selectOption({ index: 1 });
+        await page.locator('input[type="file"]').setInputFiles(fileURLToPath(new URL('../../public/images/brand/inventoros_icon_transparent_512.png', import.meta.url)));
+        await expect(page.locator('img[src^="data:image"]')).toHaveCount(1);
+        await page.locator('button[type="submit"]').click();
+        await expect(page).not.toHaveURL(/products\/create/);
 
-        if (await categorySelect.isVisible()) {
-            await categorySelect.selectOption({ index: 1 });
-            await page.waitForTimeout(500);
-        }
+        await page.goto(`/products?search=${encodeURIComponent(sku)}`);
+        await page.locator('tbody tr').filter({ hasText: sku }).locator('a[href$="/edit"]').click();
+        const image = page.locator('img[src*="/images/0"]');
+        await expect(image).toBeVisible();
+        const imageUrl = await image.getAttribute('src');
+        expect((await page.request.get(imageUrl!)).status()).toBe(200);
+        await page.getByRole('button', { name: 'Update Product', exact: true }).click();
+        await expect(page).not.toHaveURL(/\/edit$/);
+
+        await page.goto(`/products?search=${encodeURIComponent(sku)}`);
+        await page.locator('tbody tr').filter({ hasText: sku }).locator('a[href$="/edit"]').click();
+        await expect(page.locator('img[src*="/images/0"]')).toBeVisible();
+        expect(errors).toEqual([]);
+    });
+
+    test('should filter products by category', async ({ page }) => {
+        const filters = page.locator('.table-filters');
+        await filters.locator('summary').click();
+        const category = page.locator('#category');
+        await category.selectOption({ index: 1 });
+        const selected = await category.inputValue();
+        await filters.getByRole('button', { name: 'Search', exact: true }).click();
+        await expect(page).toHaveURL(new RegExp(`category=${selected}`));
+        await expect(filters).not.toHaveAttribute('open');
     });
 
     test('should display product details', async ({ page }) => {
@@ -116,4 +152,42 @@ test.describe('Products', () => {
             await expect(page.locator('text=/selected|print barcodes/i').first()).toBeVisible();
         }
     });
+});
+
+
+test('bulk selection spans pages and page size can exceed fifteen', async ({ page }) => {
+    await page.goto('/products/create');
+    await page.locator('#name').fill('Bulk selection fixture');
+    await page.locator('#sku').fill(`BULK-${Date.now()}`);
+    await page.locator('#price').fill('1');
+    await page.locator('#stock').fill('0');
+    await page.locator('#min_stock').fill('0');
+    await page.locator('#category').selectOption({ index: 1 });
+    await page.locator('#location').selectOption({ index: 1 });
+    await page.locator('button[type="submit"]').click();
+    await expect(page).not.toHaveURL(/products\/create/);
+    await page.goto('/products?per_page=15');
+    await page.locator('thead input[type="checkbox"]').check();
+    await expect(page.getByText('15 products selected', { exact: true })).toBeVisible();
+    await page.locator('nav').getByRole('link', { name: '2', exact: true }).click();
+    await expect(page).toHaveURL(/page=2/);
+    await expect(page.getByText('15 products selected', { exact: true })).toBeVisible();
+    await page.locator('tbody input[type="checkbox"]').first().check();
+    await expect(page.getByText('16 products selected', { exact: true })).toBeVisible();
+    await page.locator('#products_per_page').selectOption('100');
+    await expect(page).toHaveURL(/per_page=100/);
+    expect(await page.locator('tbody tr').count()).toBeGreaterThan(15);
+    await expect(page.getByText('16 products selected', { exact: true })).toHaveCount(0);
+});
+
+
+test('admin stock reset requires an explicit typed confirmation', async ({ page }) => {
+    await page.goto('/products/stock-reset');
+    await expect(page.getByRole('heading', { name: 'Reset stock to zero', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reset stock to zero', exact: true })).toBeDisabled();
+    await page.getByLabel('Type ZERO STOCK to confirm').fill('ZERO STOCK');
+    await expect(page.getByLabel('Current password')).toHaveAttribute('required', '');
+    await expect(page.getByLabel('Reason')).toHaveAttribute('required', '');
+    await page.getByRole('link', { name: 'Cancel', exact: true }).click();
+    await expect(page).toHaveURL(/products$/);
 });

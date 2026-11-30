@@ -1,4 +1,85 @@
 {
+  "receivingDestination": {
+    "label": "收货库位",
+    "existing": "使用现有目的地",
+    "hint": "更改仅适用于本次收货。",
+    "empty": "没有可用的收货库位。"
+  },
+  "fulfillment": {
+    "pickList": "拣货单",
+    "packingSlip": "装箱单"
+  },
+  "auditPaging": {
+    "perPage": "每页行数",
+    "search": "搜索商品、SKU 或条码",
+    "all": "所有行",
+    "pending": "未盘点",
+    "counted": "已盘点",
+    "variance": "存在差异",
+    "review": "需要审核",
+    "results": "共 {total} 行，第 {from}-{to} 行",
+    "ambiguous": "匹配到多个盘点行。请选择库位或在对应行输入数量。"
+  },
+  "auditReview": {
+    "required": "要求审批差异",
+    "hint": "完成盘点前必须审核差异。",
+    "pending": "等待审核",
+    "approved": "已批准",
+    "recount_requested": "已要求重新盘点",
+    "not_required": "无需审核",
+    "approve": "批准盘点",
+    "requestRecount": "要求重新盘点",
+    "notes": "审核备注",
+    "remaining": "需要审核或重新盘点：{count}。",
+    "errors": {
+      "state": "当前状态无法审核此盘点。",
+      "stale": "盘点已更改。请刷新后审核最新值。",
+      "decided": "此盘点已审核。",
+      "self": "您的盘点必须由另一位主管批准。",
+      "failed": "无法保存审核。请刷新后重试。"
+    }
+  },
+  "stockReset": {
+    "title": "将库存重置为零",
+    "hint": "重置整个组织的库存，包括停用和已删除的商品。保留商品、订单及历史记录。可用序列号将核销，批次余额将归零。",
+    "products": "有库存的商品",
+    "variants": "有库存的变体",
+    "locations": "库位余额",
+    "serials": "可用序列号",
+    "batches": "批次余额",
+    "blocked": "重置前请完成或取消调拨、盘点和生产，并释放预留库存。",
+    "reason": "原因",
+    "password": "当前密码",
+    "confirm": "输入 {phrase} 以确认",
+    "writtenOff": "已核销",
+    "refresh": "刷新预览",
+    "pending": "已排队",
+    "running": "正在清零库存",
+    "completed": "库存清零完成",
+    "failed": "库存清零失败",
+    "viewRun": "查看当前操作",
+    "runId": "操作编号",
+    "queuedHint": "库存重置已排队。此页面会自动更新。",
+    "countsHint": "以下是您已批准的预览中受影响的记录。",
+    "completedHint": "库存已清零。产品目录和交易历史已保留。",
+    "failedHint": "操作未完成。请查看新的预览后重试。",
+    "limitHint": "当前上限为 {limit} 条受影响的库存记录。较大维护操作可由服务器管理员调整上限。",
+    "integrityHint": "库存记录的组织归属不一致。请先修正记录再清零。",
+    "reservedSerials": "已预留的序列号",
+    "errors": {
+      "changed": "预览后库存已发生变化。请查看新的预览。",
+      "pending": "已有其他清零操作在排队或运行。",
+      "expired": "此预览已过期或已使用。请查看新的预览。",
+      "limit": "此操作超出了配置的记录数量上限。",
+      "blocked": "重置前请完成或取消调拨、盘点和生产，并释放预留库存。",
+      "integrity": "库存记录的组织归属不一致。请先修正记录再清零。",
+      "failed": "操作未完成。请查看新的预览后重试。"
+    }
+  },
+  "inventoryCleanup": {
+    "perPage": "每页商品数",
+    "selectionHint": "切换页面时保留所选商品。"
+  },
   "auditLabels": {
     "notCounted": "未盘点",
     "never": "从未"
@@ -32,6 +113,13 @@
     "showing": "显示第 {from} 至 {to} 条，共 {total} 条"
   },
   "stockAudits": {
+    "history": {
+      "title": "盘点历史",
+      "hint": "每次保存的盘点都会保留。启用历史记录之前的盘点仅提供最后一次保存的值。",
+      "snapshot": "之前最后保存的盘点",
+      "view": "查看盘点历史",
+      "empty": "尚无已保存的盘点。"
+    },
     "completeConfirm": "完成此次盘点？将为每个差异创建库存调整。",
     "completeUncountedConfirm": "{total} 件商品中有 {uncounted} 件尚未盘点。仍要完成盘点吗？未盘点的商品保持当前库存，只调整已盘点的商品。",
     "backToList": "返回列表",
@@ -128,9 +216,37 @@
       "deleteConfirm": "确定要删除此次盘点吗？此操作无法撤销。",
       "updateCountFailed": "更新盘点数量失败",
       "saveCountError": "保存盘点数量时出错"
+    },
+    "drafts": {
+      "title": "盘点草稿（{count}）",
+      "hint": "草稿保存在此标签页中，直到发送或丢弃。离线时请保持标签页打开。",
+      "offline": "当前离线。在此输入数量，连接后再发送。",
+      "savedLocally": "服务器尚未确认此盘点数量。草稿已保存在此标签页中。",
+      "serverRejected": "服务器未接受此数量。草稿已保留。请刷新并检查权限及盘点状态，然后重试。",
+      "storageUnavailable": "此浏览器无法在刷新后保留草稿。请保持页面打开，直到发送数量。",
+      "send": "发送已保存的数量",
+      "discardAll": "丢弃所有草稿",
+      "discard": "丢弃草稿",
+      "discardConfirm": "丢弃此未发送的数量吗？",
+      "discardAllConfirm": "丢弃本次盘点所有未发送的数量吗？",
+      "review": "检查草稿",
+      "localCount": "草稿：{count}",
+      "conflict": "此数量已在服务器上更改。保存草稿前请检查当前数量。",
+      "latest": "当前已保存数量：{count}。备注：{notes}",
+      "reviewConfirm": "已保存数量为 {count}。备注：{notes}。是否已检查并希望用草稿替换？",
+      "reviewLatest": "我已检查保存的数量",
+      "invalidCount": "请输入 0 到 2147483647 之间的整数，备注须少于 500 个字符。",
+      "completeHint": "完成盘点前，请发送或丢弃所有草稿。",
+      "keepDraft": "关闭并保留草稿",
+      "queuedScans": "扫描队列：{count}"
     }
   },
   "common": {
+    "sortBy": "排序依据",
+    "sortDirection": "顺序",
+    "ascending": "升序",
+    "descending": "降序",
+    "pagination": "分页",
     "save": "保存",
     "saveChanges": "保存更改",
     "saving": "保存中...",
@@ -213,7 +329,13 @@
     "add": "添加",
     "export": "导出",
     "new": "新建",
-    "editWithName": "编辑：{name}"
+    "editWithName": "编辑：{name}",
+    "filters": "筛选",
+    "expandTable": "全屏表格",
+    "selectAll": "全选",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "close": "关闭"
   },
   "nav": {
     "dashboard": "仪表盘",
@@ -237,6 +359,7 @@
     "webhooks": "Webhooks",
     "warehouses": "仓库",
     "workOrders": "工单",
+    "reservations": "预留",
     "account": "账户",
     "profile": "个人资料",
     "logOut": "退出登录",
@@ -271,7 +394,11 @@
       "navigate": "导航",
       "open": "打开",
       "close": "关闭"
-    }
+    },
+    "sectionSwitcher": "分区",
+    "accountMenu": "账户菜单",
+    "collapseSidebar": "收起侧边栏",
+    "expandSidebar": "展开侧边栏"
   },
   "dashboard": {
     "atSellingPrice": "按售价计",
@@ -345,9 +472,37 @@
       "title": "自定义仪表盘",
       "help": "切换小组件以在仪表盘上显示或隐藏。",
       "savePreferences": "保存偏好设置"
+    },
+    "design": {
+      "overview": "工作区概览",
+      "replenishment": "库存补货",
+      "reviewStock": "检查库存",
+      "minimum": "最低库存",
+      "stockLevel": "现有库存 {stock}；最低库存 {minimum}",
+      "shortfall": "低于最低库存 {count}",
+      "financialWatch": "财务概况",
+      "share": "占比",
+      "allOutstanding": "全部未收款",
+      "monthToDate": "本月累计",
+      "atCost": "按成本",
+      "reviewSystem": "检查系统",
+      "saveError": "无法保存偏好设置。请重试。",
+      "shortfallHelp": "缺口是当前库存与最低库存的差额。采购前请检查供应商和补货设置。",
+      "viewProduct": "查看产品",
+      "stockMovement": "库存变动",
+      "last30Days": "最近 30 天",
+      "unitsIn": "入库",
+      "unitsOut": "出库",
+      "movementSummary": "最近 30 天入库 {in} 件，出库 {out} 件",
+      "noMovement": "最近 30 天没有库存变动。",
+      "vsLastMonth": "较上月同期 {change}"
     }
   },
   "products": {
+    "kit": {
+      "canMake": "可组装 {count} 套",
+      "notSellable": "无法销售"
+    },
     "title": "库存",
     "addProduct": "添加产品",
     "searchProducts": "搜索产品",
@@ -365,7 +520,7 @@
     "printBarcodes": "打印条形码",
     "printQrLabels": "打印二维码标签",
     "scanBarcode": "扫描条形码 (Ctrl+B)",
-    "confirmDelete": "确定要删除\u201C{name}\u201D吗？",
+    "confirmDelete": "确定要删除“{name}”吗？",
     "create": {
       "title": "创建产品",
       "basicInfo": "基本信息",
@@ -401,6 +556,7 @@
       "title": "编辑产品",
       "backToInventory": "返回库存",
       "updateProduct": "更新产品",
+      "saveAndView": "保存并查看",
       "stockReadOnlyHint": "库存通过库存调整变更，因此每次变更都会被记录。",
       "adjustStockLink": "调整库存",
       "variantStockReadOnlyHint": "请通过库存调整来更改已保存变体的库存。"
@@ -435,6 +591,10 @@
       "variantCount": "{count} 个变体",
       "variantStockTracked": "库存按变体分别跟踪。变体库存合计",
       "stockInfo": "库存信息",
+      "reservedStock": "已预留",
+      "availableStock": "可用",
+      "reservationsHint": "已预留的数量已被承诺，其他人不能销售、移动或报损。",
+      "viewReservations": "查看预留",
       "currentStock": "当前库存",
       "minStock": "最低库存",
       "maxStock": "最高库存",
@@ -509,6 +669,10 @@
       "reorderPointHint": "触发自动补货的库存水平",
       "reorderQuantity": "补货数量",
       "reorderQuantityHint": "库存达到补货点时的订购数量",
+      "allowBackorder": "允许缺货订购",
+      "allowBackorderHint": "该产品缺货时仍接受订单，到货后再履行。",
+      "releaseDate": "发布日期",
+      "releaseDateHint": "用于尚未发布的商品。在此日期之前，启用缺货订购时可在无库存的情况下下单，包含该商品的订单无法发货。",
       "leaveEmptyToDisable": "留空则停用",
       "inventoryTracking": "库存跟踪",
       "inventoryTrackingHint": "选择如何跟踪此产品的单件商品。",
@@ -537,6 +701,7 @@
     }
   },
   "orders": {
+    "channelOrderNumber": "销售渠道订单号",
     "itemsCol": "商品",
     "sources": {
       "manual": "手动",
@@ -608,6 +773,7 @@
       "addAtLeastOneProduct": "请至少向订单添加一个产品。"
     },
     "show": {
+      "kitContains": "包含",
       "orderNumber": "订单 #{number}",
       "createdOn": "创建于 {date}",
       "editOrder": "编辑订单",
@@ -703,6 +869,7 @@
       "addItems": "添加商品",
       "selectProduct": "选择产品",
       "unitCost": "单位成本",
+      "netCostHint": "单位成本为净价（不含税）。新行默认使用商品的税率。",
       "supplierSku": "供应商 SKU",
       "orderItems": "订单商品（{count}）",
       "createPo": "创建采购订单",
@@ -724,6 +891,9 @@
       "ordered": "已订购",
       "received": "已收货",
       "sendToSupplier": "发送给供应商",
+      "markSent": "标记为已发送",
+      "confirmMarkSent": "不向供应商发送邮件，直接将 {number} 标记为已发送？如果你已通过其他方式下单（例如在供应商网站上），请使用此操作。",
+      "markSentHint": "已通过其他方式下单？标记为已发送即可开始收货。",
       "editPo": "编辑采购订单",
       "cancelOrder": "取消订单",
       "deleteOrder": "删除订单",
@@ -736,6 +906,8 @@
       "cannotUndo": "此操作无法撤销。"
     },
     "receive": {
+      "fillAll": "填入所有剩余数量",
+      "fillRemaining": "填入剩余数量",
       "title": "收货 - {poNumber}",
       "orderTotal": "订单合计：{total}",
       "itemsToReceive": "待收货商品",
@@ -780,7 +952,19 @@
     "source": "来源",
     "sourceLink": "供应商关联",
     "sourcePurchaseOrder": "采购单 {number}",
-    "recordedBy": "记录人"
+    "recordedBy": "记录人",
+    "costCurrency": "成本币种",
+    "supplierCurrencyDiffers": "该供应商现在以 {currency} 结算。",
+    "approximately": "≈ {amount}",
+    "rateOf": "{date} 的汇率",
+    "staleRateOf": "{date} 的过期汇率",
+    "fallbackRateOf": "{date} 的备用汇率",
+    "noRate": "未保存 {currency} 汇率",
+    "rateTitle": "1 {from} = {rate} {to}",
+    "currencyNotRecorded": "未记录币种",
+    "supplierCharged": "供应商价格：{amount}",
+    "convertedNote": "标有 ≈ 的金额按贵组织保存的汇率换算为 {currency}，仅供参考。",
+    "convertedHistoryNote": "标有 ≈ 的金额按每笔成本记录当天保存的汇率换算为 {currency}。"
   },
   "quickReorder": {
     "createPo": "创建采购单",
@@ -790,7 +974,10 @@
     "suggestedQty": "建议数量",
     "noSupplier": "无供应商",
     "addSupplier": "添加供应商",
-    "hint": "为每个主要供应商创建一张采购订单草稿。没有供应商的产品将被跳过。"
+    "hint": "为每个主要供应商创建一张采购订单草稿。没有供应商的产品将被跳过。",
+    "chooseVariants": "选择变体",
+    "variantHint": "请在采购单中选择具体的变体 SKU，以补充此产品。",
+    "createFailed": "无法创建采购订单草稿。请重试。"
   },
   "suppliers": {
     "title": "供应商",
@@ -1398,6 +1585,7 @@
       "download": "下载",
       "availableUntil": "可下载至 {date}",
       "statuses": {
+        "prepared": "已备货",
         "pending": "待处理",
         "processing": "处理中",
         "completed": "已完成",
@@ -1434,7 +1622,9 @@
       "normal": "普通",
       "high": "高",
       "urgent": "紧急"
-    }
+    },
+    "loadFailed": "无法加载通知。请重试。",
+    "actionFailed": "无法更新通知。请重试。"
   },
   "plugins": {
     "title": "插件",
@@ -1495,6 +1685,9 @@
   "settings": {
     "title": "设置",
     "organization": {
+      "logoTitle": "公司标志",
+      "logoHint": "PNG、JPEG 或 WebP。最大 2 MB，2048 × 2048 像素。",
+      "logoRemove": "删除标志",
       "title": "组织设置",
       "generalInfo": "基本信息",
       "regionalSettings": "区域设置",
@@ -1737,6 +1930,10 @@
         "customRolesSelected": "已选择 {count} 个自定义角色 | 已选择 {count} 个自定义角色"
       },
       "show": {
+        "effectivePermissions": "有效权限",
+        "effectivePermissionsHint": "此组织中的角色权限。仓库访问和记录限制仍然适用。",
+        "allowed": "已授予",
+        "notGranted": "未授予",
         "title": "用户详情",
         "editUser": "编辑用户",
         "backToUsers": "返回用户",
@@ -1755,7 +1952,8 @@
         "deleteUser": "删除用户",
         "confirmDelete": "确定要删除 {name} 吗？",
         "cannotUndo": "此操作无法撤销。",
-        "titleWithName": "用户：{name}"
+        "titleWithName": "用户：{name}",
+        "ownAccountHint": "您无法删除自己的账户。"
       },
       "subtitle": "管理组织中的用户，分配角色和权限。",
       "noUsersTitle": "未找到用户。",
@@ -1855,6 +2053,7 @@
         "payment_voided": "已作废付款",
         "invoice_emailed": "已通过邮件发送发票",
         "emailed": "已通过邮件发送",
+        "marked_sent": "已标记为已发送",
         "auto_reorder": "自动补货",
         "quick_reorder": "快速补货",
         "return_lines_updated": "已更新退货明细",
@@ -2090,6 +2289,10 @@
           "label": "审批采购订单",
           "description": "可以批准或拒绝发送前需要审批的采购订单"
         },
+        "override_purchase_order_exchange_rate": {
+          "label": "覆盖采购订单汇率",
+          "description": "可以手动输入采购订单的汇率或接受过时的汇率"
+        },
         "view_orders": {
           "label": "查看订单",
           "description": "可以查看订单"
@@ -2129,6 +2332,10 @@
         "manage_organization": {
           "label": "管理组织",
           "description": "可以管理组织详情"
+        },
+        "manage_exchange_rates": {
+          "label": "管理汇率",
+          "description": "可以选择汇率来源、同步汇率并录入手动汇率"
         },
         "view_plugins": {
           "label": "查看插件",
@@ -2382,10 +2589,13 @@
     "server": {
       "alreadyInstalled": "Inventoros 已安装。",
       "connectionSuccessful": "数据库连接成功。",
-      "connectionFailed": "数据库连接失败：{error}",
+      "connectionFailed": "数据库连接失败。请检查主机、端口、数据库名称、用户名和密码。",
       "databaseInstalled": "数据库已安装。",
       "unfinishedInstall": "数据库中已有表，可能来自一次未完成的安装，在其上安装失败：{error}",
-      "adminCreated": "管理员账户已创建。"
+      "adminCreated": "管理员账户已创建。",
+      "locked": "请先使用安装令牌解锁安装程序。",
+      "invalidToken": "安装令牌不正确。",
+      "unlocked": "安装程序已解锁。"
     },
     "welcome": {
       "title": "欢迎使用 Inventoros",
@@ -2402,9 +2612,20 @@
       "step4": "完成设置",
       "step4Desc": "完成安装并开始使用 Inventoros",
       "beforeBegin": "开始之前",
-      "beforeBeginDesc": "请确保已安装 PHP 8.2+、MySQL/PostgreSQL 及所需的 PHP 扩展。",
+      "beforeBeginDesc": "请确保已安装 PHP 8.4.1+、MySQL/PostgreSQL 及所需的 PHP 扩展。",
       "startInstallation": "开始安装",
-      "license": "基于 MIT 许可证的开源项目"
+      "license": "基于 AGPL-3.0 许可证的开源项目",
+      "unlockTitle": "解锁安装程序",
+      "unlockDesc": "输入安装令牌以继续。这样只有能访问服务器的人才能完成安装。",
+      "tokenEnv": "使用安装脚本或 Docker 安装：即 .env 文件中的 INVENTOROS_SETUP_TOKEN。",
+      "tokenFile": "其他情况（cPanel 或手动安装）：位于服务器上 Inventoros 文件夹中的 storage/app/private/setup-token 文件。",
+      "tokenLabel": "安装令牌",
+      "unlock": "解锁",
+      "unlocking": "正在解锁...",
+      "tooManyAttempts": "尝试次数过多。请等待一分钟后重试。",
+      "unlockFailed": "无法解锁安装程序：{error}",
+      "tokenUnavailableTitle": "没有可用的安装令牌",
+      "tokenUnavailable": "未设置 INVENTOROS_SETUP_TOKEN，安装程序也无法写入 storage/app/private/setup-token。请在 .env 文件中设置 INVENTOROS_SETUP_TOKEN，或使 storage/app/private 可写，然后重新加载此页面。"
     },
     "requirements": {
       "title": "系统要求",
@@ -2529,6 +2750,8 @@
       "sku": "SKU",
       "price": "价格",
       "stock": "库存",
+      "reserved": "已预留",
+      "available": "可用",
       "noVariants": "未找到变体",
       "totalVariants": "变体总数",
       "totalStock": "总库存"
@@ -2632,12 +2855,16 @@
       "emptyHint": "点击“添加批次”记录第一个批次。"
     },
     "languageSwitcher": {
-      "ariaLabel": "语言：{name}"
+      "ariaLabel": "语言：{name}",
+      "loadError": "无法加载此语言。请重试。"
     },
     "organizationSwitcher": {
       "ariaLabel": "组织：{name}",
       "listLabel": "组织",
       "heading": "切换组织"
+    },
+    "emptyState": {
+      "filteredHint": "请尝试其他搜索条件或清除筛选。"
     },
     "dataTable": {
       "noData": "暂无数据。"
@@ -2669,6 +2896,22 @@
       "empty": "暂无序列号记录。",
       "emptyHint": "点击“添加序列号”登记第一个序列号。",
       "noMatches": "没有符合所选筛选条件的序列号。"
+    },
+    "productPicker": {
+      "search": "搜索名称、SKU 或条码",
+      "clear": "清除产品",
+      "chooseVariant": "请选择规格",
+      "onHand": "现有库存 · 所有库位",
+      "atSource": "来源库位可用量",
+      "chooseSource": "选择来源以查看可用量",
+      "loadingSource": "正在检查来源库存…",
+      "sourceError": "无法加载来源库存",
+      "refine": "显示 {shown} 项，共 {total} 项。请缩小搜索范围。",
+      "results": "{count} 个产品"
+    },
+    "formFeedback": {
+      "title": "请检查这些字段",
+      "hint": "已保留您的输入。请修正以下问题后重试。"
     }
   },
   "warehouses": {
@@ -2927,6 +3170,17 @@
       "batchNumber": "批次号",
       "batchNumberHint": "留空将自动生成。若此产品已有相同编号的批次，则追加到该批次。",
       "expiryDate": "到期日"
+    },
+    "setup": {
+      "title": "请先设置组装产品",
+      "description": "工单需要有物料清单的有效组装产品。请先创建产品，再添加组件及其数量。",
+      "createAssembly": "创建组装产品",
+      "requestSetup": "请产品管理员设置组装产品及其组件。",
+      "chooseAssembly": "选择组装产品，在创建草稿前查看所需物料。",
+      "reviewHint": "创建工单前请检查此产品的物料清单。",
+      "reviewComponents": "检查物料清单",
+      "draftHint": "这将创建草稿。生产开始时会再次检查库存。",
+      "productHint": "保存后打开产品，在物料清单中添加组件。"
     }
   },
   "reportBuilder": {
@@ -2970,7 +3224,10 @@
       "name": "报表名称",
       "description": "描述",
       "chartType": "图表类型",
-      "chartField": "图表字段"
+      "chartField": "图表字段",
+      "operator": "运算符",
+      "sortField": "排序字段",
+      "sortDirection": "排序方向"
     },
     "placeholders": {
       "name": "输入报表名称...",
@@ -3224,6 +3481,27 @@
     "verifiedOne": "{name}：{scanned} / {expected}",
     "overScanned": "{name}：已扫描 {scanned}，预期仅 {expected}",
     "notOnTransfer": "{name} 不在此调拨单中。"
+  },
+  "backorders": {
+    "settings": {
+      "tab": "缺货订单",
+      "title": "缺货订单",
+      "description": "接受缺货产品的订单，并在到货前暂停发货。",
+      "enabled": "允许缺货订单",
+      "enabledHelp": "开启后，下方允许的产品可以超出可用库存下单。",
+      "defaultAllow": "默认对新产品启用",
+      "defaultAllowHelp": "新产品默认允许缺货订购。你仍然可以单独修改每个产品。"
+    },
+    "filterLabel": "缺货订单",
+    "filterAll": "所有订单",
+    "filterOnly": "仅缺货订单",
+    "show": {
+      "heldBanner": "此订单包含缺货商品，到货前暂停发货。",
+      "fulfillAction": "履行缺货",
+      "lineSplit": "已履行 {fulfilled}，缺货 {backordered}",
+      "preorderBanner": "此订单包含预订商品，在 {date} 之前无法发货。",
+      "preorderLine": "预订，{date} 发布"
+    }
   },
   "approvals": {
     "title": "审批",
@@ -3722,6 +4000,42 @@
     "licensedUnder": "基于 {license} 许可",
     "sourceCode": "源代码"
   },
+  "reservations": {
+    "title": "库存预留",
+    "subtitle": "为订单、插件或预订保留的现有库存，不能销售或移动。",
+    "searchPlaceholder": "按参考号搜索",
+    "owner": "所有者",
+    "allOwners": "所有所有者",
+    "filter": "筛选",
+    "product": "产品",
+    "quantity": "预留数量",
+    "heldIn": "预留位置",
+    "productTotal": "产品总量",
+    "serial": "序列号 {number}",
+    "batch": "批次 {number}",
+    "reference": "参考号",
+    "expires": "到期",
+    "noExpiry": "不过期",
+    "release": "释放",
+    "confirmRelease": "释放 {owner} 的预留 {reference}？这些数量将重新可用。",
+    "empty": "没有匹配的预留。",
+    "forProduct": "{product} 的预留",
+    "allProducts": "所有产品",
+    "showing": "第 {from} 至 {to} 条，共 {total} 条",
+    "statuses": {
+      "active": "有效",
+      "expired": "已过期",
+      "consumed": "已消耗",
+      "released": "已释放",
+      "all": "全部"
+    },
+    "reasons": {
+      "released": "所有者已释放",
+      "admin": "管理员已释放",
+      "expired": "已过期",
+      "uninstalled": "插件已卸载"
+    }
+  },
   "stockTransfers": {
     "title": "库存调拨",
     "subtitle": "在库位之间调拨库存。",
@@ -3735,7 +4049,8 @@
       "pending": "待处理",
       "in_transit": "运输中",
       "completed": "已完成",
-      "cancelled": "已取消"
+      "cancelled": "已取消",
+      "prepared": "已备货"
     },
     "create": {
       "title": "创建库存调拨",
@@ -3759,7 +4074,8 @@
       "from": "调出",
       "to": "调入",
       "items": "商品",
-      "empty": "未找到库存调拨。创建第一个调拨，在库位之间转移库存。",
+      "empty": "暂无库存调拨",
+      "emptyHint": "创建调拨以在库位之间移动库存。",
       "itemCount": "{count} 件商品 | {count} 件商品",
       "showingTransfers": "显示第 {from} 至 {to} 条，共 {total} 条调拨"
     },
@@ -3774,12 +4090,243 @@
       "cancelTransfer": "取消调拨",
       "completeHint": "完成调拨后，将从调出库位扣减库存并添加到调入库位。",
       "confirmComplete": "确定要完成此调拨吗？库存水平将被调整。",
-      "confirmCancel": "确定要取消此调拨吗？"
+      "confirmCancel": "确定要取消此调拨吗？",
+      "prepareTransfer": "准备库存",
+      "shipTransfer": "发出调拨",
+      "receiveTransfer": "接收调拨"
     }
   },
   "tax": {
     "amount": "税额",
     "rate": "税率",
-    "rateHint": "可选：输入税率，即可根据折扣后的小计计算税额。仅保存税额。"
+    "rateHint": "可选：输入税率，即可根据折扣后的小计计算税额。仅保存税额。",
+    "productRate": "税率 (%)",
+    "productRateHint": "该产品的销售税率，例如 13% 增值税填 13。销售价格保持为不含税价格。新的订单行将以此税率开始。",
+    "grossPrice": "含税销售价格",
+    "grossPriceHint": "输入含税价格以计算不含税销售价格。",
+    "grossNeedsRate": "请先设置税率，再输入含税价格。",
+    "grossWithRate": "{amount}（含 {rate} 税）",
+    "lineRate": "税率 %",
+    "lineTax": "税额",
+    "net": "不含税",
+    "gross": "含税",
+    "enteredAmount": "已输入的金额",
+    "fromLineRates": "税额来自各行的税率。清除各行的税率后，可为整个订单输入一个税额。",
+    "fromLineRatesPo": "税额来自各行的税率。清除各行的税率后，可为整个采购订单输入一个税额。",
+    "byRate": "{amount} 的税 {rate}",
+    "otherTax": "其他税",
+    "afterOrderDiscount": "行税额在订单折扣分摊到各行之后计算。"
+  },
+  "warehouseStock": {
+    "onHand": "现有库存",
+    "title": "按仓库查看库存",
+    "includeZero": "包含零库存"
+  },
+  "storage": {
+    "title": "文件存储",
+    "description": "上传文件的本地和外部存储。",
+    "configure": "在 .env 或 config/filesystems.php 中配置 INVENTOROS_UPLOADS_DISK 和 AWS 凭据，然后刷新配置缓存并重启队列工作进程。",
+    "existingFiles": "现有文件保留其记录的磁盘。更改存储时请保留旧磁盘定义。",
+    "probe": "连接检查会写入、读取并删除一个小型私有临时文件。",
+    "driver": "驱动",
+    "notConfigured": "未配置",
+    "usedFor": "用途",
+    "bucket": "存储桶",
+    "region": "区域",
+    "connected": "连接已确认：写入、读取和删除均成功。",
+    "failed": "连接在{step}期间失败。请检查服务器配置和权限。",
+    "unchecked": "最近没有连接检查。",
+    "checkedAt": "检查时间：{time}",
+    "cleanupFailed": "无法删除测试文件。修复权限后请检查 connection-checks 前缀。",
+    "requestFailed": "无法运行检查。请稍后重试。",
+    "checking": "正在检查…",
+    "check": "检查连接",
+    "purposes": {
+      "products": "产品图片",
+      "logos": "组织徽标",
+      "labels": "运输标签",
+      "imports": "排队导入",
+      "exports": "生成的导出"
+    },
+    "steps": {
+      "connect": "连接",
+      "write": "写入",
+      "read": "读取",
+      "delete": "删除"
+    }
+  },
+  "batchExpiryReport": {
+    "title": "批次有效期",
+    "description": "查找过期批次并安排即将到期的批次。",
+    "scope": "显示整个组织的批次剩余数量，包括已归档产品。批次未分配到仓库。仅显示有到期日期且仍有剩余数量的批次。",
+    "asOf": "截至组织日历日期 {date}。今天到期的批次在今天结束前仍然有效。",
+    "search": "产品、SKU 或批次",
+    "window": "到期范围",
+    "export": "导出 CSV",
+    "product": "产品",
+    "batch": "批次",
+    "units": "剩余数量",
+    "expiry": "到期日期",
+    "status": "状态",
+    "archived": "已归档产品",
+    "expiredUnits": "已过期数量",
+    "notExpiredUnits": "尚未过期数量",
+    "lotCount": "{count} 个匹配批次",
+    "exportLimit": "CSV 按当前排序包含前 {count} 个批次。请缩小筛选范围以导出更少的批次。",
+    "empty": "没有符合筛选条件的有日期剩余批次。",
+    "windows": {
+      "7": "已过期 + 未来 7 天",
+      "30": "已过期 + 未来 30 天",
+      "90": "已过期 + 未来 90 天",
+      "expired": "仅已过期",
+      "all": "所有到期日期"
+    },
+    "statuses": {
+      "expired": "已过期",
+      "today": "今天到期",
+      "upcoming": "即将到期"
+    }
+  },
+  "variantReplenishment": {
+    "title": "变体补货",
+    "description": "设置各仓库的目标库存，并为每个变体创建采购订单草稿。",
+    "add": "添加补货规则",
+    "variant": "变体",
+    "point": "补货点",
+    "target": "目标库存",
+    "multiple": "订购倍数（可选）",
+    "minimum": "最小订购量",
+    "on_hand": "现有库存",
+    "incoming": "在途库存",
+    "position": "库存位置",
+    "suggested_quantity": "建议订购量",
+    "receiveAt": "收货至 {warehouse} / {location}",
+    "automatic": "每天自动创建草稿",
+    "manual": "仅手动创建草稿",
+    "unavailable": "请检查此规则的变体、供应商、币种或收货位置。",
+    "draft": "创建采购草稿",
+    "confirmDelete": "删除此规则？现有采购订单将保留。",
+    "searchVariant": "搜索变体",
+    "searchLocation": "搜索位置",
+    "searchSupplier": "搜索供应商",
+    "loadOptions": "搜索选项",
+    "optionsError": "无法加载选项，请重试。"
+  },
+  "exchangeRates": {
+    "rate": "汇率",
+    "provider": "汇率来源",
+    "effectiveDate": "生效日期",
+    "retrievedAt": "获取时间",
+    "noRateYet": "暂无汇率",
+    "fallback": "备用",
+    "stale": "已过时",
+    "staleDays": "已过 {count} 天",
+    "enteredBy": "录入人:{name}",
+    "source": {
+      "manual": "手动录入",
+      "confirmed": "手动确认"
+    },
+    "errors": {
+      "provider_unavailable": "汇率来源 {provider} 不可用。",
+      "fetch_failed": "无法连接 {provider}。",
+      "unsupported": "{provider} 不提供此币种的汇率。",
+      "no_rate": "此币种尚未保存汇率。"
+    },
+    "po": {
+      "title": "汇率",
+      "help": "金额以 {from} 计,将按此汇率换算为 {to}。",
+      "loading": "正在查询汇率...",
+      "keptRate": "此草稿上设置的汇率会一直保留,直到您更改。",
+      "rateSource": "{provider},{date} 的汇率",
+      "fallbackNotice": "默认来源不可用,因此此汇率来自备用来源 {provider}。",
+      "staleNotice": "此汇率已过 {count} 天,超过了 {days} 天的上限。只有您接受后才会使用。",
+      "savedWithout": "采购订单仍可在没有汇率的情况下保存。",
+      "lookupFailed": "无法查询汇率。",
+      "noRate": "没有可用的汇率。",
+      "manualLabel": "汇率:1 {from} 兑 {to}",
+      "convertedTotal": "{currency} 合计:",
+      "totalIn": "{currency} 合计",
+      "useStale": "使用此汇率",
+      "enterManually": "手动输入汇率",
+      "useProviderRate": "使用来源汇率"
+    },
+    "show": {
+      "enteredBy": "由 {name} 手动录入",
+      "confirmedBy": "{provider} 汇率,由 {name} 确认",
+      "fromFallback": "{provider}(备用来源)",
+      "locked": "已锁定",
+      "draftRate": "草稿",
+      "providerGone": "此来源已不可用。已记录的汇率会保留。",
+      "lockedHelp": "订单发送时已锁定({date})。之后的汇率更新不会改变它。",
+      "draftHelp": "订单为草稿时汇率可能变化,发送时锁定。",
+      "notRecorded": "此订单未记录从 {from} 到 {to} 的汇率。收货成本以 {from} 记录。",
+      "recordHelp": "汇率一经记录即锁定。",
+      "record": "记录汇率"
+    },
+    "receive": {
+      "convertedAt": "收货成本按 1 {from} = {rate} {to} 入账。",
+      "noRate": "未记录汇率:收货成本以 {currency} 记录。"
+    },
+    "settings": {
+      "title": "汇率",
+      "description": "以供应商币种开具的采购订单所用汇率,换算为 {currency}。",
+      "hubDescription": "其他币种采购订单的汇率来源、同步和手动汇率",
+      "providerMissing": "所选来源\"{provider}\"不可用,因此采购订单无法获得新汇率。其插件可能未启用。请选择其他来源。",
+      "fallbackMissing": "备用来源\"{provider}\"不可用。请选择其他来源或不设备用来源。",
+      "provider": "汇率来源",
+      "providerHelp": "汇率的来源。Inventoros 不会自行切换到其他来源。",
+      "defaultProvider": "默认来源",
+      "fromPlugin": "插件:{plugin}",
+      "capability": {
+        "automatic": "自动获取",
+        "manual": "手动录入",
+        "historical": "历史汇率",
+        "shareable": "公开数据"
+      },
+      "fallbackProvider": "备用来源",
+      "noFallback": "无",
+      "fallbackHelp": "仅在默认来源失败时使用,并始终标注为备用。",
+      "providerSettings": "{provider} 设置",
+      "secretSaved": "已保存。留空则保持不变。",
+      "staleAfter": "汇率超过多少天视为过时",
+      "staleAfterHelp": "更早的汇率会标为过时,只有在有人接受后才会用于采购订单。",
+      "sync": "币种与同步",
+      "syncHelp": "为活跃供应商使用的每种币种以及您在此添加的币种保存汇率。",
+      "refreshNow": "立即刷新",
+      "syncEnabled": "自动同步汇率",
+      "frequency": "频率",
+      "frequencies": {
+        "hourly": "每小时",
+        "every_six_hours": "每 6 小时",
+        "daily": "每天",
+        "weekly": "每周"
+      },
+      "currencies": "币种",
+      "currenciesHelp": "需要保存对 {currency} 汇率的外币。",
+      "fromSuppliers": "供应商",
+      "providerCurrenciesUnknown": "暂时无法加载该来源的币种列表。",
+      "unsupportedDimmed": "灰显的币种不受所选来源支持。",
+      "lastStatus": "上次同步",
+      "syncStatus": {
+        "success": "成功",
+        "partial": "部分成功",
+        "failed": "失败",
+        "never": "尚未运行"
+      },
+      "lastSuccess": "上次成功",
+      "lastAttempt": "上次尝试",
+      "nextAttempt": "下次尝试",
+      "lastError": "上次错误",
+      "save": "保存设置",
+      "currentRates": "当前汇率",
+      "currentRatesHelp": "每种币种最新保存的汇率,以 {currency} 计。超过 {days} 天的汇率会标为过时。",
+      "noTrackedCurrencies": "暂无外币。请添加使用其他币种的供应商,或在上方选择币种。",
+      "manualRates": "手动汇率",
+      "manualRatesHelp": "当手动汇率为默认来源或备用来源时使用。采购订单保留下单时的汇率。",
+      "rateIn": "1 {currency} 兑 {organizationCurrency}",
+      "addRate": "添加汇率",
+      "noManualRates": "尚未录入手动汇率。",
+      "confirmDeleteRate": "删除 {date} 的 {currency} 汇率?使用过它的采购订单会保留各自的汇率。"
+    }
   }
 }

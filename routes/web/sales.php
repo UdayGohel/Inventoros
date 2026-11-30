@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\CustomerContactController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\Inventory\SupplierController;
+use App\Http\Controllers\Order\FulfillmentDocumentController;
 use App\Http\Controllers\Order\InvoiceController;
 use App\Http\Controllers\Order\OrderController;
 use App\Http\Controllers\Order\OrderPaymentController;
@@ -50,6 +51,7 @@ Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->name(
 Route::get('/purchase-orders/create', [PurchaseOrderController::class, 'create'])->name('purchase-orders.create')->middleware('permission:create_purchase_orders');
 Route::post('/purchase-orders', [PurchaseOrderController::class, 'store'])->name('purchase-orders.store')->middleware('permission:create_purchase_orders');
 Route::post('/purchase-orders/quick-reorder', [QuickReorderController::class, 'store'])->name('purchase-orders.quick-reorder')->middleware('permission:create_purchase_orders');
+Route::get('/purchase-orders/exchange-rate', [PurchaseOrderController::class, 'exchangeRateQuote'])->name('purchase-orders.exchange-rate')->middleware(['permission:create_purchase_orders|edit_purchase_orders', 'throttle:60,1']);
 Route::get('/purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'show'])->name('purchase-orders.show')->middleware('permission:view_purchase_orders');
 Route::get('/purchase-orders/{purchaseOrder}/edit', [PurchaseOrderController::class, 'edit'])->name('purchase-orders.edit')->middleware('permission:edit_purchase_orders');
 Route::put('/purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'update'])->name('purchase-orders.update')->middleware('permission:edit_purchase_orders');
@@ -58,8 +60,10 @@ Route::delete('/purchase-orders/{purchaseOrder}', [PurchaseOrderController::clas
 Route::get('/purchase-orders/{purchaseOrder}/receive', [PurchaseOrderController::class, 'receive'])->name('purchase-orders.receive')->middleware('permission:receive_purchase_orders');
 Route::post('/purchase-orders/{purchaseOrder}/receive', [PurchaseOrderController::class, 'processReceiving'])->name('purchase-orders.process-receiving')->middleware('permission:receive_purchase_orders');
 Route::post('/purchase-orders/{purchaseOrder}/send', [PurchaseOrderController::class, 'sendToSupplier'])->name('purchase-orders.send')->middleware('permission:edit_purchase_orders');
+Route::post('/purchase-orders/{purchaseOrder}/mark-sent', [PurchaseOrderController::class, 'markSent'])->name('purchase-orders.mark-sent')->middleware('permission:edit_purchase_orders');
 Route::post('/purchase-orders/{purchaseOrder}/submit-for-approval', [PurchaseOrderController::class, 'submitForApproval'])->name('purchase-orders.submit-approval')->middleware('permission:edit_purchase_orders');
 Route::post('/purchase-orders/{purchaseOrder}/cancel', [PurchaseOrderController::class, 'cancel'])->name('purchase-orders.cancel')->middleware('permission:edit_purchase_orders');
+Route::post('/purchase-orders/{purchaseOrder}/exchange-rate', [PurchaseOrderController::class, 'recordExchangeRate'])->name('purchase-orders.exchange-rate.record')->middleware('permission:edit_purchase_orders|override_purchase_order_exchange_rate,all');
 
 // Purchase Order Invoice PDF
 Route::get('/purchase-orders/{purchaseOrder}/invoice/download', [PurchaseOrderInvoiceController::class, 'download'])->name('purchase-orders.invoice.download')->middleware('permission:view_purchase_orders');
@@ -69,7 +73,9 @@ Route::get('/purchase-orders/{purchaseOrder}/invoice/preview', [PurchaseOrderInv
 Route::get('/orders', [OrderController::class, 'index'])->name('orders.index')->middleware('permission:view_orders');
 Route::get('/orders/create', [OrderController::class, 'create'])->name('orders.create')->middleware('permission:create_orders');
 Route::post('/orders', [OrderController::class, 'store'])->name('orders.store')->middleware('permission:create_orders');
-Route::get('/orders/customer-lookup', [OrderController::class, 'customerLookup'])->name('orders.customer-lookup')->middleware('permission:view_orders');
+// The lookup returns customer contact details and addresses for the order
+// form, so it is for people who fill that form in or may view customers.
+Route::get('/orders/customer-lookup', [OrderController::class, 'customerLookup'])->name('orders.customer-lookup')->middleware('permission:create_orders|edit_orders|view_customers');
 Route::get('/orders/{order}/edit', [OrderController::class, 'edit'])->name('orders.edit')->middleware('permission:edit_orders');
 Route::put('/orders/{order}', [OrderController::class, 'update'])->name('orders.update')->middleware('permission:edit_orders');
 Route::patch('/orders/{order}', [OrderController::class, 'update'])->middleware('permission:edit_orders');
@@ -77,6 +83,7 @@ Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.sh
 Route::delete('/orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy')->middleware('permission:delete_orders');
 Route::post('/orders/{order}/approve', [OrderController::class, 'approve'])->name('orders.approve')->middleware('permission:approve_orders');
 Route::post('/orders/{order}/reject', [OrderController::class, 'reject'])->name('orders.reject')->middleware('permission:approve_orders');
+Route::post('/orders/{order}/fulfill-backorder', [OrderController::class, 'fulfillBackorder'])->name('orders.fulfill-backorder')->middleware('permission:manage_stock');
 
 // Order Payments
 Route::post('/orders/payments/mark-pre-tracking-paid', [OrderPaymentController::class, 'markPreTrackingPaid'])->name('orders.payments.mark-pre-tracking-paid')->middleware('permission:record_payments');
@@ -87,6 +94,10 @@ Route::post('/orders/{order}/payments/{payment}/void', [OrderPaymentController::
 Route::get('/orders/{order}/invoice/download', [InvoiceController::class, 'download'])->name('orders.invoice.download')->middleware('permission:view_orders');
 Route::get('/orders/{order}/invoice/preview', [InvoiceController::class, 'preview'])->name('orders.invoice.preview')->middleware('permission:view_orders');
 Route::post('/orders/{order}/invoice/email', [InvoiceController::class, 'email'])->name('orders.invoice.email')->middleware('permission:edit_orders');
+
+// Basic fulfillment documents are available without a paid plugin.
+Route::get('/orders/{order}/pick-list', [FulfillmentDocumentController::class, 'pickList'])->name('orders.pick-list')->middleware('permission:view_orders');
+Route::get('/shipments/{shipment}/packing-slip', [FulfillmentDocumentController::class, 'packingSlip'])->name('shipments.packing-slip')->middleware(['permission:view_orders', 'permission:view_shipments']);
 
 // Shipments - Permission based
 Route::post('/orders/{order}/shipments', [ShipmentController::class, 'store'])->name('orders.shipments.store')->middleware('permission:create_shipments');

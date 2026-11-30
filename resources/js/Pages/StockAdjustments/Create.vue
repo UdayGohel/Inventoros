@@ -1,11 +1,14 @@
 <script setup>
+import { useId as useFieldId } from 'vue';
+const fieldIdPrefix = useFieldId();
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
 import Button from '@/Components/ui/Button.vue';
+import ProductPicker from '@/Components/ui/ProductPicker.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { defineAsyncComponent, computed, watch, ref, nextTick } from 'vue';
-import { ScanLine, AlertTriangle } from 'lucide-vue-next';
+import { ScanLine, AlertTriangle } from '@lucide/vue';
 
 const BarcodeScannerModal = defineAsyncComponent(() => import('@/Components/BarcodeScannerModal.vue'));
 import { useI18n } from 'vue-i18n';
@@ -69,13 +72,6 @@ watch(() => form.product_id, () => {
     }
 });
 
-// Variant stock is not tracked by location, so a variant clears the location.
-watch(() => form.product_variant_id, (variantId) => {
-    if (variantId) {
-        form.location_id = null;
-    }
-});
-
 // The count being adjusted: the variant's when one is chosen. A product sold
 // by variant has no count of its own until a variant is picked.
 const currentStock = computed(() => {
@@ -124,7 +120,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('stock-adjustments.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('stock-adjustments.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('stock-adjustments.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.stockAdjustments') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -147,32 +143,35 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                     <div class="space-y-6 p-5">
                         <!-- Product Selection -->
                         <div>
-                            <label :class="fieldLabel">
+                            <label :for="fieldIdPrefix + '-product'" :class="fieldLabel">
                                 {{ t('common.product') }} <span class="text-status-danger">*</span>
                             </label>
-                            <div class="relative">
-                                <select
-                                    v-model="form.product_id"
-                                    required
-                                    :class="[fieldInput, 'pr-12', { 'border-status-danger': form.errors.product_id }]"
-                                >
-                                    <option value="">{{ t('stockAdjustments.create.selectProduct') }}</option>
-                                    <option v-for="product in products" :key="product.id" :value="product.id">
-                                        {{ product.name }} ({{ product.sku }}) - {{ t('stockAdjustments.create.currentStockValue', { stock: product.stock }) }}
-                                    </option>
-                                </select>
+                            <div class="flex items-start gap-2">
+                                <div class="min-w-0 flex-1">
+                                    <ProductPicker
+                                        :id="fieldIdPrefix + '-product'"
+                                        v-model="form.product_id"
+                                        :products="products"
+                                        :stock-label="t('components.productPicker.onHand')"
+                                        required
+                                        :invalid="Boolean(form.errors.product_id)"
+                                        :describedby="form.errors.product_id ? fieldIdPrefix + '-product-error' : null"
+                                        @change="form.product_variant_id = null"
+                                    />
+                                </div>
                                 <!-- Scan Icon Button -->
                                 <button
-                                    v-if="$page.props.auth.permissions.includes('stock_adjustments.create')"
+                                    v-if="$page.props.auth.permissions.includes('manage_stock')"
                                     type="button"
                                     @click="openScanner"
-                                    class="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-text-tertiary transition-colors hover:text-brand"
+                                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border-subtle bg-surface-canvas text-text-tertiary transition-colors hover:text-brand ds-focus-ring"
                                     :title="t('stockAdjustments.create.scanBarcode')"
+                                    :aria-label="t('stockAdjustments.create.scanBarcode')"
                                 >
                                     <ScanLine :size="18" />
                                 </button>
                             </div>
-                            <p v-if="form.errors.product_id" :class="fieldError">
+                            <p v-if="form.errors.product_id" :id="fieldIdPrefix + '-product-error'" :class="fieldError">
                                 {{ form.errors.product_id }}
                             </p>
                         </div>
@@ -224,10 +223,10 @@ const fieldError = 'mt-1 text-xs text-status-danger';
 
                         <!-- Adjustment Type -->
                         <div>
-                            <label :class="fieldLabel">
+                            <label :for="fieldIdPrefix + '-1'" :class="fieldLabel">
                                 {{ t('common.type') }} <span class="text-status-danger">*</span>
                             </label>
-                            <select
+                            <select :id="fieldIdPrefix + '-1'"
                                 v-model="form.type"
                                 required
                                 :class="[fieldInput, { 'border-status-danger': form.errors.type }]"
@@ -240,9 +239,9 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                         </div>
 
                         <!-- Location (optional) -->
-                        <div v-if="locations.length && !form.product_variant_id">
-                            <label :class="fieldLabel">{{ t('stockAdjustments.create.locationOptional') }}</label>
-                            <select
+                        <div v-if="locations.length">
+                            <label :for="fieldIdPrefix + '-2'" :class="fieldLabel">{{ t('stockAdjustments.create.locationOptional') }}</label>
+                            <select :id="fieldIdPrefix + '-2'"
                                 v-model="form.location_id"
                                 :class="[fieldInput, { 'border-status-danger': form.errors.location_id }]"
                             >
@@ -261,10 +260,10 @@ const fieldError = 'mt-1 text-xs text-status-danger';
 
                         <!-- Adjustment Quantity -->
                         <div>
-                            <label :class="fieldLabel">
+                            <label :for="fieldIdPrefix + '-3'" :class="fieldLabel">
                                 {{ t('stockAdjustments.create.adjustmentQuantity') }} <span class="text-status-danger">*</span>
                             </label>
-                            <input
+                            <input :id="fieldIdPrefix + '-3'"
                                 v-model="form.adjustment_quantity"
                                 type="number"
                                 required
@@ -282,10 +281,10 @@ const fieldError = 'mt-1 text-xs text-status-danger';
 
                         <!-- Reason -->
                         <div>
-                            <label :class="fieldLabel">
+                            <label :for="fieldIdPrefix + '-4'" :class="fieldLabel">
                                 {{ t('stockAdjustments.create.reason') }} <span class="text-status-danger">*</span>
                             </label>
-                            <input
+                            <input :id="fieldIdPrefix + '-4'"
                                 v-model="form.reason"
                                 type="text"
                                 required
@@ -300,10 +299,10 @@ const fieldError = 'mt-1 text-xs text-status-danger';
 
                         <!-- Notes -->
                         <div>
-                            <label :class="fieldLabel">
+                            <label :for="fieldIdPrefix + '-5'" :class="fieldLabel">
                                 {{ t('stockAdjustments.create.notesOptional') }}
                             </label>
-                            <textarea
+                            <textarea :id="fieldIdPrefix + '-5'"
                                 v-model="form.notes"
                                 rows="4"
                                 :class="[fieldArea, { 'border-status-danger': form.errors.notes }]"

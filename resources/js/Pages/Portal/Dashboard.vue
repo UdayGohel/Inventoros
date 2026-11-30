@@ -1,4 +1,5 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import PortalLayout from '@/Layouts/PortalLayout.vue';
 import PortalStatusBadge from '@/Components/Portal/PortalStatusBadge.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
@@ -8,7 +9,7 @@ import { formatDate, formatDay, formatMoney } from '@/lib/portal';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { ArrowRight, Package, PackageOpen, RotateCcw, Truck } from 'lucide-vue-next';
+import { ArrowRight, Package, PackageOpen, RotateCcw, Truck } from '@lucide/vue';
 
 defineProps({
     stats: { type: Object, required: true },
@@ -20,7 +21,7 @@ const page = usePage();
 const contact = computed(() => page.props.portal?.contact ?? {});
 const orgName = computed(() => page.props.portal?.organization?.name ?? '');
 
-const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary';
+const thClass = 'px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary';
 </script>
 
 <template>
@@ -54,14 +55,14 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                 </Link>
             </div>
             <div class="p-5">
-                <div v-if="recentOrders.length" class="w-full overflow-x-auto rounded-lg border border-border-subtle">
+                <TableViewport v-if="recentOrders.length" class="w-full overflow-x-auto rounded-lg border border-border-subtle">
                     <table class="min-w-full text-sm">
                         <thead>
                             <tr class="border-b border-border-subtle">
                                 <th :class="thClass">{{ t('portal.orders.number') }}</th>
                                 <th :class="thClass">{{ t('portal.orders.date') }}</th>
                                 <th :class="thClass">{{ t('portal.orders.status') }}</th>
-                                <th :class="[thClass, 'text-right']">{{ t('portal.orders.total') }}</th>
+                                <th :class="[thClass, 'text-end']">{{ t('portal.orders.total') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -77,13 +78,13 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                                 </td>
                                 <td class="px-4 py-3 text-text-tertiary">{{ formatDay(order.order_date) }}</td>
                                 <td class="px-4 py-3"><PortalStatusBadge :status="order.status" /></td>
-                                <td class="px-4 py-3 text-right font-medium tabular-nums text-text-primary">
+                                <td class="px-4 py-3 text-end font-medium tabular-nums text-text-primary">
                                     {{ formatMoney(order.total, order.currency) }}
                                 </td>
                             </tr>
                         </tbody>
                     </table>
-                </div>
+                </TableViewport>
                 <div v-else class="flex flex-col items-center gap-2 py-8 text-center">
                     <PackageOpen :size="22" class="text-text-tertiary" />
                     <p class="text-sm text-text-tertiary">{{ t('portal.dashboard.noOrders') }}</p>

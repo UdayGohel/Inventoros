@@ -6,6 +6,8 @@ namespace App\Http\Requests\Api\Product;
 
 use App\Enums\BarcodeType;
 use App\Http\Requests\Concerns\ValidatesProductSuppliers;
+use App\Models\Inventory\Product;
+use App\Rules\AccessibleProductLocation;
 use App\Rules\BarcodeMatchesType;
 use App\Services\ProductService;
 use Illuminate\Foundation\Http\FormRequest;
@@ -34,6 +36,9 @@ final class UpdateProductRequest extends FormRequest
             'price' => ['nullable', 'numeric', 'min:0'],
             'selling_price' => ['nullable', 'numeric', 'min:0'],
             'purchase_price' => ['nullable', 'numeric', 'min:0'],
+            // Tax rate in percent the product is sold at (e.g. 27 for 27% VAT).
+            // price and selling_price stay net (tax exclusive); null clears it.
+            'tax_rate' => ['nullable', 'numeric', 'decimal:0,3', 'min:0', 'max:100'],
             'currency' => ['nullable', 'string', 'max:3'],
             // On-hand stock only moves through the audited ledger; a product
             // edit that wrote it straight to the row could put sold units back.
@@ -44,8 +49,10 @@ final class UpdateProductRequest extends FormRequest
             'barcode_type' => ['nullable', Rule::enum(BarcodeType::class)],
             'notes' => ['nullable', 'string'],
             'category_id' => ['nullable', 'integer', Rule::exists('product_categories', 'id')->where('organization_id', $organizationId)],
-            'location_id' => ['nullable', 'integer', Rule::exists('product_locations', 'id')->where('organization_id', $organizationId)],
+            'location_id' => ['nullable', 'integer', Rule::exists('product_locations', 'id')->where('organization_id', $organizationId), new AccessibleProductLocation($this->user(), $this->route('product') instanceof Product ? $this->route('product') : null)],
             'is_active' => ['nullable', 'boolean'],
+            'allow_backorder' => ['sometimes', 'boolean'],
+            'release_date' => ['sometimes', 'nullable', 'date'],
             'tracking_type' => ['nullable', 'string', 'in:none,batch,serial'],
             'metadata' => ['nullable', 'array'],
 
@@ -54,6 +61,7 @@ final class UpdateProductRequest extends FormRequest
             // leaves any existing ones untouched.
             'images' => ['nullable', 'array', 'max:5'],
             'images.*.preview' => ['nullable', 'string'],
+            'images.*.url' => ['nullable', 'string'],
             'images.*.name' => ['nullable', 'string'],
             'has_variants' => ['boolean'],
             'options' => ['nullable', 'array', 'max:3'],

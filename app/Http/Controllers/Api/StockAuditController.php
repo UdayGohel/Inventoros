@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Exceptions\BusinessRuleException;
+use App\Exceptions\InvalidStateException;
 use App\Http\Controllers\Api\Concerns\HandlesApiResponses;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StockAudit\RecordStockAuditCountRequest;
 use App\Http\Requests\Api\StockAudit\StoreStockAuditRequest;
+use App\Http\Requests\StockAudit\ReviewStockAuditCountRequest;
 use App\Http\Resources\StockAuditItemResource;
 use App\Http\Resources\StockAuditResource;
 use App\Models\Inventory\StockAudit;
 use App\Models\Inventory\StockAuditItem;
+use App\Services\StockAuditReadService;
+use App\Services\StockAuditReviewService;
 use App\Services\StockAuditService;
 use App\Services\WarehouseAccessService;
 use Dedoc\Scramble\Attributes\QueryParameter;
@@ -27,6 +31,20 @@ class StockAuditController extends Controller
 {
     use HandlesApiResponses;
 
+    public function reviewCount(ReviewStockAuditCountRequest $request, StockAudit $stockAudit, StockAuditItem $item, StockAuditReviewService $reviews): JsonResponse
+    {
+        $this->ensureOwned($request, $stockAudit, 'Stock audit');
+        $data = $request->validated();
+        try {
+            $reviews->decide($stockAudit, $item, $request->user(), $data['decision'], $data['expected_revision'], $data['notes'] ?? null);
+        } catch (InvalidStateException $error) {
+            return response()->json(['message' => $error->getMessage(), 'error' => $error->errorCode],
+                in_array($error->errorCode, ['stale_count', 'review_already_decided'], true) ? 409 : 422);
+        }
+
+        return response()->json(['data' => new StockAuditItemResource($item->fresh(['product', 'countedByUser']))]);
+    }
+
     /**
      * List stock audits.
      */
@@ -39,10 +57,10 @@ class StockAuditController extends Controller
     {
         $organizationId = $request->user()->organization_id;
 
-        $query = StockAudit::with(['warehouseLocation', 'creator'])
+        $query = StockAudit::with(['warehouseLocation', 'warehouse', 'creator'])
             ->withCount('items')
             ->forOrganization($organizationId)
-            ->tap(fn ($q) => app(WarehouseAccessService::class)->scopeByLocation($q, $request->user(), 'warehouse_location_id'))
+            ->tap(fn ($q) => app(WarehouseAccessService::class)->scopeStockAudits($q, $request->user()))
             ->when($request->input('status'), function ($query, $status) {
                 $query->byStatus($status);
             })
@@ -56,7 +74,7 @@ class StockAuditController extends Controller
         $sortDir = ($request->input('sort_dir') === 'asc') ? 'asc' : 'desc';
         $query->orderBy($sortBy, $sortDir);
 
-        $perPage = min($request->input('per_page', 15), 100);
+        $perPage = $this->perPage($request);
         $audits = $query->paginate($perPage);
 
         return StockAuditResource::collection($audits);
@@ -65,9 +83,8 @@ class StockAuditController extends Controller
     /**
      * Display the specified stock audit.
      *
-     * @param Request $request The incoming HTTP request
-     * @param StockAudit $stockAudit The stock audit to display
-     * @return JsonResponse
+     * @param  Request  $request  The incoming HTTP request
+     * @param  StockAudit  $stockAudit  The stock audit to display
      */
     public function show(Request $request, StockAudit $stockAudit): JsonResponse
     {
@@ -78,19 +95,24 @@ class StockAuditController extends Controller
             ], 404);
         }
 
-        app(WarehouseAccessService::class)->authorizeLocation($request->user(), $stockAudit->warehouse_location_id);
+        app(WarehouseAccessService::class)->authorizeStockAudit($request->user(), $stockAudit);
 
-        $stockAudit->load([
-            'warehouseLocation',
-            'creator',
-            'items.product',
-            'items.variant',
-            'items.location',
-            'items.countedByUser',
-        ]);
+        $request->validate(['include_items' => ['sometimes', 'in:0,1,true,false']]);
+        $stockAudit->load(['warehouseLocation', 'warehouse', 'creator']);
+        if ($request->boolean('include_items', true)) {
+            $stockAudit->load([
+                'warehouseLocation', 'warehouse',
+                'creator',
+                'items.product', 'items.variant',
+                'items.variant',
+                'items.location',
+                'items.countedByUser',
+            ]);
+        }
 
         return response()->json([
             'data' => new StockAuditResource($stockAudit),
+            'summary' => app(StockAuditReadService::class)->summary($stockAudit),
         ]);
     }
 
@@ -106,7 +128,7 @@ class StockAuditController extends Controller
 
         return response()->json([
             'message' => 'Stock audit created successfully',
-            'data' => new StockAuditResource($this->loaded($audit)),
+            'data' => new StockAuditResource($this->loaded($audit, $request->boolean('include_items', true))),
         ], 201);
     }
 
@@ -125,7 +147,7 @@ class StockAuditController extends Controller
 
         return response()->json([
             'message' => 'Stock audit started',
-            'data' => new StockAuditResource($this->loaded($stockAudit->fresh())),
+            'data' => new StockAuditResource($this->loaded($stockAudit->fresh(), $request->boolean('include_items', true))),
         ]);
     }
 
@@ -139,8 +161,12 @@ class StockAuditController extends Controller
         $validated = $request->validated();
 
         try {
-            $audits->recordCount($stockAudit, $item, $request->user(), (int) $validated['counted_quantity'], $validated['notes'] ?? null);
+            $audits->recordCount($stockAudit, $item, $request->user(), (int) $validated['counted_quantity'], $validated['notes'] ?? null, $validated['expected_revision'] ?? null);
         } catch (BusinessRuleException $e) {
+            if ($e instanceof InvalidStateException && $e->errorCode === 'stale_count') {
+                return response()->json(['message' => $e->getMessage(), 'error' => 'stale_count'], 409);
+            }
+
             return $this->stateError($e);
         }
 
@@ -170,12 +196,14 @@ class StockAuditController extends Controller
         return response()->json([
             'message' => 'Stock audit completed',
             'adjustments_created' => $adjustmentsCreated,
-            'data' => new StockAuditResource($this->loaded($stockAudit->fresh())),
+            'data' => new StockAuditResource($this->loaded($stockAudit->fresh(), $request->boolean('include_items', true))),
         ]);
     }
 
-    private function loaded(StockAudit $audit): StockAudit
+    private function loaded(StockAudit $audit, bool $includeItems = true): StockAudit
     {
-        return $audit->load(['warehouseLocation', 'creator', 'items.product', 'items.location', 'items.countedByUser']);
+        $audit->load(['warehouseLocation', 'warehouse', 'creator']);
+
+        return $includeItems ? $audit->load(['items.product', 'items.variant', 'items.location', 'items.countedByUser']) : $audit;
     }
 }

@@ -12,6 +12,7 @@ use App\Models\Inventory\Concerns\ActsAsAssembly;
 use App\Models\Inventory\Concerns\CalculatesProductProfit;
 use App\Models\Inventory\Concerns\HasPluginDisplayValues;
 use App\Models\Inventory\Concerns\HasProductVariants;
+use App\Models\Inventory\Concerns\HasStockReservations;
 use App\Models\Inventory\Concerns\TracksStockLevels;
 use App\Traits\LogsActivity;
 use Database\Factories\ProductFactory;
@@ -38,6 +39,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $currency
  * @property array|null $price_in_currencies
  * @property string|null $purchase_price
+ * @property string|null $tax_rate Percent the product is sold at; its price stays net of it (null = no rate)
  * @property int $stock
  * @property int|null $min_stock
  * @property int|null $max_stock
@@ -48,11 +50,14 @@ use Illuminate\Support\Carbon;
  * @property string|null $notes
  * @property string|null $image
  * @property array|null $images
+ * @property array<string, string>|null $image_disks
  * @property string|null $thumbnail
  * @property int|null $category_id
  * @property int|null $location_id
  * @property bool $is_active
  * @property bool $has_variants
+ * @property bool $allow_backorder
+ * @property Carbon|null $release_date
  * @property array|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -75,7 +80,7 @@ use Illuminate\Support\Carbon;
  */
 class Product extends Model
 {
-    use ActsAsAssembly, BelongsToOrganization, CalculatesProductProfit, HasFactory, HasPluginDisplayValues, HasProductVariants, LogsActivity, SoftDeletes, TracksStockLevels;
+    use ActsAsAssembly, BelongsToOrganization, CalculatesProductProfit, HasFactory, HasPluginDisplayValues, HasProductVariants, HasStockReservations, LogsActivity, SoftDeletes, TracksStockLevels;
 
     protected static function newFactory(): ProductFactory
     {
@@ -98,16 +103,20 @@ class Product extends Model
         'currency',
         'price_in_currencies',
         'purchase_price',
+        'tax_rate',
         'stock',
         'min_stock',
         'max_stock',
         'reorder_point',
         'reorder_quantity',
+        'allow_backorder',
+        'release_date',
         'barcode',
         'barcode_type',
         'notes',
         'image',
         'images',
+        'image_disks',
         'thumbnail',
         'category_id',
         'location_id',
@@ -140,6 +149,7 @@ class Product extends Model
             'price' => 'decimal:2',
             'selling_price' => 'decimal:2',
             'purchase_price' => 'decimal:2',
+            'tax_rate' => 'decimal:3',
             'stock' => 'integer',
             // Selected by withEffectiveStock(); SUM() is a string on MySQL.
             'effective_stock' => 'integer',
@@ -147,13 +157,25 @@ class Product extends Model
             'max_stock' => 'integer',
             'reorder_point' => 'integer',
             'reorder_quantity' => 'integer',
+            'allow_backorder' => 'boolean',
+            'release_date' => 'date:Y-m-d',
             'is_active' => 'boolean',
             'has_variants' => 'boolean',
             'tracking_type' => TrackingType::class,
             'metadata' => 'array',
             'price_in_currencies' => 'array',
             'images' => 'array',
+            'image_disks' => 'array',
         ];
+    }
+
+    /**
+     * Whether the product is a preorder: it has a release date that has not
+     * arrived yet. It is released at the start of that day.
+     */
+    public function isPreorder(): bool
+    {
+        return $this->release_date !== null && $this->release_date->isAfter(today());
     }
 
     /**
@@ -164,6 +186,20 @@ class Product extends Model
     public function organization(): BelongsTo
     {
         return $this->belongsTo(Organization::class);
+    }
+
+    /** Same-origin URLs work with private S3 buckets and the application's CSP. */
+    public function getImageUrlsAttribute(): array
+    {
+        return $this->imageUrls();
+    }
+
+    public function imageUrls(bool $api = false): array
+    {
+        return array_map(fn ($index) => route($api ? 'api.products.images.show' : 'products.images.show', [
+            'product' => $this->id, 'index' => $index,
+            'v' => sha1($this->images[$index]),
+        ], absolute: false), array_keys($this->images ?? []));
     }
 
     /**
@@ -226,7 +262,7 @@ class Product extends Model
     {
         return $this->belongsToMany(Supplier::class, 'product_supplier')
             ->using(ProductSupplier::class)
-            ->withPivot(['id', 'cost_price', 'supplier_sku', 'lead_time_days', 'minimum_order_quantity', 'is_primary'])
+            ->withPivot(['id', 'cost_price', 'cost_currency', 'supplier_sku', 'lead_time_days', 'minimum_order_quantity', 'is_primary'])
             ->withTimestamps();
     }
 

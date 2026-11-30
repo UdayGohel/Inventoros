@@ -234,7 +234,7 @@ paths:
         - { name: warehouse_id, in: query, schema: { type: integer } }
         - { name: is_active, in: query, schema: { type: boolean } }
         - { name: low_stock, in: query, schema: { type: boolean } }
-        - { name: sort_by, in: query, schema: { type: string, enum: [created_at, updated_at, name, sku, price, stock, status, is_active] } }
+        - { name: sort_by, in: query, schema: { type: string, enum: [id, created_at, updated_at, name, sku, price, stock, is_active] } }
         - { name: sort_dir, in: query, schema: { type: string, enum: [asc, desc] } }
         - $ref: '#/components/parameters/PerPage'
         - $ref: '#/components/parameters/Page'
@@ -308,6 +308,25 @@ paths:
       summary: Delete a product
       responses:
         '200': { description: Deleted, content: { application/json: { schema: { $ref: '#/components/schemas/MessageResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /products/{product}/images/{index}:
+    parameters:
+      - { name: product, in: path, required: true, schema: { type: integer } }
+      - { name: index, in: path, required: true, schema: { type: integer, minimum: 0 } }
+    get:
+      tags: [Products]
+      summary: Read a product image from its recorded storage disk
+      description: Requires view_products and the usual bearer token. Works with private external storage. Use image_urls from the product response; images remain raw storage paths.
+      responses:
+        '200':
+          description: Image streamed privately through Inventoros
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /products/{product}/options:
@@ -780,7 +799,7 @@ paths:
         - { name: warehouse_id, in: query, schema: { type: integer } }
         - { name: date_from, in: query, schema: { type: string, format: date } }
         - { name: date_to, in: query, schema: { type: string, format: date } }
-        - { name: sort_by, in: query, schema: { type: string, enum: [created_at, updated_at, order_number, customer_name, total, status, order_date] } }
+        - { name: sort_by, in: query, schema: { type: string, enum: [id, created_at, updated_at, order_number, customer_name, total, status, order_date] } }
         - { name: sort_dir, in: query, schema: { type: string, enum: [asc, desc] } }
         - $ref: '#/components/parameters/PerPage'
         - $ref: '#/components/parameters/Page'
@@ -860,7 +879,7 @@ paths:
         - { name: type, in: query, schema: { type: string, enum: [manual, count, damage, return, transfer] } }
         - { name: date_from, in: query, schema: { type: string, format: date } }
         - { name: date_to, in: query, schema: { type: string, format: date } }
-        - { name: sort_by, in: query, schema: { type: string, enum: [created_at, updated_at, type, adjustment_quantity] } }
+        - { name: sort_by, in: query, schema: { type: string, enum: [id, created_at, updated_at, type, adjustment_quantity] } }
         - { name: sort_dir, in: query, schema: { type: string, enum: [asc, desc] } }
         - $ref: '#/components/parameters/PerPage'
         - $ref: '#/components/parameters/Page'
@@ -910,7 +929,7 @@ paths:
     post:
       tags: [Stock Audits]
       summary: Create a draft stock audit
-      description: "Requires `create_stock_audits`. Items are seeded from product_ids, else the products at warehouse_location_id, else every active product."
+      description: "Requires `create_stock_audits`. Items count individual variant SKUs when present. product_ids limits products; warehouse_id counts each bin in that warehouse; warehouse_location_id limits to one location; otherwise quantities are organization-wide."
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/StockAuditInput' } } }
@@ -923,6 +942,9 @@ paths:
       - { name: stockAudit, in: path, required: true, schema: { type: integer } }
     get:
       tags: [Stock Audits]
+      description: "Includes the legacy full item collection by default. Set include_items=0 for metadata and whole-audit summary only, then page lines through /items. Create/start/complete responses also support include_items=0."
+      parameters:
+        - { name: include_items, in: query, schema: { type: boolean, default: true } }
       summary: Show a stock audit
       responses:
         '200': { description: Stock audit }
@@ -935,7 +957,7 @@ paths:
       parameters:
         - { name: search, in: query, schema: { type: string } }
         - { name: is_active, in: query, schema: { type: boolean } }
-        - { name: sort_by, in: query, schema: { type: string, enum: [created_at, updated_at, name, email, phone] } }
+        - { name: sort_by, in: query, schema: { type: string, enum: [id, created_at, updated_at, name, email, phone] } }
         - { name: sort_dir, in: query, schema: { type: string, enum: [asc, desc] } }
         - $ref: '#/components/parameters/PerPage'
         - $ref: '#/components/parameters/Page'
@@ -974,7 +996,7 @@ paths:
         - { name: search, in: query, schema: { type: string } }
         - { name: status, in: query, schema: { type: string, enum: [draft, sent, partial, received, cancelled] } }
         - { name: supplier_id, in: query, schema: { type: integer } }
-        - { name: sort_by, in: query, schema: { type: string, enum: [created_at, updated_at, order_date, po_number, status, total] } }
+        - { name: sort_by, in: query, schema: { type: string, enum: [id, created_at, updated_at, order_date, po_number, status, total] } }
         - { name: sort_dir, in: query, schema: { type: string, enum: [asc, desc] } }
         - $ref: '#/components/parameters/PerPage'
         - $ref: '#/components/parameters/Page'
@@ -982,6 +1004,7 @@ paths:
     post:
       tags: [Purchase Orders]
       summary: Create a purchase order
+      description: "Purchase orders in a currency other than the organization's carry an exchange rate snapshot: `exchange_rate`, `exchange_rate_from`, `exchange_rate_to`, `exchange_rate_provider`, `exchange_rate_effective_date`, `exchange_rate_retrieved_at`, `exchange_rate_source` (provider, fallback, confirmed or manual), `exchange_rate_set_by`, `exchange_rate_locked_at` (set when the PO leaves draft through `send` or `mark-sent`; the rate never changes after), `converted_subtotal`, `converted_tax`, `converted_shipping`, `converted_total`, plus `organization_currency` and `organization_currency_total` on every PO. A foreign-currency PO with no rate available is still created, with a null `exchange_rate`. Line tax: each line returns `tax_rate` (null when its tax is an amount as sent), `tax` and `total` (subtotal + tax); the PO's `tax` is the line taxes plus any PO-level tax, and is included in `converted_tax` and `converted_total`. With items loaded the PO also returns `tax_breakdown`: taxable amount and tax per line rate (highest first), then one entry with a null rate for tax entered as an amount, each with `converted_taxable` and `converted_tax` in the organization currency."
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseOrderInput' } } }
@@ -1022,6 +1045,11 @@ paths:
                     properties:
                       id: { type: integer, description: "purchase_order_items.id" }
                       quantity_to_receive: { type: integer, minimum: 0 }
+                      receiving_location_id:
+                        type: integer
+                        nullable: true
+                        minimum: 1
+                        description: "Optional destination bin for this receipt only. Omit or pass null to retain the existing destination. Planned receipts stay in their planned warehouse."
       responses:
         '200': { description: Items received }
         '422': { description: "PO cannot receive items, or no items received" }
@@ -1036,6 +1064,18 @@ paths:
         '200': { description: Marked sent }
         '422': { description: Cannot send in current status }
         '429': { description: "Document email rate limit reached (`rate_limited`)" }
+
+  /purchase-orders/{purchaseOrder}/mark-sent:
+    parameters:
+      - { name: purchaseOrder, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Purchase Orders]
+      summary: Mark a draft PO as sent without emailing the supplier
+      description: "Requires `edit_purchase_orders`. For orders placed with the supplier some other way. Nothing is emailed. Same approval gate as `send`."
+      responses:
+        '200': { description: Marked sent }
+        '404': { description: Not found }
+        '422': { description: "Needs approval (`approval_required`), or not a draft or has no items (`cannot_send`)" }
 
   /purchase-orders/{purchaseOrder}/cancel:
     parameters:
@@ -1296,6 +1336,19 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { description: "Validation error, or already approved or rejected (`already_processed`)" }
 
+  /orders/{order}/revert-shipment:
+    parameters:
+      - { name: order, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Orders]
+      summary: Correct an order marked shipped by mistake back to processing
+      description: "Requires `edit_orders` and an admin user. Allowed only when the order is shipped, none of its shipments has left the warehouse (pending or label created only) and it has no returns. Clears `shipped_at`; stock is untouched. Every other status change only moves forward."
+      responses:
+        '200': { description: Moved back to processing, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Order' } } } } } }
+        '403': { description: The user is not an admin }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: "Not shipped, a shipment has left, or the order has returns (`invalid_state_transition`)" }
+
   /orders/{order}/invoice/email:
     parameters:
       - { name: order, in: path, required: true, schema: { type: integer } }
@@ -1470,7 +1523,7 @@ paths:
     post:
       tags: [Order Payments]
       summary: Void a payment or refund
-      description: "Requires `record_payments`. The row is kept, marked voided, and stops counting toward what was paid. A payment cannot be voided while refunds against it still stand."
+      description: "Requires `record_payments`. The row is kept, marked voided, and stops counting toward what was paid. A payment cannot be voided while refunds against it still stand. Voiding a refund that would leave the order paid more than its total needs `allow_overpayment`."
       requestBody:
         content:
           application/json:
@@ -1478,11 +1531,12 @@ paths:
               type: object
               properties:
                 reason: { type: string, maxLength: 255 }
+                allow_overpayment: { type: boolean, description: "Void a refund even if the order ends up overpaid. Default false." }
       responses:
         '200': { description: Voided, content: { application/json: { schema: { $ref: '#/components/schemas/OrderPaymentResult' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '422': { description: "Validation error: already voided, or refunds would exceed what was paid (`payment`)" }
+        '422': { description: "Validation error: already voided, refunds would exceed what was paid, or voiding a refund would overpay the order without `allow_overpayment` (`payment`)" }
 
   /customers:
     get:
@@ -1636,6 +1690,25 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { description: "Not pending (`invalid_status`)" }
 
+  /stock-balances:
+    get:
+      tags: [Products]
+      summary: Stock by warehouse, location and SKU
+      description: "Requires view_products. Product and variant bins are separate; warehouse assignments restrict results. Available is capped by the SKU's total availability, so it must not be summed across bins with unlocated holds."
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - { name: warehouse_id, in: query, schema: { type: integer } }
+        - { name: location_id, in: query, schema: { type: integer } }
+        - { name: out_of_stock, in: query, schema: { type: boolean } }
+        - { name: include_zero, in: query, schema: { type: boolean } }
+        - { name: sort_by, in: query, schema: { type: string, enum: [sku, product_name, variant_title, warehouse_name, location_name, on_hand, reserved, available, in_transit] } }
+        - { name: sort_dir, in: query, schema: { type: string, enum: [asc, desc] } }
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200': { description: "Paginated SKU/location balances: data includes product_id, product_variant_id, sku, product_name, variant_title, warehouse_id/name, location_id/name, on_hand, reserved, available, in_transit and min_stock; current_page, per_page, total and links provide pagination." }
+        '403': { description: Warehouse access or permission denied }
+
   /stock-transfers:
     get:
       tags: [Stock Transfers]
@@ -1667,6 +1740,17 @@ paths:
       responses:
         '200': { description: Transfer, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/StockTransfer' } } } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /stock-transfers/{stockTransfer}/prepare:
+    parameters:
+      - { name: stockTransfer, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Stock Transfers]
+      summary: Reserve source-bin stock for a transfer
+      description: "Requires transfer_stock and source warehouse access. Pending or prepared transfers only; approval must be granted first. Does not change on-hand totals."
+      responses:
+        '200': { description: Transfer prepared }
+        '422': { description: Invalid state or insufficient available stock }
 
   /stock-transfers/{stockTransfer}/ship:
     parameters:
@@ -1711,6 +1795,54 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { description: "Already completed or cancelled (`invalid_status`)" }
 
+  /stock-audits/{stockAudit}/items:
+    parameters:
+      - { name: stockAudit, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Stock Audits]
+      summary: Page audit lines without loading the whole audit catalogue
+      description: "Requires `view_stock_audits` or `manage_stock_audits`, with warehouse access. Returns standard paginator fields including data, total, current_page and last_page, plus whole-audit summary totals. Product and variant payloads contain count labels only."
+      parameters:
+        - { name: per_page, in: query, schema: { type: integer, enum: [25, 50, 100], default: 25 } }
+        - $ref: '#/components/parameters/Page'
+        - { name: search, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: item_status, in: query, schema: { type: string, enum: [all, pending, counted, variance, review], default: all } }
+      responses:
+        '200': { description: "Paginated audit lines and unfiltered summary" }
+        '403': { description: "Permission or warehouse access denied" }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /stock-audits/{stockAudit}/items/{item}:
+    parameters:
+      - { name: stockAudit, in: path, required: true, schema: { type: integer } }
+      - { name: item, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Stock Audits]
+      summary: Read one audit line by ID, including an off-page draft
+      description: "Requires audit view or management permission and warehouse access. The item must belong to this audit. Returns data and whole-audit summary."
+      responses:
+        '200': { description: "Current line evidence and count revision" }
+        '403': { description: "Permission or warehouse access denied" }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /stock-audits/{stockAudit}/lookup:
+    parameters:
+      - { name: stockAudit, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Stock Audits]
+      summary: Match a scanned code against the entire audit
+      description: "Matches product/variant SKU or barcode, this installation's product QR links, and locations present in the audit. Returns at most two matching lines. Ambiguous matches never choose a line automatically. The page field locates an unambiguous line in the unfiltered audit at the requested page size."
+      parameters:
+        - { name: code, in: query, required: true, schema: { type: string, maxLength: 2048 } }
+        - { name: location_id, in: query, schema: { type: integer } }
+        - { name: per_page, in: query, schema: { type: integer, enum: [25, 50, 100], default: 25 } }
+      responses:
+        '200': { description: "found, ambiguous, data (up to two lines), page; location for a matching location QR" }
+        '403': { description: "Permission or warehouse access denied" }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /stock-audits/{stockAudit}/start:
     parameters:
       - { name: stockAudit, in: path, required: true, schema: { type: integer } }
@@ -1730,7 +1862,7 @@ paths:
     post:
       tags: [Stock Audits]
       summary: Record the physical count for an audit item
-      description: "Requires `manage_stock_audits`."
+      description: "Requires `manage_stock_audits`. Send the item's `count_revision` as `expected_revision` to refuse overwriting a count changed by another request. Omit it for the existing unconditional write behavior."
       requestBody:
         required: true
         content:
@@ -1741,10 +1873,38 @@ paths:
               properties:
                 counted_quantity: { type: integer, minimum: 0 }
                 notes: { type: string, maxLength: 500 }
+                expected_revision: { type: string, pattern: '^[a-f0-9]{64}$' }
       responses:
         '200': { description: Count recorded }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "Count evidence changed (`stale_count`); fetch the audit and review before retrying with the current revision" }
         '422': { description: "Audit not in progress (`invalid_status`) or item belongs to another audit (`item_mismatch`)" }
+
+  /stock-audits/{stockAudit}/items/{item}/review:
+    parameters:
+      - { name: stockAudit, in: path, required: true, schema: { type: integer } }
+      - { name: item, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Stock Audits]
+      summary: Approve a saved count or request a fresh recount
+      description: "Requires both `view_stock_audits` and `approve_stock_adjustments`, including both abilities on scoped tokens. The audit must require variance approval and be in progress. Approval never books stock. Recount requests retain evidence and invalidate older drafts. Administrator self-approval follows the organization setting."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, expected_revision]
+              properties:
+                decision: { type: string, enum: [approved, recount_requested] }
+                expected_revision: { type: string, pattern: '^[a-f0-9]{64}$' }
+                notes: { type: string, nullable: true, maxLength: 500, description: "Required for recounts, with at least 3 characters" }
+      responses:
+        '200': { description: "Decision saved; data contains the latest audit item and review status" }
+        '403': { description: "Reviewer or token lacks a required permission, or warehouse access is denied" }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "Count changed (`stale_count`) or already reviewed (`review_already_decided`)" }
+        '422': { description: "Invalid review state, self-approval disallowed, or invalid notes" }
 
   /stock-audits/{stockAudit}/complete:
     parameters:
@@ -1752,11 +1912,11 @@ paths:
     post:
       tags: [Stock Audits]
       summary: Complete an audit, booking a recount adjustment per discrepancy
-      description: "Requires `manage_stock_audits`. The response includes `adjustments_created`."
+      description: "Requires `manage_stock_audits`. The response includes `adjustments_created`. Audits with `require_variance_approval` cannot complete with unreviewed variances or outstanding recount requests, including when uncounted lines are allowed."
       responses:
         '200': { description: Completed }
         '404': { $ref: '#/components/responses/NotFound' }
-        '422': { description: "Not in progress (`invalid_status`)" }
+        '422': { description: "Not in progress (`invalid_status`), uncounted lines not confirmed (`uncounted_items`), or outstanding reviews (`unreviewed_variances`)" }
 
   /webhooks:
     get:
@@ -2044,6 +2204,82 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { description: Failed to execute report query }
 
+  /variant-replenishment:
+    get:
+      tags: [Products]
+      summary: List variant replenishment rules and warehouse forecasts
+      description: Requires view_products. Restricted users see assigned warehouses only. Paginates 20 rules; quantities are warehouse on-hand plus outstanding draft/sent/partial inbound units.
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: "Laravel length-aware paginator with data, current_page, last_page, total, prev_page_url and next_page_url. Each rule includes forecast on_hand, incoming, position and suggested_quantity." }
+        '403': { description: "Permission or token ability denied" }
+    post:
+      tags: [Products]
+      summary: Save or restore a variant and warehouse replenishment rule
+      description: Requires view_products and edit_products. Enabling auto_reorder additionally requires create_purchase_orders in both role and token. One rule per variant/warehouse; automatic ordering is opt-in and creates drafts only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VariantReplenishmentInput' }
+      responses:
+        '201': { description: "Saved rule under data" }
+        '403': { description: "Permission, token ability or warehouse access denied" }
+        '404': { description: "Variant, supplier, warehouse or location not available in the active organization" }
+        '422': { description: "Invalid settings or supplier currency changed" }
+  /variant-replenishment/options:
+    get:
+      tags: [Products]
+      summary: Search replenishment form options
+      description: Requires view_products and edit_products. Returns at most 20 active variants, 20 suppliers, 25 locations and the accessible warehouse list. Locations require warehouse_id.
+      parameters:
+        - { name: variant_search, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: supplier_search, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: location_search, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: warehouse_id, in: query, schema: { type: integer } }
+      responses:
+        '200': { description: "Object containing variants, suppliers, locations and warehouses arrays" }
+        '403': { description: "Permission, token ability or warehouse access denied" }
+  /variant-replenishment/{policy}:
+    parameters:
+      - { name: policy, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Products]
+      summary: Update a replenishment rule
+      description: Same permissions and body as creation. Variant and warehouse identity cannot be changed. Saving records the responsible user for future automatic runs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VariantReplenishmentInput' }
+      responses:
+        '200': { description: "Saved rule under data" }
+        '403': { description: "Permission, token ability or warehouse access denied" }
+        '404': { description: "Rule or referenced resource not available" }
+        '422': { description: "Invalid settings or supplier currency changed" }
+    delete:
+      tags: [Products]
+      summary: Disable and soft-delete a replenishment rule
+      description: Requires view_products and edit_products. Existing purchase orders and their receiving destinations are preserved.
+      responses:
+        '200': { description: "Object with deleted true" }
+        '403': { description: "Permission, token ability or warehouse access denied" }
+        '404': { description: "Rule not found in the active organization" }
+  /variant-replenishment/{policy}/draft:
+    parameters:
+      - { name: policy, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Products]
+      summary: Create a draft PO for current variant and warehouse demand
+      description: Requires view_products and create_purchase_orders plus warehouse access. Rechecks demand under locks; counts existing inbound, uses explicit supplier currency and cost, and records the receiving location. Does not send, approve or receive the order.
+      responses:
+        '200': { description: "Object with created boolean and data containing PO id, po_number, status, currency and total, or null when no replenishment is due" }
+        '403': { description: "Permission, token ability or warehouse access denied" }
+        '404': { description: "Rule or referenced resource not available" }
+        '422': { description: "Supplier currency or receiving destination needs review, or quantity or total exceeds supported limits" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2118,6 +2354,22 @@ components:
               message: { type: string }
 
   schemas:
+    VariantReplenishmentInput:
+      type: object
+      required: [product_variant_id, warehouse_id, location_id, supplier_id, reorder_point, target_stock, minimum_order_quantity, unit_cost, currency]
+      properties:
+        product_variant_id: { type: integer, description: Active variant of a non-kit variant product in the organization }
+        warehouse_id: { type: integer }
+        location_id: { type: integer, description: Active receiving location inside the warehouse }
+        supplier_id: { type: integer }
+        reorder_point: { type: integer, minimum: 0, maximum: 2147483647 }
+        target_stock: { type: integer, minimum: 1, maximum: 2147483647, description: Must exceed reorder_point }
+        reorder_quantity: { type: integer, nullable: true, minimum: 1, maximum: 2147483647, description: Optional order pack multiple; rounds target demand up }
+        minimum_order_quantity: { type: integer, minimum: 1, maximum: 2147483647 }
+        unit_cost: { type: string, description: Nonnegative supplier-currency unit cost with at most two decimal places }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: Must match current supplier currency or organization fallback }
+        supplier_sku: { type: string, nullable: true, maxLength: 255 }
+        auto_reorder: { type: boolean, default: false }
     MessageResponse:
       type: object
       properties:
@@ -2155,6 +2407,7 @@ components:
         price: { type: number, nullable: true }
         selling_price: { type: number, nullable: true }
         purchase_price: { type: number, nullable: true }
+        tax_rate: { type: string, nullable: true, description: "Tax rate in percent the product is sold at (\"27.000\"); price and selling_price are net of it. Null when not set." }
         currency: { type: string, nullable: true }
         price_in_currencies:
           type: object
@@ -2168,6 +2421,10 @@ components:
         notes: { type: string, nullable: true }
         image: { type: string, nullable: true }
         images: { type: array, items: { type: string } }
+        image_urls:
+          type: array
+          description: Authenticated API URLs for images, including private external files. On update, send an existing URL as images[].url to retain it, or a base64 data URL as images[].preview for a new image.
+          items: { type: string }
         thumbnail: { type: string, nullable: true }
         is_active: { type: boolean }
         has_variants: { type: boolean }
@@ -2192,6 +2449,7 @@ components:
         price: { type: number, minimum: 0 }
         selling_price: { type: number, minimum: 0 }
         purchase_price: { type: number, minimum: 0 }
+        tax_rate: { type: number, minimum: 0, maximum: 100, nullable: true, description: "Tax rate in percent, up to 3 decimals. Prices stay net (tax exclusive); null clears it." }
         currency: { type: string, maxLength: 3 }
         stock: { type: integer, minimum: 0 }
         min_stock: { type: integer, minimum: 0 }
@@ -2263,6 +2521,7 @@ components:
       properties:
         id: { type: integer }
         order_number: { type: string }
+        channel_order_number: { type: string, nullable: true, description: Human-readable sales-channel order number }
         source: { type: string, nullable: true }
         external_id: { type: string, nullable: true }
         customer_name: { type: string }
@@ -2275,7 +2534,16 @@ components:
         discount_amount: { type: number, description: "Whole discount (line discounts plus the order discount): subtotal - discount_amount + tax + shipping = total." }
         line_discount_total: { type: number, description: "Present when items are loaded." }
         order_discount_amount: { type: number, description: "Present when items are loaded." }
-        tax: { type: number }
+        tax: { type: number, description: "Sum of the line taxes, plus any order-level tax." }
+        tax_breakdown:
+          type: array
+          description: "Present when items are loaded. Taxable amount and tax per line tax rate (highest first), then one entry with a null rate for tax entered as an amount."
+          items:
+            type: object
+            properties:
+              rate: { type: string, nullable: true }
+              taxable: { type: string }
+              tax: { type: string }
         shipping: { type: number }
         total: { type: number, description: "Computed on the server, never taken from the client." }
         amount_paid: { type: number, description: "Present only with `view_payments` (role and token)." }
@@ -2308,6 +2576,8 @@ components:
         discount_type: { type: string, enum: [percent, fixed], nullable: true }
         discount_value: { type: number, nullable: true }
         discount_amount: { type: number }
+        net_amount: { type: string, description: "subtotal - discount_amount: the line's net before tax." }
+        tax_rate: { type: string, nullable: true, description: "Percent the line was taxed at. Null when its tax is an amount as sent." }
         tax: { type: number }
         total: { type: number, description: "subtotal - discount_amount + tax" }
         metadata: { type: object, additionalProperties: true, nullable: true }
@@ -2456,7 +2726,8 @@ components:
               product_id: { type: integer }
               quantity: { type: integer, minimum: 1 }
               unit_price: { type: number, minimum: 0, description: "Defaults to product.selling_price (or price)." }
-              tax: { type: number, minimum: 0 }
+              tax: { type: number, minimum: 0, description: "Tax amount for a line without tax_rate, kept as sent." }
+              tax_rate: { type: number, minimum: 0, maximum: 100, description: "Tax rate in percent (up to 3 decimals). The server computes the line tax from it after discounts and ignores tax. Lines are not taxed from the product's rate unless you send it." }
               discount_type: { type: string, enum: [percent, fixed] }
               discount_value: { type: number, minimum: 0, description: "A percentage (0-100) or an amount up to quantity x unit price." }
 
@@ -2511,9 +2782,17 @@ components:
         order_date: { type: string, format: date }
         expected_date: { type: string, format: date }
         currency: { type: string, maxLength: 3 }
-        shipping: { type: number, minimum: 0 }
-        tax: { type: number, minimum: 0 }
+        shipping: { type: number, minimum: 0, description: "Never taxed." }
+        tax: { type: number, minimum: 0, description: "PO-level tax amount, for a PO whose lines have no tax_rate. Refused (422 on `tax`) when any line has a tax_rate. The PO's stored tax is this plus the line taxes." }
         notes: { type: string }
+        exchange_rate_mode:
+          type: string
+          enum: [auto, manual, confirm]
+          description: "Only for a currency other than the organization's. Leave it out to apply the organization's provider rate for the order date (an update keeps the current rate unless the currency or order date changes). `auto` asks for the provider rate again; `manual` uses `exchange_rate`; `confirm` accepts the newest stored provider rate even when it is stale. `manual` and `confirm` need `override_purchase_order_exchange_rate` in the role and the token."
+        exchange_rate:
+          type: string
+          description: "1 PO currency = this many organization currency, up to 10 decimals. Sending it implies `exchange_rate_mode: manual`."
+          example: "364.35"
         items:
           type: array
           minItems: 1
@@ -2523,8 +2802,10 @@ components:
             properties:
               product_id: { type: integer }
               quantity: { type: integer, minimum: 1 }
-              unit_cost: { type: number, minimum: 0 }
+              unit_cost: { type: number, minimum: 0, description: "Net (before tax). Receiving records this net cost." }
               supplier_sku: { type: string, maxLength: 255 }
+              tax_rate: { type: number, minimum: 0, maximum: 100, nullable: true, description: "Tax rate in percent (up to 3 decimals). The server computes the line tax from it (lines grouped by rate, each rate's tax rounded once) and ignores tax. Lines are not taxed from the product's rate unless you send it. On update, a line with an `id` that sends neither tax_rate nor tax keeps its rate or amount." }
+              tax: { type: number, minimum: 0, description: "Tax amount for a line without tax_rate, kept as sent." }
 
     WarehouseInput:
       type: object
@@ -2659,12 +2940,14 @@ components:
       properties:
         id: { type: integer }
         transfer_number: { type: string }
-        status: { type: string, enum: [pending, in_transit, completed, cancelled] }
+        status: { type: string, enum: [pending, prepared, in_transit, completed, cancelled] }
         from_location_id: { type: integer }
         to_location_id: { type: integer }
         is_inter_warehouse: { type: boolean }
         shipping_method: { type: string, nullable: true }
         tracking_number: { type: string, nullable: true }
+        prepared_at: { type: string, format: date-time, nullable: true }
+        stock_dispatched_at: { type: string, format: date-time, nullable: true }
         shipped_at: { type: string, format: date-time, nullable: true }
         completed_at: { type: string, format: date-time, nullable: true }
         items:
@@ -2674,6 +2957,7 @@ components:
             properties:
               id: { type: integer }
               product_id: { type: integer }
+              product_variant_id: { type: integer, nullable: true, description: "Required for products sold by variant" }
               quantity: { type: integer }
 
     StockTransferInput:
@@ -2694,6 +2978,7 @@ components:
             required: [product_id, quantity]
             properties:
               product_id: { type: integer }
+              product_variant_id: { type: integer, nullable: true, description: "Required for products sold by variant" }
               quantity: { type: integer, minimum: 1 }
               notes: { type: string, maxLength: 500 }
 
@@ -2704,7 +2989,9 @@ components:
         name: { type: string, maxLength: 255 }
         description: { type: string, maxLength: 1000 }
         audit_type: { type: string, enum: [full, cycle, spot] }
-        warehouse_location_id: { type: integer, description: "Audit the products at this location" }
+        require_variance_approval: { type: boolean, default: false, description: "Require supervisor approval of variances and resolve recount requests before completion. Fixed once the audit starts." }
+        warehouse_id: { type: integer, description: "Count each location bin in this warehouse; warehouse access is required" }
+        warehouse_location_id: { type: integer, description: "Limit the audit to this location, within warehouse_id when provided" }
         notes: { type: string, maxLength: 2000 }
         product_ids:
           type: array

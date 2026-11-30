@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\GraphQL\Queries;
 
 use App\GraphQL\Concerns\RequiresPermissions;
+use App\GraphQL\Support\ListResourceLimits;
 use App\Models\Inventory\StockTransfer;
 use App\Services\WarehouseAccessService;
+use App\Support\Search;
 use GraphQL\Type\Definition\Type;
 use Rebing\GraphQL\Support\Facades\GraphQL;
 use Rebing\GraphQL\Support\Query;
@@ -16,7 +18,7 @@ class StockTransfersQuery extends Query
     use RequiresPermissions;
 
     /** Relations every transfer field may touch, loaded once per query. */
-    public const WITH = ['fromLocation', 'toLocation', 'transferredBy', 'items.product'];
+    public const WITH = ['fromLocation', 'toLocation', 'transferredBy', 'items.product', 'items.variant'];
 
     protected $attributes = [
         'name' => 'stockTransfers',
@@ -44,11 +46,11 @@ class StockTransfersQuery extends Query
 
     public function resolve($root, array $args)
     {
-        return StockTransfer::with(self::WITH)
+        return StockTransfer::with([...self::WITH, ...ListResourceLimits::eager('items')])
             ->forOrganization($this->organizationId())
             ->tap(fn ($q) => app(WarehouseAccessService::class)->scopeByAnyLocation($q, $this->actor(), ['from_location_id', 'to_location_id']))
             ->when($args['status'] ?? null, fn ($query, $status) => $query->byStatus($status))
-            ->when($args['search'] ?? null, fn ($query, $search) => $query->where('transfer_number', 'like', "%{$search}%"))
+            ->when($args['search'] ?? null, fn ($query, $search) => Search::apply($query, ['transfer_number'], $search))
             ->latest()
             ->latest('id')
             ->limit(max(1, min($args['limit'] ?? 50, 100)))

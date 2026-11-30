@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Enums\Permission;
 use App\Models\Inventory\ProductLocation;
+use App\Models\Inventory\StockAudit;
 use App\Models\Purchasing\PurchaseOrder;
 use App\Models\Purchasing\PurchaseOrderItem;
 use App\Models\Setting;
@@ -174,33 +175,28 @@ final class WarehouseAccessService
     }
 
     /**
-     * Receiving books each line into its product's primary location, so a
-     * restricted user may only receive lines that land in their warehouses.
+     * Preflight the effective receipt destinations. PurchaseOrderService also
+     * resolves and authorizes each location while holding its receipt locks.
      *
-     * @param  array<int, array{id: int|string, quantity_to_receive: int|string}>  $items
+     * @param  array<int, array{id: int|string, quantity_to_receive: int|string, receiving_location_id?: int|string|null}>  $items
      *
      * @throws AuthorizationException
      */
     public function authorizeReceiving(User $user, PurchaseOrder $purchaseOrder, array $items): void
     {
-        if (! $this->isRestricted($user)) {
-            return;
-        }
-
-        $itemIds = collect($items)
+        $requested = collect($items)
             ->filter(fn ($item) => (int) ($item['quantity_to_receive'] ?? 0) > 0)
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+            ->keyBy('id');
 
         $lines = PurchaseOrderItem::query()
             ->with('product:id,location_id')
             ->where('purchase_order_id', $purchaseOrder->id)
-            ->whereIn('id', $itemIds)
+            ->whereIn('id', $requested->keys())
             ->get();
 
         foreach ($lines as $line) {
-            $this->authorizeLocation($user, $line->product?->location_id);
+            $override = $requested[$line->id]['receiving_location_id'] ?? null;
+            $this->authorizeLocation($user, $line->receivingLocationId($override !== null ? (int) $override : null));
         }
     }
 
@@ -309,5 +305,23 @@ final class WarehouseAccessService
             Warehouse::query()->where('warehouses.organization_id', $user->organization_id),
             $user,
         );
+    }
+
+    public function authorizeStockAudit(User $user, StockAudit $audit): void
+    {
+        if ($audit->warehouse_id !== null) {
+            $this->authorizeWarehouse($user, (int) $audit->warehouse_id);
+        } else {
+            $this->authorizeLocation($user, $audit->warehouse_location_id);
+        }
+    }
+
+    public function scopeStockAudits($query, User $user): void
+    {
+        $ids = $this->accessibleWarehouseIds($user);
+        if ($ids !== null) {
+            $query->where(fn ($q) => $q->whereIn('warehouse_id', $ids)
+                ->orWhereHas('warehouseLocation', fn ($locations) => $locations->whereIn('warehouse_id', $ids)));
+        }
     }
 }

@@ -44,7 +44,7 @@ sudo mysql -e "GRANT ALL PRIVILEGES ON inventoros.* TO 'inventoros'@'localhost';
 sudo mysql -e "FLUSH PRIVILEGES;"
 ```
 
-6. Clone and set up Inventoros:
+6. Clone and set up Inventoros (or download it with Composer instead, see [Install with Composer](installation-composer)):
 
 ```bash
 cd /var/www
@@ -134,6 +134,12 @@ sudo systemctl restart nginx
 http://your-domain.com/install
 ```
 
+The installer asks for a setup token. Set `INVENTOROS_SETUP_TOKEN` in `.env` beforehand (for example `openssl rand -hex 24`), or read the token the installer generates on its first visit:
+
+```bash
+sudo cat /var/www/inventoros/storage/app/private/setup-token
+```
+
 The database step writes the connection you enter to `.env` (`DB_CONNECTION`, host, database and credentials) and creates the tables in that database. Finishing the installer (creating the admin account) sets `APP_ENV=production` and `APP_DEBUG=false`, so a site set up with the example `.env` does not stay in debug mode.
 
 ## CentOS / RHEL
@@ -189,7 +195,7 @@ sudo mysql -e "GRANT ALL PRIVILEGES ON inventoros.* TO 'inventoros'@'localhost';
 sudo mysql -e "FLUSH PRIVILEGES;"
 ```
 
-7. Clone and set up Inventoros, then edit `.env` as in Ubuntu step 7 (including `APP_ENV=production` and `APP_DEBUG=false`):
+7. Clone and set up Inventoros (or download it with Composer instead, see [Install with Composer](installation-composer)), then edit `.env` as in Ubuntu step 7 (including `APP_ENV=production` and `APP_DEBUG=false`):
 
 ```bash
 cd /var/www
@@ -281,7 +287,7 @@ sudo mysql -e "GRANT ALL PRIVILEGES ON inventoros.* TO 'inventoros'@'localhost';
 sudo mysql -e "FLUSH PRIVILEGES;"
 ```
 
-7. The remaining steps are identical to Ubuntu. Clone the repo, install dependencies, build assets, configure `.env`, set permissions, and configure Nginx (Ubuntu steps 6 through 10):
+7. The remaining steps are identical to Ubuntu. Clone the repo (or download it with Composer instead, see [Install with Composer](installation-composer)), install dependencies, build assets, configure `.env`, set permissions, and configure Nginx (Ubuntu steps 6 through 10):
 
 ```bash
 cd /var/www
@@ -292,6 +298,10 @@ sudo npm install && sudo npm run build
 sudo cp .env.example .env
 sudo php artisan key:generate
 ```
+
+## Install with Composer instead of git
+
+You can download Inventoros with `composer create-project inventoros/inventoros` in place of the `git clone` step in any of the guides above, then carry on with editing `.env`. [Install with Composer](installation-composer) covers it in full, including how to update a Composer install.
 
 ## Scheduler and queue worker
 

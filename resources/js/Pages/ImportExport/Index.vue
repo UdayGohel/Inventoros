@@ -1,6 +1,9 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
+import SectionTabs from '@/Components/ui/SectionTabs.vue';
+import SectionPanel from '@/Components/ui/SectionPanel.vue';
 import Card from '@/Components/ui/Card.vue';
 import Button from '@/Components/ui/Button.vue';
 import Badge from '@/Components/ui/Badge.vue';
@@ -19,7 +22,7 @@ import {
     FileText,
     Check,
     Info,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 
 const props = defineProps({
     categories: Array,
@@ -43,8 +46,12 @@ const page = usePage();
 const { hasPermission, canVisit } = usePermissions();
 
 const canExport = computed(() => hasPermission('export_data'));
+const canExportProducts = computed(() => canExport.value && hasPermission('view_products'));
+const canExportOrders = computed(() => canExport.value && hasPermission('view_orders'));
 const canExportUsers = computed(() => canExport.value && hasPermission('view_users'));
 const canImport = computed(() => hasPermission('import_data'));
+// Product import creates and updates products, so it also needs a product permission.
+const canImportProducts = computed(() => canImport.value && (hasPermission('create_products') || hasPermission('edit_products')));
 const canImportOrders = computed(() => canImport.value && hasPermission('create_orders'));
 const canImportUsers = computed(() => canImport.value && hasPermission('create_users'));
 
@@ -52,7 +59,7 @@ const canImportUsers = computed(() => canImport.value && hasPermission('create_u
 
 const tabs = computed(() => [
     { key: 'products', label: t('importExport.tabs.products'), visible: true },
-    { key: 'orders', label: t('importExport.tabs.orders'), visible: canExport.value || canImportOrders.value },
+    { key: 'orders', label: t('importExport.tabs.orders'), visible: canExportOrders.value || canImportOrders.value },
     { key: 'users', label: t('importExport.tabs.users'), visible: canExportUsers.value || canImportUsers.value },
 ].filter((tab) => tab.visible));
 
@@ -185,7 +192,7 @@ const submitUserImport = () => {
 const fieldLabel = 'mb-1 block text-sm font-medium text-text-secondary';
 const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface-canvas px-3 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring';
 const checkbox = 'h-4 w-4 rounded border-border-subtle bg-surface-canvas text-brand ds-focus-ring';
-const thClass = 'px-4 py-2.5 text-left text-xs font-medium text-text-secondary';
+const thClass = 'px-4 py-2.5 text-start text-xs font-medium text-text-secondary';
 const code = 'rounded bg-surface-overlay px-1 py-0.5 font-mono text-xs text-text-primary';
 </script>
 
@@ -195,7 +202,7 @@ const code = 'rounded bg-surface-overlay px-1 py-0.5 font-mono text-xs text-text
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <span class="font-medium text-text-primary">{{ t('nav.importExport') }}</span>
             </div>
@@ -206,33 +213,12 @@ const code = 'rounded bg-surface-overlay px-1 py-0.5 font-mono text-xs text-text
 
             <ImportResult v-if="importResult" :result="importResult" class="mt-6" @dismiss="importResult = null" />
 
-            <!-- Tabs -->
-            <div class="mt-6 border-b border-border-subtle">
-                <nav class="ds-tabs -mb-px gap-6 sm:gap-8" role="tablist">
-                    <button
-                        v-for="tab in tabs"
-                        :key="tab.key"
-                        type="button"
-                        role="tab"
-                        :aria-selected="activeTab === tab.key"
-                        :class="[
-                            'border-b-2 px-1 py-3 text-sm font-medium transition-colors ds-focus-ring',
-                            activeTab === tab.key
-                                ? 'border-brand text-brand'
-                                : 'border-transparent text-text-tertiary hover:border-border-strong hover:text-text-secondary'
-                        ]"
-                        @click="activeTab = tab.key"
-                    >
-                        {{ tab.label }}
-                    </button>
-                </nav>
-            </div>
-
+            <SectionTabs v-model="activeTab" :tabs="tabs" :label="t('importExport.title')" class="mt-6">
             <!-- ============================ PRODUCTS ============================ -->
-            <div v-show="activeTab === 'products'">
+            <SectionPanel tab="products">
                 <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
                     <!-- Export Section -->
-                    <Card v-if="canExport">
+                    <Card v-if="canExportProducts">
                         <div class="mb-4 flex items-center gap-3">
                             <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-soft text-brand">
                                 <Download :size="18" />
@@ -288,7 +274,7 @@ const code = 'rounded bg-surface-overlay px-1 py-0.5 font-mono text-xs text-text
 
                                 <div class="flex items-center">
                                     <input id="low_stock" v-model="exportFilters.low_stock" type="checkbox" :class="checkbox" />
-                                    <label for="low_stock" class="ml-2 text-sm font-medium text-text-secondary">{{ t('importExport.export.lowStockOnly') }}</label>
+                                    <label for="low_stock" class="ms-2 text-sm font-medium text-text-secondary">{{ t('importExport.export.lowStockOnly') }}</label>
                                 </div>
 
                                 <Button
@@ -333,7 +319,7 @@ const code = 'rounded bg-surface-overlay px-1 py-0.5 font-mono text-xs text-text
                     </Card>
 
                     <!-- Import Section -->
-                    <Card v-if="canImport">
+                    <Card v-if="canImportProducts">
                         <div class="mb-4 flex items-center gap-3">
                             <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-soft text-brand">
                                 <Upload :size="18" />
@@ -380,7 +366,7 @@ const code = 'rounded bg-surface-overlay px-1 py-0.5 font-mono text-xs text-text
                     </Card>
                 </div>
 
-                <Card v-if="canImport" class="mt-4">
+                <Card v-if="canImportProducts" class="mt-4">
                     <h3 class="mb-4 text-sm font-semibold text-text-primary">{{ t('importExport.import.instructions') }}</h3>
 
                     <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -427,7 +413,7 @@ const code = 'rounded bg-surface-overlay px-1 py-0.5 font-mono text-xs text-text
                                         {{ t('importExport.products.currencyNote') }}
                                         <template v-if="currencyColumns.length">
                                             {{ t('importExport.products.currencyColumnsInUse') }}
-                                            <code v-for="column in currencyColumns" :key="column" :class="[code, 'mr-1']">{{ column }}</code>
+                                            <code v-for="column in currencyColumns" :key="column" :class="[code, 'me-1']">{{ column }}</code>
                                         </template>
                                     </span>
                                 </li>
@@ -439,12 +425,12 @@ const code = 'rounded bg-surface-overlay px-1 py-0.5 font-mono text-xs text-text
                         </div>
                     </div>
                 </Card>
-            </div>
+            </SectionPanel>
 
             <!-- ============================= ORDERS ============================= -->
-            <div v-show="activeTab === 'orders'">
+            <SectionPanel tab="orders">
                 <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    <Card v-if="canExport">
+                    <Card v-if="canExportOrders">
                         <div class="mb-4 flex items-center gap-3">
                             <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-soft text-brand">
                                 <Download :size="18" />
@@ -590,10 +576,10 @@ const code = 'rounded bg-surface-overlay px-1 py-0.5 font-mono text-xs text-text
                         </div>
                     </div>
                 </Card>
-            </div>
+            </SectionPanel>
 
             <!-- ============================== USERS ============================= -->
-            <div v-show="activeTab === 'users'">
+            <SectionPanel tab="users">
                 <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
                     <Card v-if="canExportUsers">
                         <div class="mb-4 flex items-center gap-3">
@@ -673,7 +659,7 @@ const code = 'rounded bg-surface-overlay px-1 py-0.5 font-mono text-xs text-text
                         <li class="flex items-start gap-2"><Info :size="16" class="mt-0.5 shrink-0 text-brand" /><span>{{ t('importExport.users.ruleEscalation') }}</span></li>
                     </ul>
                 </Card>
-            </div>
+            </SectionPanel>
 
             <!-- Recent Exports (queued downloads) -->
             <section v-if="props.exports.length" class="mt-8">
@@ -683,7 +669,7 @@ const code = 'rounded bg-surface-overlay px-1 py-0.5 font-mono text-xs text-text
                 <p class="mb-4 text-sm text-text-tertiary">
                     {{ t('importExport.exports.description') }}
                 </p>
-                <div class="w-full overflow-x-auto rounded-lg border border-border-subtle bg-surface-raised">
+                <TableViewport class="w-full overflow-x-auto rounded-lg border border-border-subtle bg-surface-raised">
                     <table class="w-full text-sm">
                         <thead>
                             <tr class="border-b border-border-subtle">
@@ -691,7 +677,7 @@ const code = 'rounded bg-surface-overlay px-1 py-0.5 font-mono text-xs text-text
                                 <th :class="thClass">{{ t('common.type') }}</th>
                                 <th :class="thClass">{{ t('importExport.exports.rows') }}</th>
                                 <th :class="thClass">{{ t('common.status') }}</th>
-                                <th :class="[thClass, 'text-right']">{{ t('importExport.exports.action') }}</th>
+                                <th :class="[thClass, 'text-end']">{{ t('importExport.exports.action') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -717,7 +703,7 @@ const code = 'rounded bg-surface-overlay px-1 py-0.5 font-mono text-xs text-text
                                         {{ t(`importExport.exports.statuses.${e.expired ? 'expired' : e.status}`) }}
                                     </Badge>
                                 </td>
-                                <td class="px-4 py-3 text-right">
+                                <td class="px-4 py-3 text-end">
                                     <a
                                         v-if="e.status === 'completed' && !e.expired"
                                         :href="route('import-export.download', e.id)"
@@ -729,8 +715,9 @@ const code = 'rounded bg-surface-overlay px-1 py-0.5 font-mono text-xs text-text
                             </tr>
                         </tbody>
                     </table>
-                </div>
+                </TableViewport>
             </section>
+            </SectionTabs>
         </div>
     </AppLayout>
 </template>

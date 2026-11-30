@@ -117,7 +117,7 @@ class SupplierController extends Controller
         }
 
         return redirect()->route('suppliers.index')
-            ->with('success', 'Supplier created successfully.');
+            ->with('success', __('Supplier created successfully.'));
     }
 
     /**
@@ -202,7 +202,7 @@ class SupplierController extends Controller
         }
 
         return redirect()->route('suppliers.index')
-            ->with('success', 'Supplier updated successfully.');
+            ->with('success', __('Supplier updated successfully.'));
     }
 
     /**
@@ -223,12 +223,12 @@ class SupplierController extends Controller
         if ($supplier->products()->count() > 0) {
             if ($request->wantsJson()) {
                 return response()->json([
-                    'message' => 'Cannot delete supplier with associated products.',
+                    'message' => __('Cannot delete supplier with associated products.'),
                 ], 422);
             }
 
             return redirect()->route('suppliers.index')
-                ->with('error', 'Cannot delete supplier with associated products.');
+                ->with('error', __('Cannot delete supplier with associated products.'));
         }
 
         // Block deletion while the supplier still has open (non-terminal) POs.
@@ -236,7 +236,7 @@ class SupplierController extends Controller
         // withTrashed, so deleting one with open POs would leave those POs with
         // a null supplier across the index/show and receiving flows.
         if ($supplier->hasOpenPurchaseOrders()) {
-            $message = 'Cannot delete a supplier with open purchase orders.';
+            $message = __('Cannot delete a supplier with open purchase orders.');
             if ($request->wantsJson()) {
                 return response()->json(['message' => $message], 422);
             }
@@ -255,6 +255,6 @@ class SupplierController extends Controller
         }
 
         return redirect()->route('suppliers.index')
-            ->with('success', 'Supplier deleted successfully.');
+            ->with('success', __('Supplier deleted successfully.'));
     }
 }

@@ -17,7 +17,7 @@ export function useQuickReorder(rows) {
     const selected = ref([]);
     const submitting = ref(false);
 
-    const orderable = computed(() => (unref(rows) || []).filter((row) => row.supplier_id));
+    const orderable = computed(() => (unref(rows) || []).filter((row) => row.supplier_id && row.can_quick_reorder !== false));
 
     const isSelected = (id) => selected.value.includes(id);
 
@@ -35,17 +35,23 @@ export function useQuickReorder(rows) {
         selected.value = allSelected.value ? [] : orderable.value.map((row) => row.id);
     };
 
-    const createPurchaseOrders = (ids = selected.value) => {
+    // A caller may supply scoped feedback (for example inside a stock review)
+    // without changing the table/report callers' default Inertia behaviour.
+    const createPurchaseOrders = (ids = selected.value, feedback = {}) => {
         if (!ids.length || submitting.value) return;
 
         router.post(
             route('purchase-orders.quick-reorder'),
             { product_ids: ids },
             {
+                ...feedback,
                 preserveScroll: true,
                 onStart: () => (submitting.value = true),
                 onFinish: () => (submitting.value = false),
-                onSuccess: () => (selected.value = []),
+                onSuccess: () => {
+                    selected.value = [];
+                    feedback.onSuccess?.();
+                },
             }
         );
     };

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\HandlesApiResponses;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\ProductCategory\StoreProductCategoryRequest;
 use App\Http\Requests\Api\ProductCategory\UpdateProductCategoryRequest;
 use App\Http\Resources\ProductCategoryResource;
 use App\Models\Inventory\ProductCategory;
+use App\Support\Search;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,6 +21,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  */
 class ProductCategoryController extends Controller
 {
+    use HandlesApiResponses;
+
     /**
      * List categories.
      */
@@ -35,7 +39,7 @@ class ProductCategoryController extends Controller
         $query = ProductCategory::withCount('products')
             ->forOrganization($organizationId)
             ->when($request->input('search'), function ($query, $search) {
-                $query->where('name', 'like', "%{$search}%");
+                Search::apply($query, ['name'], $search);
             })
             ->when($request->input('is_active') !== null, function ($query) use ($request) {
                 $query->where('is_active', filter_var($request->input('is_active'), FILTER_VALIDATE_BOOLEAN));
@@ -50,7 +54,7 @@ class ProductCategoryController extends Controller
         $sortDir = ($request->input('sort_dir') === 'desc') ? 'desc' : 'asc';
         $query->orderBy($sortBy, $sortDir);
 
-        $perPage = min($request->input('per_page', 15), 100);
+        $perPage = $this->perPage($request);
         $categories = $query->paginate($perPage);
 
         return ProductCategoryResource::collection($categories);

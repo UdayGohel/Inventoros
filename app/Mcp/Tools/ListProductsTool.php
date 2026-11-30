@@ -6,6 +6,9 @@ namespace App\Mcp\Tools;
 
 use App\Mcp\Concerns\AuthenticatesMcpRequest;
 use App\Models\Inventory\Product;
+use App\Services\StockReservationService;
+use App\Support\PageSize;
+use App\Support\Search;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -32,7 +35,7 @@ class ListProductsTool extends Tool
             'sort_by' => $schema->string()->enum(['created_at', 'updated_at', 'name', 'sku', 'price', 'stock'])->description('Sort column.'),
             'sort_dir' => $schema->string()->enum(['asc', 'desc'])->description('Sort direction (default: desc).'),
             'page' => $schema->integer()->description('1-indexed page number.'),
-            'per_page' => $schema->integer()->description('Items per page (default 15, max 100).'),
+            'per_page' => $schema->integer()->min(1)->max(100)->description('Items per page (default 15, max 100).'),
         ];
     }
 
@@ -50,9 +53,7 @@ class ListProductsTool extends Tool
             })
             ->when($request->get('search'), function ($q, $search) {
                 $q->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('sku', 'like', "%{$search}%")
-                        ->orWhere('barcode', 'like', "%{$search}%");
+                    Search::apply($q, ['name', 'sku', 'barcode'], $search);
                 });
             })
             ->when($request->get('category_id'), fn ($q, $id) => $q->where('category_id', $id))
@@ -64,10 +65,11 @@ class ListProductsTool extends Tool
         $sortDir = $request->get('sort_dir') === 'asc' ? 'asc' : 'desc';
         $query->orderBy($sortBy, $sortDir);
 
-        $perPage = min((int) ($request->get('per_page') ?? 15), 100);
+        $perPage = PageSize::resolve($request->get('per_page'), 15, 100);
         $page = max((int) ($request->get('page') ?? 1), 1);
 
         $paginator = $query->paginate(perPage: $perPage, page: $page);
+        app(StockReservationService::class)->preloadReserved($paginator->items());
 
         return Response::json([
             'data' => collect($paginator->items())->map(fn (Product $p) => [
@@ -77,7 +79,12 @@ class ListProductsTool extends Tool
                 'barcode' => $p->barcode,
                 'price' => $p->price,
                 'selling_price' => $p->selling_price,
+                'tax_rate' => $p->tax_rate,
                 'stock' => $p->stock,
+                // Products sold by variant keep their stock on the variants.
+                'total_stock' => $p->total_stock,
+                'reserved_stock' => $p->reserved_stock,
+                'available_stock' => $p->available_stock,
                 'min_stock' => $p->min_stock,
                 'is_active' => (bool) $p->is_active,
                 'category' => $p->category?->only(['id', 'name']),

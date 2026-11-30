@@ -1,4 +1,6 @@
 <script setup>
+import DialogSurface from '@/Components/DialogSurface.vue';
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -6,7 +8,7 @@ import Button from '@/Components/ui/Button.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import { Head, Link, useForm, router, usePage } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
-import { ArrowLeft, Pencil, Trash2, Send, RefreshCw, RotateCcw, ChevronDown, Inbox, X } from 'lucide-vue-next';
+import { ArrowLeft, Pencil, Trash2, Send, RefreshCw, RotateCcw, ChevronDown, Inbox, X } from '@lucide/vue';
 
 import { useI18n } from 'vue-i18n';
 import { displayDateTime } from '@/lib/dates';
@@ -189,7 +191,7 @@ const isGroupPartiallySelected = (form, group) => {
     return selectedCount > 0 && selectedCount < groupEvents.length;
 };
 
-const thClass = 'px-4 py-2.5 text-left text-xs font-medium text-text-secondary';
+const thClass = 'px-4 py-2.5 text-start text-xs font-medium text-text-secondary';
 const fieldLabel = 'mb-1 block text-sm font-medium text-text-secondary';
 const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface-canvas px-3 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring';
 const fieldError = 'mt-1 text-xs text-status-danger';
@@ -201,7 +203,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('settings.account.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('settings.account.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('settings.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.settings') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -231,9 +233,9 @@ const fieldError = 'mt-1 text-xs text-status-danger';
             </template>
         </PageHeader>
 
-        <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div class="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
             <!-- Main Content -->
-            <div class="space-y-4 lg:col-span-2">
+            <div class="space-y-4 xl:col-span-2">
                 <!-- Webhook Details Card -->
                 <Card :padded="false">
                     <div class="px-5 pt-5"><h3 class="text-sm font-semibold text-text-primary">{{ t('settings.webhooks.show.title') }}</h3></div>
@@ -270,7 +272,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                     class="mt-1 rounded-lg bg-slate-900 p-4 font-mono text-xs text-slate-500"
                                 >
                                     ****************
-                                    <p class="mt-2 font-sans text-text-tertiary">
+                                    <p class="mt-2 font-sans text-slate-300">
                                         {{ t('settings.webhooks.show.secretHidden') }}
                                     </p>
                                 </dd>
@@ -320,7 +322,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                 <Card :padded="false">
                     <div class="px-5 pt-5"><h3 class="text-sm font-semibold text-text-primary">{{ t('settings.webhooks.show.deliveryLogs') }}</h3></div>
                     <div class="p-5">
-                        <div class="w-full overflow-x-auto rounded-lg border border-border-subtle">
+                        <TableViewport class="w-full overflow-x-auto rounded-lg border border-border-subtle">
                             <table class="w-full text-sm">
                                 <thead>
                                     <tr class="border-b border-border-subtle">
@@ -329,7 +331,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                         <th :class="thClass">{{ t('settings.webhooks.show.attempts') }}</th>
                                         <th :class="thClass">{{ t('settings.webhooks.show.response') }}</th>
                                         <th :class="thClass">{{ t('common.createdAt') }}</th>
-                                        <th :class="[thClass, 'text-right']">{{ t('common.actions') }}</th>
+                                        <th :class="[thClass, 'text-end']">{{ t('common.actions') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -368,7 +370,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                             <td class="px-4 py-3 text-sm text-text-tertiary">
                                                 {{ formatDate(delivery.created_at) }}
                                             </td>
-                                            <td class="px-4 py-3 text-right">
+                                            <td class="px-4 py-3 text-end">
                                                 <div class="flex items-center justify-end gap-1">
                                                     <button
                                                         @click.stop="toggleDeliveryExpand(delivery.id)"
@@ -406,7 +408,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                     </template>
                                 </tbody>
                             </table>
-                        </div>
+                        </TableViewport>
 
                         <!-- Pagination -->
                         <div v-if="deliveries.data.length > 0" class="mt-4 flex items-center justify-between">
@@ -426,9 +428,9 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                         ]"
                                         v-html="link.label"
                                     />
-                                    <span
+                                    <span role="link" aria-disabled="true"
                                         v-else
-                                        class="inline-flex cursor-not-allowed items-center rounded-md border border-border-subtle bg-surface-canvas px-3 py-1.5 text-sm font-medium text-text-tertiary opacity-50"
+                                        class="inline-flex cursor-not-allowed items-center rounded-md border border-border-subtle bg-surface-canvas px-3 py-1.5 text-sm font-medium text-text-tertiary"
                                         v-html="link.label"
                                     />
                                 </template>
@@ -502,7 +504,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
         </div>
 
         <!-- Edit Modal -->
-        <Teleport to="body">
+        <DialogSurface :show="!!(showEditModal)" @close="closeEditModal">
             <div v-if="showEditModal" class="fixed inset-0 z-50 flex items-center justify-center">
                 <div class="fixed inset-0 bg-black/50" @click="closeEditModal"></div>
                 <div class="relative mx-4 my-8 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border-subtle bg-surface-raised p-6 shadow-lg">
@@ -510,7 +512,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                         <h3 class="text-base font-semibold text-text-primary">
                             {{ t('settings.webhooks.editWebhook') }}
                         </h3>
-                        <button @click="closeEditModal" class="rounded-md p-1.5 text-text-tertiary transition-colors hover:bg-surface-overlay hover:text-text-primary">
+                        <button type="button" :aria-label="t('common.dismiss')" @click="closeEditModal" class="rounded-md p-1.5 text-text-tertiary transition-colors hover:bg-surface-overlay hover:text-text-primary">
                             <X :size="18" />
                         </button>
                     </div>
@@ -559,11 +561,11 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                             @change="selectAllInGroup(editForm, group)"
                                             class="rounded border-border-strong bg-surface-canvas text-brand focus:ring-brand"
                                         />
-                                        <label :for="`show-edit-group-${group}`" class="ml-2 text-sm font-medium text-text-primary">
+                                        <label :for="`show-edit-group-${group}`" class="ms-2 text-sm font-medium text-text-primary">
                                             {{ group }}
                                         </label>
                                     </div>
-                                    <div class="ml-6 space-y-1">
+                                    <div class="ms-6 space-y-1">
                                         <div v-for="(description, event) in events" :key="event" class="flex items-start">
                                             <input
                                                 :id="`show-edit-event-${event}`"
@@ -572,7 +574,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                                 @change="toggleEvent(editForm, event)"
                                                 class="mt-1 rounded border-border-strong bg-surface-canvas text-brand focus:ring-brand"
                                             />
-                                            <label :for="`show-edit-event-${event}`" class="ml-2">
+                                            <label :for="`show-edit-event-${event}`" class="ms-2">
                                                 <span class="font-mono text-sm text-text-primary">{{ event }}</span>
                                                 <p class="text-xs text-text-tertiary">{{ description }}</p>
                                             </label>
@@ -591,10 +593,10 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                 type="checkbox"
                                 class="rounded border-border-strong bg-surface-canvas text-brand focus:ring-brand"
                             />
-                            <label for="show-edit-active" class="ml-2 text-sm text-text-primary">
+                            <label for="show-edit-active" class="ms-2 text-sm text-text-primary">
                                 {{ t('common.active') }}
                             </label>
-                            <span class="ml-2 text-xs text-text-tertiary">
+                            <span class="ms-2 text-xs text-text-tertiary">
                                 {{ t('settings.webhooks.inactiveHint') }}
                             </span>
                         </div>
@@ -612,6 +614,6 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                     </form>
                 </div>
             </div>
-        </Teleport>
+        </DialogSurface>
     </AppLayout>
 </template>

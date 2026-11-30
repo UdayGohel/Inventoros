@@ -4,6 +4,7 @@ import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 const { t } = useI18n();
@@ -17,28 +18,35 @@ defineProps({
     },
 });
 
-const user = usePage().props.auth.user;
+const page = usePage();
+const user = page.props.auth.user;
 
 const form = useForm({
     name: user.name,
     email: user.email,
+    current_password: '',
 });
+
+// Changing the sign-in email needs the current password.
+const emailChanged = computed(() =>
+    (form.email || '').trim().toLowerCase() !== (page.props.auth.user?.email || '').toLowerCase(),
+);
 </script>
 
 <template>
     <section>
         <header>
-            <h2 class="text-lg font-medium text-gray-900 dark:text-gray-900 dark:text-gray-100">
+            <h2 class="text-lg font-medium text-text-primary">
                 {{ t('profile.info.title') }}
             </h2>
 
-            <p class="mt-1 text-sm text-gray-600 dark:text-gray-500 dark:text-gray-400">
+            <p class="mt-1 text-sm text-text-secondary">
                 {{ t('profile.info.description') }}
             </p>
         </header>
 
         <form
-            @submit.prevent="form.patch(route('profile.update'))"
+            @submit.prevent="form.patch(route('profile.update'), { onFinish: () => form.reset('current_password') })"
             class="mt-6 space-y-6"
         >
             <div>
@@ -72,6 +80,21 @@ const form = useForm({
                 <InputError class="mt-2" :message="form.errors.email" />
             </div>
 
+            <div v-if="emailChanged || form.errors.current_password">
+                <InputLabel for="profile_current_password" :value="t('profile.password.currentPassword')" />
+
+                <TextInput
+                    id="profile_current_password"
+                    type="password"
+                    class="mt-1 block w-full"
+                    v-model="form.current_password"
+                    required
+                    autocomplete="current-password"
+                />
+
+                <InputError class="mt-2" :message="form.errors.current_password" />
+            </div>
+
             <div v-if="mustVerifyEmail && user.email_verified_at === null">
                 <p class="mt-2 text-sm text-gray-800 dark:text-gray-200">
                     {{ t('profile.info.unverified') }}
@@ -79,7 +102,7 @@ const form = useForm({
                         :href="route('verification.send')"
                         method="post"
                         as="button"
-                        class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:text-gray-500 dark:text-gray-400 dark:hover:text-gray-900 dark:text-gray-100 dark:focus:ring-offset-gray-800"
+                        class="rounded-md text-sm text-text-secondary underline hover:text-text-primary ds-focus-ring"
                     >
                         {{ t('profile.info.resendVerification') }}
                     </Link>
@@ -104,7 +127,7 @@ const form = useForm({
                 >
                     <p
                         v-if="form.recentlySuccessful"
-                        class="text-sm text-gray-600 dark:text-gray-500 dark:text-gray-400"
+                        class="text-sm text-text-secondary"
                     >
                         {{ t('common.saved') }}
                     </p>

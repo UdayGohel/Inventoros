@@ -21,6 +21,7 @@ use App\Models\Order\Order;
 use App\Models\Purchasing\PurchaseOrder;
 use App\Models\Scopes\OrganizationScope;
 use App\Models\User;
+use App\Services\ExchangeRates\OrganizationCurrencyConverter;
 use App\Services\Organizations\ActiveOrganization;
 use App\Support\ApprovalSettings;
 use Illuminate\Database\Eloquent\Model;
@@ -178,23 +179,54 @@ final class ApprovalService
     // ==================== STOCK ADJUSTMENTS ====================
 
     /**
-     * The money value of an adjustment: |quantity| x unit cost, using the
-     * variant's cost for a variant and falling back to the selling price
-     * when no purchase price is recorded.
+     * The money value of an adjustment in the organization's currency:
+     * |quantity| x unit cost, using the variant's cost for a variant and
+     * falling back to the selling price when no purchase price is recorded.
+     * Null when there is no cost, or when the product is priced in another
+     * currency with no stored exchange rate.
      */
     public function adjustmentValue(Product $product, ?ProductVariant $variant, int $quantity): ?float
+    {
+        return $this->organizationAdjustmentValue($product, $variant, $quantity)['value'];
+    }
+
+    public function stockAdjustmentNeedsApproval(Product $product, ?ProductVariant $variant, int $quantity): bool
+    {
+        $value = $this->organizationAdjustmentValue($product, $variant, $quantity);
+
+        // A value that cannot be converted cannot be shown to be under the
+        // threshold, so it is treated as over it (as purchase orders are).
+        return ApprovalSettings::forOrganization($product->organization_id)
+            ->stockAdjustmentNeedsApproval($quantity, $value['unconvertible'] ? PHP_FLOAT_MAX : $value['value']);
+    }
+
+    /**
+     * @return array{value: float|null, unconvertible: bool}
+     */
+    private function organizationAdjustmentValue(Product $product, ?ProductVariant $variant, int $quantity): array
     {
         $unit = $variant
             ? ($variant->purchase_price ?? $variant->price ?? $product->purchase_price ?? $product->price)
             : ($product->purchase_price ?? $product->price);
 
-        return $unit === null ? null : round(abs($quantity) * (float) $unit, 2);
-    }
+        if ($unit === null) {
+            return ['value' => null, 'unconvertible' => false];
+        }
 
-    public function stockAdjustmentNeedsApproval(Product $product, ?ProductVariant $variant, int $quantity): bool
-    {
-        return ApprovalSettings::forOrganization($product->organization_id)
-            ->stockAdjustmentNeedsApproval($quantity, $this->adjustmentValue($product, $variant, $quantity));
+        $value = round(abs($quantity) * (float) $unit, 2);
+
+        // Product prices are in the product's own currency; the threshold is
+        // in the organization's.
+        $converted = app(OrganizationCurrencyConverter::class)
+            ->toOrganizationCurrency((int) $product->organization_id, $value, $product->currency);
+
+        if ($converted === null) {
+            return ['value' => $value, 'unconvertible' => false]; // same currency
+        }
+
+        return $converted['amount'] === null
+            ? ['value' => null, 'unconvertible' => true]
+            : ['value' => round((float) $converted['amount'], 2), 'unconvertible' => false];
     }
 
     /**
@@ -243,6 +275,18 @@ final class ApprovalService
         $onHand = (int) ($variant?->stock ?? $product->stock);
         if ($quantity < 0 && $onHand + $quantity < 0) {
             throw new InsufficientStockException('Cannot remove '.abs($quantity)." units; only {$onHand} on hand.");
+        }
+
+        // Units promised by stock reservations cannot be removed either,
+        // except by a physical correction (see StockAdjustment::adjust()).
+        $reservations = app(StockReservationService::class);
+        if ($quantity < 0 && ! $reservations->isPhysicalCorrection($type)) {
+            $reserved = $reservations->reservedTotal((int) $product->id, $variant?->id);
+            if ($reserved > 0 && $onHand + $quantity < $reserved) {
+                throw new InsufficientStockException(
+                    'Cannot remove '.abs($quantity).' units; only '.max(0, $onHand - $reserved)." available ({$onHand} on hand, {$reserved} reserved)."
+                );
+            }
         }
 
         $request = DB::transaction(function () use ($user, $product, $variant, $quantity, $type, $reason, $notes, $locationId) {
@@ -444,6 +488,7 @@ final class ApprovalService
                 reference: $reference,
                 allowNegative: false,
                 actor: $actor,
+                locationId: $locationId,
             );
         }
 
@@ -495,7 +540,8 @@ final class ApprovalService
             self::PURCHASE_ORDER => [$subject->approval_requested_by, $subject->created_by],
             self::STOCK_TRANSFER => [$subject->approval_requested_by, $subject->transferred_by],
             self::STOCK_ADJUSTMENT => [$subject->requested_by],
-            self::SALES_ORDER => [$subject->created_by],
+            // The creator, and whoever sent it back for approval by changing it.
+            self::SALES_ORDER => [$subject->created_by, $subject->approval_requested_by],
         };
 
         return array_values(array_map('intval', array_filter($ids)));
@@ -563,7 +609,7 @@ final class ApprovalService
      *
      * @return Collection<int, array<string, mixed>>
      */
-    public function pendingFor(User $user): Collection
+    public function pendingFor(User $user, ?int $limit = null): Collection
     {
         $items = collect();
         // A scoped API token only sees the kinds of request it may decide.
@@ -576,14 +622,23 @@ final class ApprovalService
                 continue;
             }
 
-            foreach ($this->pendingQuery($type, $user->organization_id)->get() as $subject) {
+            $query = $this->pendingQuery($type, $user->organization_id);
+            // GraphQL requests a bounded view; browser lists and counts keep
+            // their complete result when no limit is supplied. Bound before
+            // hydration rather than trimming an already unbounded collection.
+            if ($limit !== null) {
+                $query->limit(max(1, $limit));
+            }
+            foreach ($query->get() as $subject) {
                 if ($this->canDecide($user, $type, $subject)) {
                     $items->push($this->describe($type, $subject) + ['can_decide' => true]);
                 }
             }
         }
 
-        return $items->sortBy('requested_at')->values();
+        $items = $items->sortBy('requested_at')->values();
+
+        return $limit === null ? $items : $items->take(max(1, $limit))->values();
     }
 
     public function pendingCountFor(User $user): int
@@ -717,7 +772,23 @@ final class ApprovalService
 
     // ==================== NOTIFY / LOG ====================
 
-    private function notifyApprovers(string $type, Model $subject, User $requester): void
+    /**
+     * A decided sales order went back to pending because its terms changed
+     * (see Order::requireReapprovalIfDecided()): log it and ask the
+     * approvers to decide again. Runs after the change is committed.
+     */
+    public function requestOrderReapproval(Order $order, ?User $editor): void
+    {
+        $order = $order->fresh() ?? $order;
+        // Null when nobody is known (a background job, a creator who left):
+        // the approvers are still told, with the change attributed to the system.
+        $requester = $editor ?? $order->creator;
+
+        $this->log($order, $requester, 'approval_requested', "Sales order {$order->order_number} changed after its approval decision and is waiting for approval again");
+        $this->notifyApprovers(self::SALES_ORDER, $order, $requester);
+    }
+
+    private function notifyApprovers(string $type, Model $subject, ?User $requester): void
     {
         $permission = self::permissionFor($type);
 
@@ -725,7 +796,7 @@ final class ApprovalService
         // the permission and warehouse access held THERE.
         $approvers = app(ActiveOrganization::class)
             ->membersIn((int) $subject->getAttribute('organization_id'), $permission)
-            ->reject(fn (User $u) => (int) $u->id === (int) $requester->id)
+            ->reject(fn (User $u) => $requester !== null && (int) $u->id === (int) $requester->id)
             ->filter(fn (User $u) => $this->canAccessWarehouseOf($u, $type, $subject))
             ->values();
 
@@ -767,11 +838,11 @@ final class ApprovalService
      *
      * @param  array<string, mixed>  $properties
      */
-    private function log(Model $subject, User $actor, string $action, string $description, array $properties = []): void
+    private function log(Model $subject, ?User $actor, string $action, string $description, array $properties = []): void
     {
         ActivityLog::create([
             'organization_id' => $subject->getAttribute('organization_id'),
-            'user_id' => $actor->id,
+            'user_id' => $actor?->id,
             'subject_type' => get_class($subject),
             'subject_id' => $subject->getKey(),
             'action' => $action,

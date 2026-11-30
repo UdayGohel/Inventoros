@@ -17,6 +17,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -111,14 +112,14 @@ class ReportBuilderController extends Controller
 
         // Validate the data source
         if (! $this->reportDataService->isValidDataSource($validated['data_source'])) {
-            return back()->withErrors(['data_source' => 'Invalid data source.']);
+            return back()->withErrors(['data_source' => __('Invalid data source.')]);
         }
 
         // Validate columns belong to the data source
         $validColumns = $this->reportDataService->getValidColumns($validated['data_source']);
         $invalidColumns = array_diff($validated['columns'], $validColumns);
         if (! empty($invalidColumns)) {
-            return back()->withErrors(['columns' => 'Invalid columns: '.implode(', ', $invalidColumns)]);
+            return back()->withErrors(['columns' => __('Invalid columns: :columns', ['columns' => implode(', ', $invalidColumns)])]);
         }
 
         $report = SavedReport::create([
@@ -137,7 +138,7 @@ class ReportBuilderController extends Controller
 
         return redirect()
             ->route('reports.builder.show', $report)
-            ->with('success', 'Report created successfully.');
+            ->with('success', __('Report created successfully.'));
     }
 
     /**
@@ -306,13 +307,13 @@ class ReportBuilderController extends Controller
         ]);
 
         if (! $this->reportDataService->isValidDataSource($validated['data_source'])) {
-            return back()->withErrors(['data_source' => 'Invalid data source.']);
+            return back()->withErrors(['data_source' => __('Invalid data source.')]);
         }
 
         $validColumns = $this->reportDataService->getValidColumns($validated['data_source']);
         $invalidColumns = array_diff($validated['columns'], $validColumns);
         if (! empty($invalidColumns)) {
-            return back()->withErrors(['columns' => 'Invalid columns: '.implode(', ', $invalidColumns)]);
+            return back()->withErrors(['columns' => __('Invalid columns: :columns', ['columns' => implode(', ', $invalidColumns)])]);
         }
 
         $savedReport->update([
@@ -329,7 +330,7 @@ class ReportBuilderController extends Controller
 
         return redirect()
             ->route('reports.builder.show', $savedReport)
-            ->with('success', 'Report updated successfully.');
+            ->with('success', __('Report updated successfully.'));
     }
 
     /**
@@ -350,7 +351,7 @@ class ReportBuilderController extends Controller
 
         return redirect()
             ->route('reports.builder.index')
-            ->with('success', 'Report deleted successfully.');
+            ->with('success', __('Report deleted successfully.'));
     }
 
     /**
@@ -378,8 +379,10 @@ class ReportBuilderController extends Controller
 
         $rendered = $this->renderer->render($savedReport, $user, $format);
 
-        // Keep the original download name shape for saved reports.
-        $filename = str_replace(' ', '_', strtolower($savedReport->name)).'_'.now()->format('Y-m-d').'.'.$format;
+        // Keep the original download name shape for saved reports, with the
+        // name reduced to a slug: "/" or "\" in a filename makes the
+        // download fail.
+        $filename = (Str::slug($savedReport->name, '_') ?: 'report').'_'.now()->format('Y-m-d').'.'.$format;
 
         return response()->streamDownload(function () use ($rendered): void {
             echo $rendered->content;
@@ -410,7 +413,7 @@ class ReportBuilderController extends Controller
         ]);
 
         if (! $this->reportDataService->isValidDataSource($validated['data_source'])) {
-            return response()->json(['error' => 'Invalid data source.'], 422);
+            return response()->json(['error' => __('Invalid data source.')], 422);
         }
 
         $validColumns = $this->reportDataService->getValidColumns($validated['data_source']);

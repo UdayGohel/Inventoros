@@ -24,6 +24,7 @@ class OrderResource extends JsonResource
         return [
             'id' => $this->id,
             'order_number' => $this->order_number,
+            'channel_order_number' => $this->channel_order_number,
             'invoice_number' => $this->invoice_number,
             'invoice_issued_at' => $this->invoice_issued_at?->toIso8601String(),
             'invoice_sent_at' => $this->invoice_sent_at?->toIso8601String(),
@@ -56,6 +57,9 @@ class OrderResource extends JsonResource
             'line_discount_total' => $this->whenLoaded('items', fn () => $this->resource->lineDiscountTotal()),
             'order_discount_amount' => $this->whenLoaded('items', fn () => $this->resource->orderDiscountAmount()),
             'tax' => $this->tax,
+            // Taxable amount and tax per line tax rate, then one entry with a
+            // null rate for tax entered as an amount.
+            'tax_breakdown' => $this->whenLoaded('items', fn () => $this->resource->taxBreakdown()),
             'shipping' => $this->shipping,
             'total' => $this->total,
             // Payment position is financial detail behind view_payments: absent
@@ -70,6 +74,12 @@ class OrderResource extends JsonResource
             'order_date' => $this->order_date?->toIso8601String(),
             'shipped_at' => $this->shipped_at?->toIso8601String(),
             'delivered_at' => $this->delivered_at?->toIso8601String(),
+            // Non-null while the order has items on backorder (held from shipping).
+            'backordered_at' => $this->backordered_at?->toIso8601String(),
+            // Y-m-d while the order holds preorder items: it cannot ship
+            // before this date (the latest of their release dates).
+            // Only with items loaded, so order lists do not query per order.
+            'preorder_release_date' => $this->whenLoaded('items', fn () => $this->resource->awaitingReleaseUntil()?->toDateString()),
             'notes' => $this->notes,
             'metadata' => $this->metadata,
             // Resolved to plain arrays here: Inertia turns a nested resource

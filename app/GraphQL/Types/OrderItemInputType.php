@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\GraphQL\Types;
 
+use App\GraphQL\Support\OrganizationExists;
 use GraphQL\Type\Definition\Type;
 use Rebing\GraphQL\Support\InputType;
 
@@ -20,12 +21,12 @@ class OrderItemInputType extends InputType
             'product_id' => [
                 'type' => Type::nonNull(Type::int()),
                 'description' => 'The product ID',
-                'rules' => ['required', 'integer', 'exists:products,id'],
+                'rules' => ['required', 'integer', OrganizationExists::rule('products')],
             ],
             'product_variant_id' => [
                 'type' => Type::int(),
                 'description' => 'The specific variant ID (required for variant-tracked products)',
-                'rules' => ['nullable', 'integer', 'exists:product_variants,id'],
+                'rules' => ['nullable', 'integer', OrganizationExists::rule('product_variants')],
             ],
             'quantity' => [
                 'type' => Type::nonNull(Type::int()),
@@ -49,8 +50,13 @@ class OrderItemInputType extends InputType
             ],
             'tax' => [
                 'type' => Type::float(),
-                'description' => 'Tax amount for this line item',
+                'description' => 'Tax amount for this line item, kept as sent when the line has no tax_rate',
                 'rules' => ['nullable', 'numeric', 'decimal:0,2', 'min:0'],
+            ],
+            'tax_rate' => [
+                'type' => Type::float(),
+                'description' => 'Tax rate in percent (0-100). The server computes the line tax from it, after discounts, and ignores tax',
+                'rules' => ['nullable', 'numeric', 'decimal:0,3', 'min:0', 'max:100'],
             ],
         ];
     }

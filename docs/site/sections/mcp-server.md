@@ -5,7 +5,7 @@ Learn more about MCP: https://modelcontextprotocol.io/
 ## Endpoint at a glance
 
 - URL: `POST {your-host}/mcp`
-- Transport: streamable HTTP (per the 2025-11-25 MCP spec; clients on protocol versions 2025-06-18 and 2025-03-26 are also accepted)
+- Transport: streamable HTTP, MCP protocol revision 2026-07-28 (`server/discover`, no sessions); clients that open with `initialize` on 2025-11-25, 2025-06-18 or 2025-03-26 are also accepted
 - Auth: Sanctum bearer token (same as REST)
 - Rate limit: 60 requests per minute per user (shared with REST)
 
@@ -101,7 +101,7 @@ Add an entry to `~/.cursor/mcp.json` (or the workspace-level `.cursor/mcp.json`)
 
 ### Tool catalog
 
-30 tools across 8 surfaces. Tools marked destructive mutate state and should be confirmed before invocation.
+34 tools across 8 surfaces. Tools marked destructive mutate state and should be confirmed before invocation.
 
 Identity:
 
@@ -116,6 +116,7 @@ Catalog (read):
 - `list_categories` (`manage_categories` or `view_products`). Category list.
 - `list_locations` (`manage_locations` or `view_products`). Storage locations, optionally filtered by warehouse.
 - `list_warehouses` (`view_warehouses` or `view_products`). Warehouse list.
+- `list_stock_balances` (`view_products`). Stock by SKU, variant, warehouse and location, including reserved, available and in-transit quantities, sorting and pagination.
 
 Stock:
 
@@ -126,8 +127,8 @@ Sales:
 
 - `list_orders` (`view_orders`). Paginated orders with status, source, warehouse, and date filters.
 - `get_order` (`view_orders`). Single order with line items.
-- `create_order` (`create_orders`). Create an order; decrements stock; fails if any line is short. Accepts optional line and order discounts (applied before tax). Destructive.
-- `email_order_invoice` (`edit_orders`). Email the order's invoice PDF to the customer, or to `to`, with optional CC and message. Destructive.
+- `create_order` (`create_orders`). Create an order; decrements stock; fails if any line is short. Accepts optional line and order discounts (applied before tax), and per-line `tax_rate` (the server computes the line tax) or `tax` amounts. Destructive.
+- `email_order_invoice` (`edit_orders`). Email the order's invoice PDF to the customer, with optional CC and message. `to` and CC must be addresses on file for the order's customer or users of the organization; pass a customer contact as `to` to reach someone else at the customer, and use the web UI for anyone else. Destructive.
 - `record_payment` (`record_payments`). Record a payment against an order. Partial payments are fine; a payment above the balance due needs `allow_overpayment`; cancelled orders are refused. Destructive.
 - `list_shipments` (`view_shipments`). Paginated shipments with carrier, tracking and status; filter by order or status.
 - `create_shipment` (`create_shipments`). Record a shipment with manual tracking, optionally marking it shipped. Destructive.
@@ -136,9 +137,10 @@ Purchasing:
 
 - `list_suppliers` (`view_suppliers`). Supplier list.
 - `list_purchase_orders` (`view_purchase_orders`). Paginated POs with status and supplier filters.
-- `get_purchase_order` (`view_purchase_orders`). Single PO with supplier and line items.
-- `create_purchase_order` (`create_purchase_orders`). Create a draft PO. Does not affect stock until received. Destructive.
-- `send_purchase_order` (`edit_purchase_orders`). Email the PO to the supplier with the PO PDF attached (or to `to`) and mark a draft as sent. A PO that is already sent or partly received can be re-sent; its status is unchanged. Destructive.
+- `get_purchase_order` (`view_purchase_orders`). Single PO with supplier and line items (with `tax_rate` and `tax`), its `tax_breakdown` per rate, and its exchange rate snapshot and totals in the organization's currency.
+- `create_purchase_order` (`create_purchase_orders`). Create a draft PO. Does not affect stock until received. In another currency it takes the organization's exchange rate; an `exchange_rate` given by the user needs `override_purchase_order_exchange_rate`. Lines accept `tax_rate` (the server computes the line tax; unit costs stay net) or a `tax` amount; no rate is taken from the product unless sent. Destructive.
+- `send_purchase_order` (`edit_purchase_orders`). Email the PO to the supplier's address on file with the PO PDF attached (to or CC may also be users of the organization; use the web UI for anyone else, and note that a supplier without an email address cannot be sent through MCP) and mark a draft as sent. A PO that is already sent or partly received can be re-sent; its status is unchanged. Destructive.
+- `mark_purchase_order_sent` (`edit_purchase_orders`). Mark a draft PO as sent without emailing anyone, for orders placed with the supplier another way (the supplier's website, a phone call), so it can be received. Only drafts with at least one item; a draft that needs approval must be approved first. Destructive.
 - `receive_purchase_order` (`receive_purchase_orders`). Receive items; writes stock; transitions to partial or received. Destructive.
 - `submit_purchase_order_for_approval` (`edit_purchase_orders`). Put a draft PO in front of the approvers when the organization requires approval. Approvers are notified, and the PO cannot be edited or sent until one of them decides.
 
@@ -151,11 +153,13 @@ Manufacturing:
 
 - `list_work_orders` (`manage_stock`). Paginated work orders with a status filter.
 - `start_work_order` (`manage_stock`). Move a draft or pending work order to in_progress after checking component stock, including available serials or batch quantity for tracked components. Destructive.
+- `transition_stock_transfer` (`transfer_stock`). Prepare, ship, receive or cancel an unshipped warehouse transfer. Destructive.
 - `delete_work_order` (`manage_stock`). Delete a draft or cancelled work order. Destructive.
 
 Catalog (write):
 
 - `create_product` (`create_products`). Create a product. Destructive.
+- `update_product` (`edit_products`). Change an existing product's fields: prices, tax rate, names, reorder levels, barcode, category, location, active flag, backorder and release date. Only the fields passed change, so it suits bulk price updates one product per call. Stock is not editable here (use `adjust_stock`), and variants, options, images and supplier links stay in the web UI and REST API. Destructive.
 
 ## Resources and prompts
 

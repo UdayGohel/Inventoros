@@ -155,6 +155,27 @@ class StockAdjustmentApprovalTest extends TestCase
         $this->assertSame(2, StockAdjustmentRequest::count());
     }
 
+    public function test_the_value_threshold_is_compared_in_the_organization_currency(): void
+    {
+        $this->enableApprovals([
+            'stock_adjustments_enabled' => true,
+            'stock_adjustments_value_threshold' => 1000,
+        ]);
+
+        // EUR product in a USD organization with no stored EUR rate: the value
+        // can't be shown to be under the threshold, so it is held.
+        $this->product->update(['currency' => 'EUR', 'purchase_price' => 1]);
+        $this->webAdjust(-1);
+        $this->assertSame(100, $this->product->fresh()->stock);
+        $this->assertSame(1, StockAdjustmentRequest::count());
+
+        // Same currency, under the threshold: applied straight away.
+        $this->product->update(['currency' => 'USD']);
+        $this->webAdjust(-1);
+        $this->assertSame(99, $this->product->fresh()->stock);
+        $this->assertSame(1, StockAdjustmentRequest::count());
+    }
+
     public function test_variant_adjustments_are_held_and_applied_to_the_variant(): void
     {
         $this->enableApprovals(['stock_adjustments_enabled' => true]);
@@ -256,7 +277,7 @@ class StockAdjustmentApprovalTest extends TestCase
         $this->assertSame(3, $variant->fresh()->stock);
     }
 
-    public function test_api_rejects_a_variant_of_another_product_or_with_a_location(): void
+    public function test_api_rejects_an_unrelated_variant_and_accepts_a_variant_location(): void
     {
         $variant = $this->makeVariant();
         $other = \App\Models\Inventory\Product::create([
@@ -271,10 +292,10 @@ class StockAdjustmentApprovalTest extends TestCase
         $this->postJson('/api/v1/stock-adjustments', [
             'product_id' => $this->product->id, 'product_variant_id' => $variant->id, 'quantity' => 1, 'type' => 'manual',
             'location_id' => $this->locationA->id,
-        ])->assertStatus(422)->assertJsonValidationErrors('location_id');
+        ])->assertCreated();
 
-        $this->assertSame(20, $variant->fresh()->stock);
-        $this->assertSame(0, StockAdjustment::count());
+        $this->assertSame(21, $variant->fresh()->stock);
+        $this->assertSame(1, StockAdjustment::count());
     }
 
     public function test_api_holds_a_variant_adjustment_for_approval_and_applies_it_to_the_variant(): void

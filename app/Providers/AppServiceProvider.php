@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Listeners\DocumentEmailDelivered;
 use App\Listeners\SecurityEventSubscriber;
+use App\Listeners\BackorderReconcileSubscriber;
 use App\Listeners\WebhookEventSubscriber;
 use App\Models\Customer;
 use App\Models\Inventory\Product;
@@ -41,9 +42,11 @@ use App\Observers\WarehouseObserver;
 use App\Observers\WorkOrderObserver;
 use App\Services\PluginService;
 use App\Services\PluginUIService;
+use App\Support\ApplicationUrl;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\SecurityScheme;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSent;
@@ -52,7 +55,6 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -81,6 +83,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(\App\Services\Plugins\PluginPermissionRegistry::class);
         $this->app->singleton(\App\Services\Plugins\PluginMcpToolRegistry::class);
         $this->app->singleton(\App\Services\Plugins\PluginWebhookEventRegistry::class);
+        // Core exchange rate providers plus those registered by active
+        // plugins (register_exchange_rate_provider()).
+        $this->app->singleton(\App\Services\ExchangeRates\ExchangeRateProviderRegistry::class);
         $this->app->singleton(\App\Services\Hooks\DomainHooks::class);
         // Scoped: its per-request document cache must not outlive a queued job.
         $this->app->scoped(\App\Services\Marketplace\PluginLicenceService::class);
@@ -94,12 +99,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Vite::prefetch(concurrency: 3);
+        // Leave global prefetch disabled so split language catalogs and page
+        // chunks download only when the application requests them.
 
         // Markdown mail (the account invitation) interpolates names that users
         // and admins choose. Escape them so a name written as a Markdown link
         // or HTML stays text instead of becoming a link in the email.
         Markdown::withSecuredEncoding();
+
+        ResetPassword::createUrlUsing(static fn ($notifiable, string $token): string => ApplicationUrl::route('password.reset', [
+            'token' => $token,
+            'email' => $notifiable->getEmailForPasswordReset(),
+        ]));
 
         // API rate limiting
         RateLimiter::for('api', function (Request $request) {
@@ -110,6 +121,7 @@ class AppServiceProvider extends ServiceProvider
         Product::observe(ProductObserver::class);
         ProductVariant::observe(ProductVariantObserver::class);
         ProductLocationStock::observe(ProductLocationStockObserver::class);
+        \App\Models\Inventory\VariantLocationStock::observe(ProductLocationStockObserver::class);
         Order::observe(OrderObserver::class);
         PurchaseOrder::observe(PurchaseOrderObserver::class);
         Customer::observe(CustomerObserver::class);
@@ -140,6 +152,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Register webhook event subscriber
         WebhookEventSubscriber::subscribe();
+
+        // Fulfil backorders when stock arrives (listens on stock_adjusted).
+        BackorderReconcileSubscriber::subscribe();
 
         // The active organization: the one picked with the organization
         // switcher (session) or the one an API token is bound to; a token

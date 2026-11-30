@@ -24,6 +24,7 @@ const props = defineProps({
     disabled: { type: Boolean, default: false },
     loading: { type: Boolean, default: false },
     type: { type: String, default: 'button' },
+    class: { type: [String, Array, Object], default: null },
 });
 
 const button = cva(
@@ -34,18 +35,18 @@ const button = cva(
         variants: {
             variant: {
                 default:
-                    'bg-brand text-brand-foreground hover:bg-brand-hover ' +
-                    'shadow-xs',
+                    'bg-brand-solid text-brand-solid-foreground hover:bg-brand-solid-hover ' +
+                    'shadow-none',
                 secondary:
-                    'bg-surface-overlay text-text-primary hover:bg-surface-sunken ' +
-                    'border border-border-subtle',
+                    'bg-surface-raised text-text-primary hover:bg-surface-overlay ' +
+                    'border border-border-strong/70',
                 ghost:
                     'text-text-secondary hover:bg-surface-overlay hover:text-text-primary',
                 outline:
                     'border border-border-strong bg-surface-canvas text-text-primary ' +
                     'hover:bg-surface-overlay',
                 danger:
-                    'bg-status-danger text-white hover:opacity-90 shadow-xs',
+                    'bg-action-danger text-white hover:opacity-90 shadow-xs',
                 link:
                     'text-brand hover:underline underline-offset-4 px-0',
             },
@@ -61,7 +62,13 @@ const button = cva(
     }
 );
 
-const classes = computed(() => cn(button({ variant: props.variant, size: props.size })));
+const classes = computed(() => cn(button({ variant: props.variant, size: props.size }), props.class));
+const guardClick = (event) => {
+    if (props.disabled || props.loading) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    }
+};
 
 const ComponentTag = computed(() => {
     if (props.as === 'Link') return Link;
@@ -75,6 +82,10 @@ const ComponentTag = computed(() => {
         :href="href"
         :type="as === 'button' ? type : undefined"
         :disabled="disabled || loading"
+        :aria-disabled="as !== 'button' && (disabled || loading) ? true : undefined"
+        :aria-busy="loading || undefined"
+        :tabindex="as !== 'button' && (disabled || loading) ? -1 : undefined"
+        @click.capture="guardClick"
         :class="classes"
     >
         <svg

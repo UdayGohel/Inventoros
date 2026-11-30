@@ -1,4 +1,5 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -15,7 +16,7 @@ import {
     DollarSign,
     TrendingUp,
     ArrowLeft,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 
 const { t } = useI18n();
 
@@ -38,9 +39,9 @@ const plusOthers = (rows, field = 'amount') => {
 };
 
 const thClass =
-    'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary';
+    'px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary';
 const thRightClass =
-    'px-4 py-2.5 text-right text-xs font-medium tracking-tight text-text-secondary';
+    'px-4 py-2.5 text-end text-xs font-medium tracking-tight text-text-secondary';
 </script>
 
 <template>
@@ -49,7 +50,7 @@ const thRightClass =
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('reports.index')" class="text-text-tertiary transition-colors hover:text-text-primary">{{ t('reports.title') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -136,7 +137,7 @@ const thRightClass =
                                 <span class="text-text-tertiary">{{ t('reports.inventoryValuation.stockValue') }}</span>
                                 <span class="font-semibold tabular-nums text-status-success">{{ money(cat.value) }}</span>
                             </div>
-                            <p v-if="plusOthers(cat.values)" class="text-right text-xs tabular-nums text-text-tertiary">{{ plusOthers(cat.values) }}</p>
+                            <p v-if="plusOthers(cat.values)" class="text-end text-xs tabular-nums text-text-tertiary">{{ plusOthers(cat.values) }}</p>
                         </div>
                     </div>
                 </div>
@@ -153,7 +154,7 @@ const thRightClass =
                         </template>
                     </CardHeader>
                 </div>
-                <div class="w-full overflow-x-auto p-3">
+                <TableViewport class="w-full overflow-x-auto p-3">
                     <table class="w-full text-sm">
                         <thead>
                             <tr class="border-b border-border-subtle">
@@ -176,10 +177,10 @@ const thRightClass =
                                     <p v-if="!loc.location_id" class="text-xs text-text-tertiary">{{ t('reports.valuationByLocation.unallocatedHint') }}</p>
                                 </td>
                                 <td class="px-4 py-3 text-text-secondary">{{ loc.warehouse || '-' }}</td>
-                                <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ loc.products }}</td>
-                                <td class="px-4 py-3 text-right tabular-nums text-text-primary">{{ loc.quantity }}</td>
-                                <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ money(loc.cost_value) }}</td>
-                                <td class="px-4 py-3 text-right font-semibold tabular-nums text-status-success">
+                                <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ loc.products }}</td>
+                                <td class="px-4 py-3 text-end tabular-nums text-text-primary">{{ loc.quantity }}</td>
+                                <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ money(loc.cost_value) }}</td>
+                                <td class="px-4 py-3 text-end font-semibold tabular-nums text-status-success">
                                     {{ money(loc.retail_value) }}
                                     <p v-if="plusOthers(loc.values, 'retail_value')" class="text-xs font-normal text-text-tertiary">{{ plusOthers(loc.values, 'retail_value') }}</p>
                                 </td>
@@ -189,7 +190,7 @@ const thRightClass =
                             </tr>
                         </tbody>
                     </table>
-                </div>
+                </TableViewport>
             </Card>
         </section>
 
@@ -201,7 +202,7 @@ const thRightClass =
                 </div>
                 <div class="p-3">
                     <p v-if="truncated" class="px-2 pb-2 text-xs text-status-warning">{{ t('reports.common.truncated', { count: products.length }) }}</p>
-                    <div class="w-full overflow-x-auto">
+                    <TableViewport class="w-full overflow-x-auto">
                         <table class="w-full text-sm">
                             <thead>
                                 <tr class="border-b border-border-subtle">
@@ -219,29 +220,29 @@ const thRightClass =
                                     :key="product.id"
                                     class="border-b border-border-subtle transition-colors last:border-b-0 hover:bg-surface-overlay"
                                 >
-                                    <td class="px-4 py-3">
+                                    <td class="cell-wrap px-4 py-3">
                                         <p class="font-medium text-text-primary">{{ product.name }}</p>
                                         <p class="font-mono text-xs text-text-tertiary">{{ product.sku }}</p>
                                     </td>
                                     <td class="px-4 py-3 text-text-secondary">
                                         {{ product.category || t('reports.inventoryValuation.uncategorized') }}
                                     </td>
-                                    <td class="px-4 py-3 text-right font-medium tabular-nums text-text-primary">
+                                    <td class="px-4 py-3 text-end font-medium tabular-nums text-text-primary">
                                         {{ product.stock }}
                                     </td>
-                                    <td class="px-4 py-3 text-right tabular-nums text-text-secondary">
+                                    <td class="px-4 py-3 text-end tabular-nums text-text-secondary">
                                         {{ formatCurrency(product.price, product.currency) }}
                                     </td>
-                                    <td class="px-4 py-3 text-right font-semibold tabular-nums text-status-success">
+                                    <td class="px-4 py-3 text-end font-semibold tabular-nums text-status-success">
                                         {{ formatCurrency(product.stock_value, product.currency) }}
                                     </td>
-                                    <td class="px-4 py-3 text-right font-semibold tabular-nums text-status-success">
+                                    <td class="px-4 py-3 text-end font-semibold tabular-nums text-status-success">
                                         {{ formatCurrency(product.profit_potential, product.currency) }}
                                     </td>
                                 </tr>
                             </tbody>
                         </table>
-                    </div>
+                    </TableViewport>
                 </div>
             </Card>
         </section>

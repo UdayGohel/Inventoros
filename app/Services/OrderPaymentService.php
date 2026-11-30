@@ -15,6 +15,8 @@ use App\Models\User;
 use App\Support\Money;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -29,8 +31,9 @@ use Illuminate\Validation\ValidationException;
  *  - a payment larger than the balance due is rejected unless the caller
  *    explicitly allows an overpayment;
  *  - a cancelled order takes no new payments (refunds are still allowed);
- *  - a refund never exceeds what is currently paid, and voiding a payment may
- *    not leave refunds standing against money that was never received;
+ *  - a refund never exceeds what is currently paid, voiding a payment may
+ *    not leave refunds standing against money that was never received, and
+ *    voiding a refund may not leave the order paid more than its total;
  *  - rows are never edited or deleted, only voided, so the history is an
  *    audit trail.
  *
@@ -116,11 +119,14 @@ final class OrderPaymentService
      * Void a payment or refund. The row stays, marked voided, and stops
      * counting towards what was paid.
      *
+     * Voiding a refund that would leave the order paid more than its total
+     * needs $allowOverpayment, like recording a payment above the balance.
+     *
      * @throws ValidationException
      */
-    public function void(OrderPayment $payment, User $actor, ?string $reason): OrderPayment
+    public function void(OrderPayment $payment, User $actor, ?string $reason, bool $allowOverpayment = false): OrderPayment
     {
-        [$voided, $locked] = DB::transaction(function () use ($payment, $actor, $reason) {
+        [$voided, $locked] = DB::transaction(function () use ($payment, $actor, $reason, $allowOverpayment) {
             $locked = $this->lock($payment->order()->withTrashed()->withoutGlobalScopes()->firstOrFail());
             $row = OrderPayment::withoutGlobalScopes()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
 
@@ -133,6 +139,16 @@ final class OrderPaymentService
             if (! $row->isRefund() && Money::compare($row->amount, $locked->amount_paid) > 0) {
                 throw ValidationException::withMessages([
                     'payment' => 'Voiding this payment would leave refunds larger than what was paid. Void the refunds first.',
+                ]);
+            }
+
+            // Voiding a refund puts its money back on the order. Like a new
+            // payment, that may not overpay it unless the caller explicitly
+            // allows an overpayment (an order that was overpaid on purpose).
+            if ($row->isRefund() && ! $allowOverpayment
+                && Money::compare(Money::add($locked->amount_paid, $row->amount), $locked->total) > 0) {
+                throw ValidationException::withMessages([
+                    'payment' => "Voiding this refund would leave the order paid more than its {$locked->total} total. Allow an overpayment and void it again if the order was overpaid on purpose.",
                 ]);
             }
 
@@ -156,6 +172,63 @@ final class OrderPaymentService
     }
 
     public const PRE_TRACKING_REFERENCE = 'Marked paid (pre-tracking)';
+
+    /**
+     * Record money already processed by an external system. Unlike receiving
+     * a new payment, a historical receipt may predate an order's cancellation
+     * and may exceed its current total. Refunds still cannot exceed receipts.
+     *
+     * The caller authorizes the integration, verifies the source and currency,
+     * and supplies a stable provider reference (unique within this order).
+     * Replays return the existing row, including a manually voided row; changed
+     * amounts/types are refused. No HTTP payment endpoint calls this method.
+     * Historical imports are silent unless the caller opts into announcements.
+     *
+     * @param  array{source: string, type: string, amount: mixed, method: string, reference: string, paid_at: mixed, notes?: string|null}  $data
+     *
+     * @api
+     */
+    public function recordImported(Order $order, User $actor, array $data, bool $announce = false): OrderPayment
+    {
+        $data = Validator::make($data, [
+            'source' => ['required', 'string', 'max:80'],
+            'type' => ['required', Rule::in(PaymentType::values())],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999.99'],
+            'method' => ['required', Rule::in(PaymentMethod::values())],
+            'reference' => ['required', 'string', 'max:255'],
+            'paid_at' => ['required', 'date'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ])->validate();
+
+        [$payment, $locked, $created] = DB::transaction(function () use ($order, $actor, $data) {
+            $locked = $this->lock($order);
+            abort_unless((int) $actor->organization_id === (int) $locked->organization_id, 403);
+            $type = PaymentType::from($data['type']);
+            $amount = Money::of($data['amount']);
+            $existing = $locked->payments()->withoutGlobalScopes()->where('reference', $data['reference'])->get()
+                ->first(fn ($payment) => $payment->reference === $data['reference']);
+            if ($existing !== null) {
+                if ($existing->type !== $type || Money::compare($existing->amount, $amount) !== 0 || $existing->method->value !== $data['method']) {
+                    throw ValidationException::withMessages(['reference' => 'This external reference already records a different transaction. Review the ledger before retrying.']);
+                }
+
+                return [$existing, $locked, false];
+            }
+            if ($type === PaymentType::REFUND && Money::compare($amount, $locked->amount_paid) > 0) {
+                throw ValidationException::withMessages(['amount' => 'An imported refund cannot exceed the recorded receipts. Import the receipts first.']);
+            }
+            $payment = $this->insert($locked, $actor, $type, $amount, $data);
+            $this->settle($locked);
+            $this->log($locked, $actor, 'payment_imported', "Imported {$type->value} of {$amount} from {$data['source']}", $payment, ['source' => $data['source']]);
+
+            return [$payment, $locked, true];
+        });
+        if ($created && $announce) {
+            DB::afterCommit(fn () => do_action('payment_recorded', $payment, $locked, $actor));
+        }
+
+        return $payment;
+    }
 
     /**
      * Bring untracked orders (placed before payment tracking) dated before

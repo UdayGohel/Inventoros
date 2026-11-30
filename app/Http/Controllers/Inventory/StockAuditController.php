@@ -5,18 +5,29 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Inventory;
 
 use App\Exceptions\BusinessRuleException;
+use App\Exceptions\InvalidStateException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StockAudit\ListStockAuditItemsRequest;
+use App\Http\Requests\StockAudit\ReviewStockAuditCountRequest;
 use App\Http\Requests\StockAudit\StoreStockAuditRequest;
 use App\Http\Requests\StockAudit\UpdateStockAuditRequest;
 use App\Models\Inventory\Product;
 use App\Models\Inventory\ProductLocation;
 use App\Models\Inventory\StockAudit;
+use App\Models\Inventory\StockAuditCount;
 use App\Models\Inventory\StockAuditItem;
+use App\Models\Inventory\StockAuditReview;
+use App\Services\StockAuditReadService;
+use App\Services\StockAuditReviewService;
 use App\Services\StockAuditService;
 use App\Services\WarehouseAccessService;
+use App\Support\ApprovalSettings;
+use App\Support\Search;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -30,6 +41,42 @@ class StockAuditController extends Controller
 {
     public function __construct(private readonly WarehouseAccessService $warehouseAccess) {}
 
+    public function reviewCount(ReviewStockAuditCountRequest $request, StockAudit $stockAudit, StockAuditItem $item, StockAuditReviewService $reviews): JsonResponse
+    {
+        $data = $request->validated();
+        try {
+            $reviews->decide($stockAudit, $item, $request->user(), $data['decision'], $data['expected_revision'], $data['notes'] ?? null);
+        } catch (InvalidStateException $error) {
+            return response()->json(['message' => $error->getMessage(), 'error' => $error->errorCode],
+                in_array($error->errorCode, ['stale_count', 'review_already_decided'], true) ? 409 : 422);
+        }
+
+        return response()->json(['item' => $item->fresh(['product', 'countedByUser'])]);
+    }
+
+    public function countHistory(Request $request, StockAudit $stockAudit, StockAuditItem $item): Response
+    {
+        abort_unless((int) $stockAudit->organization_id === (int) $request->user()->organization_id, 403);
+        $this->warehouseAccess->authorizeStockAudit($request->user(), $stockAudit);
+        abort_unless((int) $item->stock_audit_id === (int) $stockAudit->id, 404);
+
+        $counts = StockAuditCount::where('organization_id', $request->user()->organization_id)
+            ->where('stock_audit_id', $stockAudit->id)->where('stock_audit_item_id', $item->id)
+            ->orderByDesc('sequence')->paginate(20);
+
+        return Inertia::render('StockAudits/CountHistory', [
+            'audit' => $stockAudit->only(['id', 'audit_number', 'name']),
+            'item' => $item->load(['product' => fn ($query) => $query->withTrashed()->where('organization_id', $stockAudit->organization_id),
+                'variant' => fn ($query) => $query->withTrashed()->where('organization_id', $stockAudit->organization_id),
+                'location' => fn ($query) => $query->withTrashed()->where('organization_id', $stockAudit->organization_id)]),
+            'counts' => $counts,
+            'reviews' => StockAuditReview::where('organization_id', $stockAudit->organization_id)
+                ->where('stock_audit_id', $stockAudit->id)->where('stock_audit_item_id', $item->id)
+                ->whereIn('count_sequence', $counts->pluck('sequence'))
+                ->get()->mapWithKeys(fn ($review) => ['count-'.$review->count_sequence => $review]),
+        ]);
+    }
+
     /**
      * Display a listing of stock audits.
      *
@@ -39,14 +86,13 @@ class StockAuditController extends Controller
     {
         $organizationId = $request->user()->organization_id;
 
-        $query = StockAudit::with(['warehouseLocation', 'creator'])
+        $query = StockAudit::with(['warehouseLocation', 'warehouse', 'creator'])
             ->withCount('items')
             ->forOrganization($organizationId)
-            ->tap(fn ($q) => $this->warehouseAccess->scopeByLocation($q, $request->user(), 'warehouse_location_id'))
+            ->tap(fn ($q) => $this->warehouseAccess->scopeStockAudits($q, $request->user()))
             ->when($request->input('search'), function ($query, $search) {
                 $query->where(function ($q) use ($search) {
-                    $q->where('audit_number', 'like', "%{$search}%")
-                        ->orWhere('name', 'like', "%{$search}%");
+                    Search::apply($q, ['audit_number', 'name'], $search);
                 });
             })
             ->when($request->input('status'), function ($query, $status) {
@@ -90,7 +136,7 @@ class StockAuditController extends Controller
             ->active()
             ->tap(fn ($q) => $this->warehouseAccess->scopeLocations($q, $request->user()))
             ->orderBy('name')
-            ->get(['id', 'name', 'code']);
+            ->get(['id', 'name', 'code', 'warehouse_id']);
 
         $products = Product::forOrganization($organizationId)
             ->active()
@@ -117,12 +163,11 @@ class StockAuditController extends Controller
     {
         // A restricted user audits their own warehouses only; an audit with no
         // location spans the whole organization.
-        $this->warehouseAccess->authorizeLocation($request->user(), $request->validated()['warehouse_location_id'] ?? null);
 
         $audit = $audits->create($request->user()->organization_id, $request->user(), $request->validated());
 
         return redirect()->route('stock-audits.show', $audit)
-            ->with('success', 'Stock audit created successfully with '.$audit->items()->count().' items.');
+            ->with('success', __('Stock audit created successfully. Items: :count.', ['count' => $audit->items()->count()]));
     }
 
     /**
@@ -131,39 +176,23 @@ class StockAuditController extends Controller
      * @param  Request  $request  The incoming HTTP request
      * @param  StockAudit  $stockAudit  The stock audit to display
      */
-    public function show(Request $request, StockAudit $stockAudit): Response
+    public function show(ListStockAuditItemsRequest $request, StockAudit $stockAudit, StockAuditReadService $read): Response
     {
-        if ($stockAudit->organization_id !== $request->user()->organization_id) {
-            abort(403, 'Unauthorized action.');
-        }
-
-        $this->warehouseAccess->authorizeLocation($request->user(), $stockAudit->warehouse_location_id);
-
-        $stockAudit->load([
-            'warehouseLocation',
-            'creator',
-            'items.product',
-            'items.variant',
-            'items.location',
-            'items.countedByUser',
-        ]);
-
-        // Calculate summary stats
-        $totalItems = $stockAudit->items->count();
-        $countedItems = $stockAudit->items->where('status', '!=', 'pending')->count();
-        $discrepancies = $stockAudit->items->where('counted_quantity', '!=', null)
-            ->filter(fn ($item) => $item->counted_quantity !== $item->system_quantity)
-            ->count();
+        abort_unless((int) $stockAudit->organization_id === (int) $request->user()->organization_id, 403);
+        $this->warehouseAccess->authorizeStockAudit($request->user(), $stockAudit);
+        $stockAudit->load(['warehouseLocation', 'warehouse', 'creator']);
+        $items = $read->paginate($stockAudit, $request->validated());
+        $audit = $stockAudit->toArray();
+        $audit['items'] = $items->getCollection()->map(fn ($item) => $read->present($item))->all();
 
         return Inertia::render('StockAudits/Show', [
             'pluginComponents' => plugin_slots('stock-audits.show', ['header', 'actions', 'footer']),
-            'audit' => $stockAudit,
-            'summary' => [
-                'total_items' => $totalItems,
-                'counted_items' => $countedItems,
-                'discrepancies' => $discrepancies,
-                'progress' => $totalItems > 0 ? round(($countedItems / $totalItems) * 100) : 0,
-            ],
+            'audit' => $audit, 'summary' => $read->summary($stockAudit), 'itemFilters' => $read->filters($request->validated()),
+            'itemPagination' => ['current_page' => $items->currentPage(), 'last_page' => $items->lastPage(), 'total' => $items->total(),
+                'per_page' => $items->perPage(), 'from' => $items->firstItem(), 'to' => $items->lastItem(),
+                'next_page_url' => $items->nextPageUrl(), 'prev_page_url' => $items->previousPageUrl()],
+            'scanLocations' => $read->locations($stockAudit),
+            'canSelfApprove' => $request->user()->isAdmin() && ApprovalSettings::forOrganization((int) $stockAudit->organization_id)->adminsCanSelfApprove,
         ]);
     }
 
@@ -180,11 +209,11 @@ class StockAuditController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $this->warehouseAccess->authorizeLocation($request->user(), $stockAudit->warehouse_location_id);
+        $this->warehouseAccess->authorizeStockAudit($request->user(), $stockAudit);
 
         if ($stockAudit->status !== 'draft') {
             return redirect()->route('stock-audits.show', $stockAudit)
-                ->with('error', 'Only draft audits can be edited.');
+                ->with('error', __('Only draft audits can be edited.'));
         }
 
         $organizationId = $request->user()->organization_id;
@@ -193,7 +222,7 @@ class StockAuditController extends Controller
             ->active()
             ->tap(fn ($q) => $this->warehouseAccess->scopeLocations($q, $request->user()))
             ->orderBy('name')
-            ->get(['id', 'name', 'code']);
+            ->get(['id', 'name', 'code', 'warehouse_id']);
 
         return Inertia::render('StockAudits/Edit', [
             'audit' => $stockAudit,
@@ -219,11 +248,11 @@ class StockAuditController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $this->warehouseAccess->authorizeLocation($request->user(), $stockAudit->warehouse_location_id);
+        $this->warehouseAccess->authorizeStockAudit($request->user(), $stockAudit);
 
         if ($stockAudit->status !== 'draft') {
             return redirect()->route('stock-audits.show', $stockAudit)
-                ->with('error', 'Only draft audits can be edited.');
+                ->with('error', __('Only draft audits can be edited.'));
         }
 
         $validated = $request->validated();
@@ -239,18 +268,33 @@ class StockAuditController extends Controller
 
         // A restricted user audits their own warehouses only; an audit with no
         // location spans the whole organization.
-        $this->warehouseAccess->authorizeLocation($request->user(), $validated['warehouse_location_id'] ?? null);
+        if ($stockAudit->warehouse_id !== null) {
+            if (($validated['warehouse_location_id'] ?? null) != $stockAudit->warehouse_location_id) {
+                throw ValidationException::withMessages(['warehouse_location_id' => __('Create a new audit to change its warehouse count scope.')]);
+            }
+        } else {
+            $this->warehouseAccess->authorizeLocation($request->user(), $validated['warehouse_location_id'] ?? null);
+        }
 
-        $stockAudit->update([
-            'name' => $validated['name'],
-            'description' => $validated['description'] ?? null,
-            'audit_type' => $validated['audit_type'],
-            'warehouse_location_id' => $validated['warehouse_location_id'] ?? null,
-            'notes' => $validated['notes'] ?? null,
-        ]);
+        DB::transaction(function () use ($stockAudit, $request, $validated): void {
+            $locked = StockAudit::whereKey($stockAudit->id)->where('organization_id', $request->user()->organization_id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'draft') {
+                throw ValidationException::withMessages(['audit' => __('Only draft audits can be edited.')]);
+            }
+            $this->warehouseAccess->authorizeStockAudit($request->user(), $locked);
+            $locked->update([
+                'name' => $validated['name'],
+                'description' => $validated['description'] ?? null,
+                'audit_type' => $validated['audit_type'],
+                'warehouse_location_id' => $validated['warehouse_location_id'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+                'require_variance_approval' => (bool) ($validated['require_variance_approval'] ?? $locked->require_variance_approval)
+                    || StockAuditService::organizationRequiresReview((int) $locked->organization_id),
+            ]);
+        }, 3);
 
         return redirect()->route('stock-audits.show', $stockAudit)
-            ->with('success', 'Stock audit updated successfully.');
+            ->with('success', __('Stock audit updated successfully.'));
     }
 
     /**
@@ -266,17 +310,17 @@ class StockAuditController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $this->warehouseAccess->authorizeLocation($request->user(), $stockAudit->warehouse_location_id);
+        $this->warehouseAccess->authorizeStockAudit($request->user(), $stockAudit);
 
         if ($stockAudit->status !== 'draft') {
             return redirect()->route('stock-audits.show', $stockAudit)
-                ->with('error', 'Only draft audits can be deleted.');
+                ->with('error', __('Only draft audits can be deleted.'));
         }
 
         $stockAudit->delete();
 
         return redirect()->route('stock-audits.index')
-            ->with('success', 'Stock audit deleted successfully.');
+            ->with('success', __('Stock audit deleted successfully.'));
     }
 
     /**
@@ -290,7 +334,7 @@ class StockAuditController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $this->warehouseAccess->authorizeLocation($request->user(), $stockAudit->warehouse_location_id);
+        $this->warehouseAccess->authorizeStockAudit($request->user(), $stockAudit);
 
         try {
             $audits->start($stockAudit, $request->user());
@@ -300,7 +344,7 @@ class StockAuditController extends Controller
         }
 
         return redirect()->route('stock-audits.show', $stockAudit)
-            ->with('success', 'Stock audit started. System quantities have been recorded.');
+            ->with('success', __('Stock audit started. System quantities have been recorded.'));
     }
 
     /**
@@ -314,7 +358,7 @@ class StockAuditController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $this->warehouseAccess->authorizeLocation($request->user(), $stockAudit->warehouse_location_id);
+        $this->warehouseAccess->authorizeStockAudit($request->user(), $stockAudit);
 
         try {
             // allow_uncounted: the user confirmed completing with lines left
@@ -325,11 +369,11 @@ class StockAuditController extends Controller
                 ->with('error', $e->getMessage());
         }
 
-        $message = 'Stock audit completed.';
+        $message = __('Stock audit completed.');
         if ($adjustmentsCreated > 0) {
-            $message .= " {$adjustmentsCreated} stock adjustment(s) created for discrepancies.";
+            $message .= ' '.__('Stock adjustments created for discrepancies: :count.', ['count' => $adjustmentsCreated]);
         } else {
-            $message .= ' No discrepancies found.';
+            $message .= ' '.__('No discrepancies found.');
         }
 
         return redirect()->route('stock-audits.show', $stockAudit)
@@ -341,10 +385,11 @@ class StockAuditController extends Controller
      */
     public function updateCount(Request $request, StockAudit $stockAudit, StockAuditItem $item, StockAuditService $audits): JsonResponse
     {
-        if ($stockAudit->organization_id !== $request->user()->organization_id
-            || ! $this->warehouseAccess->canAccessLocation($request->user(), $stockAudit->warehouse_location_id)) {
+        if ($stockAudit->organization_id !== $request->user()->organization_id) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
+
+        $this->warehouseAccess->authorizeStockAudit($request->user(), $stockAudit);
 
         if ($stockAudit->status !== 'in_progress') {
             return response()->json(['message' => 'Audit is not in progress'], 422);
@@ -357,17 +402,28 @@ class StockAuditController extends Controller
         $validated = $request->validate([
             'counted_quantity' => 'required|integer|min:0',
             'notes' => 'nullable|string|max:500',
+            'expected_revision' => ['sometimes', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
         ]);
 
         try {
-            $audits->recordCount($stockAudit, $item, $request->user(), (int) $validated['counted_quantity'], $validated['notes'] ?? null);
+            $audits->recordCount($stockAudit, $item, $request->user(), (int) $validated['counted_quantity'], $validated['notes'] ?? null, $validated['expected_revision'] ?? null);
         } catch (BusinessRuleException $e) {
+            if ($e instanceof InvalidStateException && $e->errorCode === 'stale_count') {
+                return response()->json([
+                    'message' => $e->getMessage(),
+                    'error' => 'stale_count',
+                    'item' => app(StockAuditReadService::class)->present($item->fresh()),
+                    'summary' => app(StockAuditReadService::class)->summary($stockAudit),
+                ], 409);
+            }
+
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
         return response()->json([
             'message' => 'Count updated successfully',
-            'item' => $item->fresh(['product', 'countedByUser']),
+            'item' => app(StockAuditReadService::class)->present($item->fresh()),
+            'summary' => app(StockAuditReadService::class)->summary($stockAudit),
         ]);
     }
 }

@@ -8,6 +8,7 @@ use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Models\Auth\Organization;
 use App\Support\ApprovalSettings;
+use App\Support\BackorderSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -30,13 +31,16 @@ class OrganizationSettingsController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $organization = Organization::with(['users'])->find($user->organization_id);
+        // The page needs no member list; users are listed at /users for
+        // those who may view them.
+        $organization = Organization::find($user->organization_id);
         $canManage = $user->hasPermission(Permission::MANAGE_ORGANIZATION);
 
         return Inertia::render('Settings/Organization/Index', [
             'organization' => $organization,
             'user' => $user,
             'approvalSettings' => ApprovalSettings::forOrganization($organization)->toArray(),
+            'backorderSettings' => BackorderSettings::forOrganization($organization)->toArray(),
             // Explicit capability flags. The page must not rely on
             // `user.is_admin`: it is an accessor that is never serialized, so
             // the page used to render read-only even for administrators.
@@ -133,7 +137,33 @@ class OrganizationSettingsController extends Controller
         $settings[ApprovalSettings::KEY] = $approvals->toArray();
         $organization->update(['settings' => $settings]);
 
-        return redirect()->back()->with('success', 'Approval settings saved.');
+        return redirect()->back()->with('success', __('Approval settings saved.'));
+    }
+
+    /**
+     * Update the organization's backorder settings: the master switch and the
+     * default a new product's backorder toggle is seeded with. Both are off by
+     * default.
+     */
+    public function updateBackorders(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'enabled' => 'boolean',
+            'default_allow' => 'boolean',
+        ]);
+
+        $organization = Organization::findOrFail($request->user()->organization_id);
+
+        $backorders = BackorderSettings::fromArray(array_merge(
+            BackorderSettings::forOrganization($organization)->toArray(),
+            $validated,
+        ));
+
+        $settings = $organization->settings ?? [];
+        $settings[BackorderSettings::KEY] = $backorders->toArray();
+        $organization->update(['settings' => $settings]);
+
+        return redirect()->back()->with('success', __('Backorder settings saved.'));
     }
 
     /**
@@ -164,7 +194,7 @@ class OrganizationSettingsController extends Controller
         $organization = Organization::find($user->organization_id);
         $organization->update($validated);
 
-        return redirect()->back()->with('success', 'Organization settings updated successfully.');
+        return redirect()->back()->with('success', __('Organization settings updated successfully.'));
     }
 
     /**
@@ -191,6 +221,6 @@ class OrganizationSettingsController extends Controller
         $organization = Organization::find($user->organization_id);
         $organization->update($validated);
 
-        return redirect()->back()->with('success', 'Regional settings updated successfully.');
+        return redirect()->back()->with('success', __('Regional settings updated successfully.'));
     }
 }

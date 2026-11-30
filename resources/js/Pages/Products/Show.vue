@@ -1,4 +1,9 @@
 <script setup>
+import { useId as useFieldId } from 'vue';
+const fieldIdPrefix = useFieldId();
+import TableViewport from '@/Components/ui/TableViewport.vue';
+import { useCurrency } from '@/composables/useCurrency';
+
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -18,10 +23,12 @@ import { useI18n } from 'vue-i18n';
 import { formatPercent } from '@/lib/reportFormat';
 import axios from 'axios';
 import ImageGallery from '@/Components/ImageGallery.vue';
+import ConvertedAmount from '@/Components/ConvertedAmount.vue';
 import { usePermissions } from '@/composables/usePermissions';
-import { formatMoney } from '@/lib/money';
+import { formatMoney, formatNumber } from '@/lib/money';
+import { formatTaxRate, grossFromNet } from '@/lib/lineTax';
 import { displayDate, displayDateTime } from '@/lib/dates';
-import { onHandStock, stockStatus as stockStatusOf, stockValue } from '@/lib/productStock';
+import { isAtOrBelowMinimum, onHandStock, stockStatus as stockStatusOf, stockValue } from '@/lib/productStock';
 import {
     Boxes,
     DollarSign,
@@ -36,8 +43,9 @@ import {
     Package,
     Truck,
     QrCode,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 
+const { organizationCurrency } = useCurrency();
 const { t } = useI18n();
 const { hasPermission, canVisit } = usePermissions();
 
@@ -45,8 +53,18 @@ const props = defineProps({
     product: Object,
     activities: Array,
     locationBreakdown: { type: Array, default: () => [] },
+    variantLocationBreakdown: { type: Array, default: () => [] },
     warehouseStockLevels: { type: Array, default: () => [] },
     priceHistory: { type: Array, default: () => [] },
+    // Per supplier id: the currency its cost is in and, when that is not the
+    // organization's, the cost converted at the stored rate (or why not).
+    supplierCosts: { type: Object, default: () => ({}) },
+    // On hand / reserved / available (stock reservations), with a per-variant map.
+    stockAvailability: { type: Object, default: null },
+    // Kits only: how many can be made from the components, and why the kit
+    // cannot be sold when it cannot (null when it can).
+    kitAvailable: { type: Number, default: null },
+    kitProblem: { type: String, default: null },
     pluginComponents: Object,
 });
 
@@ -100,7 +118,16 @@ const productSuppliers = computed(() =>
 
 const formatDate = (iso) => displayDate(iso);
 
-const supplierThClass = 'px-4 py-2.5 text-left text-xs font-medium text-text-secondary';
+// A supplier's cost is in the link's currency, not the product's.
+const supplierCostCurrency = (supplier) =>
+    props.supplierCosts?.[supplier.id]?.currency || supplier.pivot?.cost_currency || supplier.currency || organizationCurrency.value;
+
+const hasConvertedCosts = computed(() =>
+    productSuppliers.value.some((supplier) => props.supplierCosts?.[supplier.id]?.converted)
+);
+const hasConvertedHistory = computed(() => props.priceHistory.some((entry) => entry.converted));
+
+const supplierThClass = 'px-4 py-2.5 text-start text-xs font-medium text-text-secondary';
 
 // Load barcode on mount if product has barcode or SKU
 onMounted(() => {
@@ -158,7 +185,7 @@ const productImages = computed(() => {
     if (!props.product.images || props.product.images.length === 0) {
         return [];
     }
-    return props.product.images.map(imagePath => `/storage/${imagePath}`);
+    return props.product.image_urls || [];
 });
 
 // Variants
@@ -194,6 +221,7 @@ const editingComponentQty = ref(1);
 
 const availableKitStock = computed(() => {
     if (props.product.type !== 'kit' || components.value.length === 0) return 0;
+    if (props.kitAvailable !== null) return props.kitAvailable;
     return Math.min(...components.value.map(c => Math.floor((c.component?.stock || 0) / c.quantity)));
 });
 
@@ -279,7 +307,7 @@ const duplicateProduct = () => {
     router.post(route('products.duplicate', props.product.id));
 };
 
-const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary';
+const thClass = 'px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary';
 const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface-canvas px-3 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring';
 </script>
 
@@ -289,7 +317,7 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('products.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('products.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('products.index')" class="text-text-tertiary hover:text-text-primary">{{ t('products.title') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -333,7 +361,7 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                 <StatTile
                     :label="t('products.show.sellingPrice')"
                     :value="formatCurrency(product.display_price ?? product.price)"
-                    :hint="product.currency || 'USD'"
+                    :hint="product.currency || organizationCurrency"
                     icon-tone="success"
                 >
                     <template #icon><DollarSign :size="18" /></template>
@@ -348,9 +376,9 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                 </StatTile>
             </section>
 
-            <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
                 <!-- Main Info -->
-                <div class="space-y-4 lg:col-span-2">
+                <div class="space-y-4 xl:col-span-2">
                     <!-- Basic Information -->
                     <Card :padded="false">
                         <div class="p-5">
@@ -424,6 +452,9 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                                     <p v-if="product.currency" class="mt-1 text-xs text-text-tertiary">
                                         {{ t('products.show.currencyValue', { currency: product.currency }) }}
                                     </p>
+                                    <p v-if="product.tax_rate != null" class="mt-1 text-xs text-text-secondary">
+                                        {{ t('tax.grossWithRate', { amount: formatCurrency(grossFromNet(product.price, product.tax_rate)), rate: formatTaxRate(product.tax_rate) }) }}
+                                    </p>
                                 </div>
                                 <div v-if="product.purchase_price">
                                     <h4 class="mb-1 text-sm font-medium text-text-tertiary">{{ t('products.show.purchasePrice') }}</h4>
@@ -477,6 +508,26 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                         </div>
                     </Card>
 
+                    <Card v-if="product.has_variants && variantLocationBreakdown.length">
+                        <h3 class="mb-3 text-sm font-semibold text-text-primary">{{ t('products.show.stockByLocation') }}</h3>
+                        <TableViewport class="overflow-x-auto">
+                            <table class="w-full text-start text-sm">
+                                <thead><tr class="border-b border-border-subtle text-text-secondary">
+                                    <th class="p-2">{{ t('products.show.sku') }}</th>
+                                    <th class="p-2">{{ t('locations.warehouse') }}</th>
+                                    <th class="p-2">{{ t('products.location') }}</th>
+                                    <th class="p-2 text-end">{{ t('products.stock') }}</th>
+                                </tr></thead>
+                                <tbody><tr v-for="bin in variantLocationBreakdown" :key="bin.id" class="border-b border-border-subtle last:border-0">
+                                    <td class="p-2">{{ bin.variant?.sku || bin.variant?.title }}</td>
+                                    <td class="p-2">{{ bin.location?.warehouse?.name || t('locations.noWarehouse') }}</td>
+                                    <td class="p-2">{{ bin.location?.name }}</td>
+                                    <td class="p-2 text-end tabular-nums">{{ bin.quantity }}</td>
+                                </tr></tbody>
+                            </table>
+                        </TableViewport>
+                    </Card>
+
                     <!-- Per-warehouse stock and thresholds -->
                     <WarehouseStockLevels
                         v-if="warehouseStockLevels.length"
@@ -501,15 +552,15 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                             </Button>
                         </div>
                         <div class="p-5">
-                            <div v-if="productSuppliers.length > 0" class="w-full overflow-x-auto rounded-lg border border-border-subtle">
+                            <TableViewport v-if="productSuppliers.length > 0" class="w-full overflow-x-auto rounded-lg border border-border-subtle">
                                 <table class="min-w-full text-sm">
                                     <thead>
                                         <tr class="border-b border-border-subtle">
                                             <th :class="supplierThClass">{{ t('productSuppliers.supplier') }}</th>
                                             <th :class="supplierThClass">{{ t('productSuppliers.supplierSku') }}</th>
-                                            <th :class="[supplierThClass, 'text-right']">{{ t('productSuppliers.costPrice') }}</th>
-                                            <th :class="[supplierThClass, 'text-right']">{{ t('productSuppliers.leadTimeDays') }}</th>
-                                            <th :class="[supplierThClass, 'text-right']">{{ t('productSuppliers.minimumOrderQuantity') }}</th>
+                                            <th :class="[supplierThClass, 'text-end']">{{ t('productSuppliers.costPrice') }}</th>
+                                            <th :class="[supplierThClass, 'text-end']">{{ t('productSuppliers.leadTimeDays') }}</th>
+                                            <th :class="[supplierThClass, 'text-end']">{{ t('productSuppliers.minimumOrderQuantity') }}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -522,14 +573,23 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                                                 </div>
                                             </td>
                                             <td class="px-4 py-3 font-mono text-xs text-text-secondary">{{ supplier.pivot?.supplier_sku || '-' }}</td>
-                                            <td class="px-4 py-3 text-right tabular-nums text-text-primary">{{ supplier.pivot?.cost_price != null ? formatCurrency(supplier.pivot.cost_price) : '-' }}</td>
-                                            <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ supplier.pivot?.lead_time_days ?? '-' }}</td>
-                                            <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ supplier.pivot?.minimum_order_quantity ?? '-' }}</td>
+                                            <td class="px-4 py-3 text-end tabular-nums text-text-primary">
+                                                <template v-if="supplier.pivot?.cost_price != null">
+                                                    {{ formatMoney(supplier.pivot.cost_price, supplierCostCurrency(supplier)) }}
+                                                    <ConvertedAmount :conversion="supplierCosts?.[supplier.id]?.converted" :from="supplierCostCurrency(supplier)" />
+                                                </template>
+                                                <template v-else>-</template>
+                                            </td>
+                                            <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ supplier.pivot?.lead_time_days ?? '-' }}</td>
+                                            <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ supplier.pivot?.minimum_order_quantity ?? '-' }}</td>
                                         </tr>
                                     </tbody>
                                 </table>
-                            </div>
-                            <div v-else class="flex flex-col items-center gap-2 py-6 text-center">
+                            </TableViewport>
+                            <p v-if="productSuppliers.length > 0 && hasConvertedCosts" class="mt-2 text-xs text-text-tertiary">
+                                {{ t('productSuppliers.convertedNote', { currency: organizationCurrency }) }}
+                            </p>
+                            <div v-else-if="productSuppliers.length === 0" class="flex flex-col items-center gap-2 py-6 text-center">
                                 <Truck :size="20" class="text-text-tertiary" />
                                 <p class="text-sm text-text-tertiary">{{ t('productSuppliers.empty') }}</p>
                                 <Link v-if="(hasPermission('edit_products')) && canVisit('products.edit')" :href="route('products.edit', product.id)" class="text-sm font-medium text-brand hover:underline">
@@ -543,13 +603,13 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                     <Card v-if="priceHistory.length > 0" :padded="false">
                         <div class="px-5 pt-5"><h3 class="text-sm font-semibold text-text-primary">{{ t('productSuppliers.priceHistory') }}</h3></div>
                         <div class="p-5">
-                            <div class="w-full overflow-x-auto rounded-lg border border-border-subtle">
+                            <TableViewport class="w-full overflow-x-auto rounded-lg border border-border-subtle">
                                 <table class="min-w-full text-sm">
                                     <thead>
                                         <tr class="border-b border-border-subtle">
                                             <th :class="supplierThClass">{{ t('productSuppliers.recordedAt') }}</th>
                                             <th :class="supplierThClass">{{ t('productSuppliers.supplier') }}</th>
-                                            <th :class="[supplierThClass, 'text-right']">{{ t('productSuppliers.costPrice') }}</th>
+                                            <th :class="[supplierThClass, 'text-end']">{{ t('productSuppliers.costPrice') }}</th>
                                             <th :class="supplierThClass">{{ t('productSuppliers.source') }}</th>
                                             <th :class="supplierThClass">{{ t('productSuppliers.recordedBy') }}</th>
                                         </tr>
@@ -561,7 +621,19 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                                                 {{ entry.supplier_name || '-' }}
                                                 <span v-if="entry.variant_title" class="block text-xs text-text-tertiary">{{ entry.variant_title }}</span>
                                             </td>
-                                            <td class="px-4 py-2.5 text-right tabular-nums text-text-primary">{{ formatCurrency(entry.cost_price) }}</td>
+                                            <td class="px-4 py-2.5 text-end tabular-nums text-text-primary">
+                                                <template v-if="entry.currency">{{ formatMoney(entry.cost_price, entry.currency) }}</template>
+                                                <template v-else>
+                                                    {{ formatNumber(entry.cost_price, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+                                                    <span class="block text-xs text-text-tertiary">{{ t('productSuppliers.currencyNotRecorded') }}</span>
+                                                </template>
+                                                <span
+                                                    v-if="entry.source_currency && entry.source_cost_price != null"
+                                                    class="block text-xs text-text-tertiary"
+                                                    :title="entry.exchange_rate ? t('productSuppliers.rateTitle', { from: entry.source_currency, rate: entry.exchange_rate, to: entry.currency }) : undefined"
+                                                >{{ t('productSuppliers.supplierCharged', { amount: formatMoney(entry.source_cost_price, entry.source_currency) }) }}</span>
+                                                <ConvertedAmount :conversion="entry.converted" :from="entry.currency" />
+                                            </td>
                                             <td class="px-4 py-2.5 text-text-secondary">
                                                 <Link
                                                     v-if="entry.source === 'purchase_order' && entry.purchase_order_id && canVisit('purchase-orders.show')"
@@ -577,7 +649,10 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                                         </tr>
                                     </tbody>
                                 </table>
-                            </div>
+                            </TableViewport>
+                            <p v-if="hasConvertedHistory" class="mt-2 text-xs text-text-tertiary">
+                                {{ t('productSuppliers.convertedHistoryNote', { currency: organizationCurrency }) }}
+                            </p>
                         </div>
                     </Card>
 
@@ -593,6 +668,7 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                                 :product-id="product.id"
                                 :currency-symbol="getCurrencySymbol()"
                                 :product-price="product.price"
+                                :availability="stockAvailability?.variants ?? null"
                                 :show-stock-adjust="true"
                                 @variant-updated="onVariantUpdated"
                             />
@@ -608,7 +684,7 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                     </Card>
 
                     <!-- Components (BOM) for Kits/Assemblies -->
-                    <Card v-if="isKitOrAssembly" :padded="false">
+                    <Card v-if="isKitOrAssembly" id="product-components" class="scroll-mt-28" :padded="false">
                         <div class="flex items-center justify-between px-5 pt-5">
                             <div class="flex items-center gap-3">
                                 <h3 class="text-sm font-semibold text-text-primary">{{ t('products.show.bom.title') }}</h3>
@@ -630,6 +706,9 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                                 </span>
                                 <span class="text-lg font-bold text-status-info">{{ availableKitStock }}</span>
                             </div>
+                            <p v-if="product.type === 'kit' && kitProblem" class="mb-4 rounded-lg border border-status-warning/20 bg-status-warning-soft p-3 text-sm text-status-warning">
+                                <span class="font-medium">{{ t('products.kit.notSellable') }}:</span> {{ kitProblem }}
+                            </p>
 
                             <!-- Assembly: Create Work Order button -->
                             <div v-if="product.type === 'assembly' && components.length > 0" class="mb-4">
@@ -644,8 +723,8 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                                 <h4 class="mb-3 text-sm font-medium text-text-primary">{{ t('products.show.bom.addComponent') }}</h4>
                                 <div class="flex items-end gap-3">
                                     <div class="relative flex-1">
-                                        <label class="mb-1 block text-xs text-text-tertiary">{{ t('products.show.bom.searchProduct') }}</label>
-                                        <input
+                                        <label :for="fieldIdPrefix + '-1'" class="mb-1 block text-xs text-text-tertiary">{{ t('products.show.bom.searchProduct') }}</label>
+                                        <input :id="fieldIdPrefix + '-1'"
                                             v-model="componentSearch"
                                             type="text"
                                             :placeholder="t('products.show.bom.searchPlaceholder')"
@@ -659,11 +738,11 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                                                 :key="result.id"
                                                 type="button"
                                                 @click="selectComponent(result)"
-                                                class="w-full px-3 py-2 text-left text-sm transition-colors hover:bg-surface-overlay"
+                                                class="w-full px-3 py-2 text-start text-sm transition-colors hover:bg-surface-overlay"
                                             >
                                                 <span class="text-text-primary">{{ result.name }}</span>
-                                                <span class="ml-2 text-text-tertiary">{{ result.sku }}</span>
-                                                <span class="ml-2 text-text-tertiary">{{ t('products.show.bom.stockInline', { count: result.stock }) }}</span>
+                                                <span class="ms-2 text-text-tertiary">{{ result.sku }}</span>
+                                                <span class="ms-2 text-text-tertiary">{{ t('products.show.bom.stockInline', { count: result.stock }) }}</span>
                                             </button>
                                         </div>
                                         <div v-if="componentSearching" class="absolute z-10 mt-1 w-full rounded-lg border border-border-subtle bg-surface-raised p-3 text-center shadow-lg">
@@ -671,8 +750,8 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                                         </div>
                                     </div>
                                     <div class="w-28">
-                                        <label class="mb-1 block text-xs text-text-tertiary">{{ t('common.quantity') }}</label>
-                                        <input
+                                        <label :for="fieldIdPrefix + '-2'" class="mb-1 block text-xs text-text-tertiary">{{ t('common.quantity') }}</label>
+                                        <input :id="fieldIdPrefix + '-2'"
                                             v-model.number="newComponentQty"
                                             type="number"
                                             min="1"
@@ -689,7 +768,7 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                             </div>
 
                             <!-- Components Table -->
-                            <div v-if="components.length > 0" class="w-full overflow-x-auto rounded-lg border border-border-subtle">
+                            <TableViewport v-if="components.length > 0" class="w-full overflow-x-auto rounded-lg border border-border-subtle">
                                 <table class="min-w-full">
                                     <thead>
                                         <tr class="border-b border-border-subtle">
@@ -697,7 +776,7 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                                             <th :class="thClass">{{ t('products.show.sku') }}</th>
                                             <th :class="[thClass, 'text-center']">{{ t('products.show.bom.qtyRequired') }}</th>
                                             <th :class="[thClass, 'text-center']">{{ t('products.show.bom.availableStock') }}</th>
-                                            <th :class="[thClass, 'text-right']">{{ t('common.actions') }}</th>
+                                            <th :class="[thClass, 'text-end']">{{ t('common.actions') }}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -731,7 +810,7 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                                                     {{ comp.component?.stock || 0 }}
                                                 </span>
                                             </td>
-                                            <td class="px-4 py-3 text-right">
+                                            <td class="px-4 py-3 text-end">
                                                 <div class="flex justify-end gap-2">
                                                     <template v-if="editingComponentId === comp.id">
                                                         <button @click="saveComponentQty(comp)" class="text-sm text-status-success hover:underline">{{ t('common.save') }}</button>
@@ -746,7 +825,7 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                                         </tr>
                                     </tbody>
                                 </table>
-                            </div>
+                            </TableViewport>
 
                             <!-- Empty State -->
                             <div v-else class="flex flex-col items-center gap-2 py-8 text-center">
@@ -847,7 +926,7 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                                     :aria-checked="qrMode === option.value"
                                     :class="[
                                         'rounded px-2 py-1 text-xs font-medium transition-colors ds-focus-ring',
-                                        qrMode === option.value ? 'bg-brand text-brand-foreground' : 'text-text-secondary hover:bg-surface-overlay',
+                                        qrMode === option.value ? 'bg-brand-solid text-brand-solid-foreground' : 'text-text-secondary hover:bg-surface-overlay',
                                     ]"
                                     @click="qrMode = option.value"
                                 >
@@ -877,9 +956,34 @@ const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface
                                     <p class="mb-1 text-sm text-text-tertiary">{{ t('products.show.currentStock') }}</p>
                                     <p
                                         class="text-3xl font-bold tabular-nums"
-                                        :class="onHand <= product.min_stock ? 'text-status-danger' : 'text-brand'"
+                                        :class="isAtOrBelowMinimum(onHand, product.min_stock) ? 'text-status-danger' : 'text-brand'"
                                     >
                                         {{ onHand }}
+                                    </p>
+                                </div>
+                                <div v-if="stockAvailability" class="grid grid-cols-2 gap-3">
+                                    <div class="rounded-lg border border-border-subtle bg-surface-canvas p-3">
+                                        <p class="mb-1 text-xs text-text-tertiary">{{ t('products.show.reservedStock') }}</p>
+                                        <p class="text-lg font-semibold tabular-nums text-text-primary">
+                                            {{ stockAvailability.reserved }}
+                                        </p>
+                                    </div>
+                                    <div class="rounded-lg border border-border-subtle bg-surface-canvas p-3">
+                                        <p class="mb-1 text-xs text-text-tertiary">{{ t('products.show.availableStock') }}</p>
+                                        <p
+                                            class="text-lg font-semibold tabular-nums"
+                                            :class="stockAvailability.available <= 0 ? 'text-status-danger' : 'text-text-primary'"
+                                        >
+                                            {{ stockAvailability.available }}
+                                        </p>
+                                    </div>
+                                    <p v-if="stockAvailability.reserved > 0" class="col-span-2 text-xs text-text-tertiary">
+                                        {{ t('products.show.reservationsHint') }}
+                                        <Link
+                                            v-if="canVisit('reservations.index')"
+                                            :href="route('reservations.index', { product_id: product.id })"
+                                            class="text-brand hover:underline"
+                                        >{{ t('products.show.viewReservations') }}</Link>
                                     </p>
                                 </div>
                                 <div class="grid grid-cols-2 gap-3">

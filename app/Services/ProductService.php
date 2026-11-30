@@ -4,17 +4,25 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\Permission;
+use App\Http\Middleware\CheckApiPermission;
+use App\Models\Auth\Organization;
 use App\Models\Inventory\Product;
 use App\Models\Inventory\ProductOption;
+use App\Models\Inventory\ProductSupplier;
 use App\Models\Inventory\ProductVariant;
 use App\Models\Inventory\StockAdjustment;
 use App\Models\Inventory\Supplier;
 use App\Models\Inventory\SupplierPriceHistory;
 use App\Models\User;
 use App\Observers\ProductObserver;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 /**
@@ -40,12 +48,29 @@ final class ProductService
     public const OPENING_STOCK_TYPE = 'opening_stock';
 
     /**
+     * Why a new variant on an existing product may not carry opening stock
+     * for this user.
+     */
+    public const VARIANT_OPENING_STOCK_PERMISSION_MESSAGE = 'Opening stock on a new variant needs the manage_stock permission. Create the variant with 0 stock and ask someone who manages stock to adjust it.';
+
+    public const VARIANT_OPENING_STOCK_APPROVAL_MESSAGE = 'Opening stock on a new variant needs approval under this organization\'s stock adjustment rules. Create the variant with 0 stock, then submit a stock adjustment for approval.';
+
+    /**
      * Create a product (plus its options/variants) from validated data.
      *
+     * A warehouse-restricted user may only place the product, and book its
+     * opening stock, in a location of one of their warehouses.
+     *
      * @param  array<string, mixed>  $data
+     *
+     * @throws AuthorizationException
      */
     public function create(array $data): Product
     {
+        if (array_key_exists('location_id', $data) && $data['location_id'] !== null && $data['location_id'] !== '') {
+            $this->authorizeLocation((int) $data['location_id']);
+        }
+
         $data = $this->normaliseCurrencies($data);
         $data = $this->processStoreImages($data);
 
@@ -55,40 +80,66 @@ final class ProductService
         $suppliers = $data['suppliers'] ?? [];
         unset($data['options'], $data['variants'], $data['suppliers']);
 
-        return DB::transaction(function () use ($data, $options, $variants, $syncSuppliers, $suppliers) {
-            $product = Product::create($data);
-            $this->recordOpeningStock($product);
+        try {
+            return DB::transaction(function () use ($data, $options, $variants, $syncSuppliers, $suppliers) {
+                $product = Product::create($data);
+                $this->recordOpeningStock($product);
 
-            if ($syncSuppliers) {
-                $this->syncSuppliers($product, $suppliers);
-            }
-
-            if ($product->has_variants && ! empty($options)) {
-                foreach ($options as $index => $optionData) {
-                    ProductOption::create([
-                        'product_id' => $product->id,
-                        'name' => $optionData['name'],
-                        'values' => $optionData['values'],
-                        'position' => $index,
-                    ]);
+                if ($syncSuppliers) {
+                    $this->syncSuppliers($product, $suppliers);
                 }
 
-                foreach ($variants as $index => $variantData) {
-                    $this->recordOpeningVariantStock(ProductVariant::create($this->variantPayload($product, $variantData, $index)));
-                }
-            }
+                if ($product->has_variants && ! empty($options)) {
+                    foreach ($options as $index => $optionData) {
+                        ProductOption::create([
+                            'product_id' => $product->id,
+                            'name' => $optionData['name'],
+                            'values' => $optionData['values'],
+                            'position' => $index,
+                        ]);
+                    }
 
-            return $product;
-        });
+                    foreach ($variants as $index => $variantData) {
+                        $this->recordOpeningVariantStock(ProductVariant::create($this->variantPayload($product, $variantData, $index)));
+                    }
+                }
+
+                return $product;
+            });
+        } catch (\Throwable $exception) {
+            $this->cleanupImages($data['image_disks'] ?? []);
+            throw $exception;
+        }
     }
 
     /**
      * Update a product (plus its options/variants) from validated data.
      *
+     * Moving the product's primary location (where receipts and returns are
+     * booked) needs a warehouse-restricted user to have access to both the
+     * current and the new location.
+     *
      * @param  array<string, mixed>  $data
+     *
+     * @throws AuthorizationException
      */
     public function update(Product $product, array $data): Product
     {
+        if (array_key_exists('location_id', $data)) {
+            $newLocation = $data['location_id'] === null || $data['location_id'] === '' ? null : (int) $data['location_id'];
+            $oldLocation = $product->location_id === null ? null : (int) $product->location_id;
+
+            if ($newLocation !== $oldLocation) {
+                if ($oldLocation !== null) {
+                    $this->authorizeLocation($oldLocation);
+                }
+                $this->authorizeLocation($newLocation);
+            }
+        }
+
+        $oldImages = $product->images ?? [];
+        $oldDisks = $product->image_disks ?? [];
+        unset($data['image_disks']);
         if (isset($data['images'])) {
             $data = $this->processUpdateImages($product, $data);
         }
@@ -115,37 +166,55 @@ final class ProductService
         // surface, including plugin filters that add it back.
         unset($data['options'], $data['variants'], $data['suppliers'], $data['stock']);
 
-        DB::transaction(function () use ($product, $data, $options, $variants, $syncOptions, $syncVariants, $disablingVariants, $syncSuppliers, $suppliers) {
-            $product->update($data);
+        try {
+            DB::transaction(function () use ($product, $data, $options, $variants, $syncOptions, $syncVariants, $disablingVariants, $syncSuppliers, $suppliers) {
+                $product->update($data);
 
-            // An edit that only touched options, variants or suppliers leaves
-            // the product row unchanged; it is still a product edit.
-            app(ProductObserver::class)->announceUpdate($product);
+                // An edit that only touched options, variants or suppliers leaves
+                // the product row unchanged; it is still a product edit.
+                app(ProductObserver::class)->announceUpdate($product);
 
-            if ($syncSuppliers) {
-                $this->syncSuppliers($product, $suppliers);
-            }
-
-            if ($disablingVariants) {
-                // Variants explicitly turned off: clear the options and retire
-                // the variants (a variant with stock or history is kept,
-                // deactivated, rather than deleted).
-                $product->options()->delete();
-                $this->retireVariants($product->variants()->pluck('id')->all());
-
-                return;
-            }
-
-            if ($product->has_variants) {
-                if ($syncOptions) {
-                    $this->syncOptions($product, $options);
+                if ($syncSuppliers) {
+                    $this->syncSuppliers($product, $suppliers);
                 }
 
-                if ($syncVariants) {
-                    $this->syncVariants($product, $variants);
+                if ($disablingVariants) {
+                    // Variants explicitly turned off: clear the options and retire
+                    // the variants (a variant with stock or history is kept,
+                    // deactivated, rather than deleted).
+                    $product->options()->delete();
+                    $this->retireVariants($product->variants()->pluck('id')->all());
+
+                    return;
+                }
+
+                if ($product->has_variants) {
+                    if ($syncOptions) {
+                        $this->syncOptions($product, $options);
+                    }
+
+                    if ($syncVariants) {
+                        $this->syncVariants($product, $variants);
+                    }
+                }
+            });
+        } catch (\Throwable $exception) {
+            $this->cleanupImages(array_diff_key($data['image_disks'] ?? [], array_flip($oldImages)));
+            throw $exception;
+        }
+
+        if (isset($data['images'])) {
+            $removed = [];
+            foreach (array_diff($oldImages, $data['images']) as $path) {
+                // Duplicated products share their existing files. Keep those
+                // files until no other product references them.
+                if (! Product::withoutGlobalScopes()->where('organization_id', $product->organization_id)
+                    ->where('id', '!=', $product->id)->whereJsonContains('images', $path)->exists()) {
+                    $removed[$path] = $oldDisks[$path] ?? 'public';
                 }
             }
-        });
+            $this->cleanupImages($removed);
+        }
 
         return $product;
     }
@@ -158,13 +227,26 @@ final class ProductService
      *
      * Call right after creating the product, inside the same transaction.
      * The row is attributed to $actor, falling back to the signed-in user;
-     * with neither (a console seeder) only the bin is seeded.
+     * with neither (a console seeder) only the bin is seeded. A
+     * warehouse-restricted user may only book it into one of their
+     * warehouses (stock with no location belongs to none).
+     *
+     * $locationAuthorized is for callers that have already authorized this
+     * product's location for $actor themselves (the product import does, per
+     * row, against warehouse ids it looks up once per file); every other
+     * caller leaves it false so the location is checked here.
+     *
+     * @throws AuthorizationException
      */
-    public function recordOpeningStock(Product $product, ?User $actor = null): void
+    public function recordOpeningStock(Product $product, ?User $actor = null, bool $locationAuthorized = false): void
     {
         $quantity = (int) $product->stock;
         if ($quantity <= 0) {
             return;
+        }
+
+        if (! $locationAuthorized) {
+            $this->authorizeLocation($product->location_id === null ? null : (int) $product->location_id, $actor);
         }
 
         $userId = $actor?->id ?? auth()->id();
@@ -187,8 +269,11 @@ final class ProductService
 
     /**
      * Record a newly created variant's starting stock as a ledger row
-     * (0 -> stock). Variant stock has no location bins. Same attribution
-     * rules as recordOpeningStock().
+     * (0 -> stock). Variant bins are seeded by its observer, at the parent
+     * product's primary location. Same attribution and warehouse rules as
+     * recordOpeningStock().
+     *
+     * @throws AuthorizationException
      */
     public function recordOpeningVariantStock(ProductVariant $variant, ?User $actor = null): void
     {
@@ -197,6 +282,9 @@ final class ProductService
         if ($quantity <= 0 || $userId === null) {
             return;
         }
+
+        $locationId = Product::withoutGlobalScopes()->withTrashed()->whereKey($variant->product_id)->value('location_id');
+        $this->authorizeLocation($locationId === null ? null : (int) $locationId, $actor);
 
         StockAdjustment::create([
             'organization_id' => $variant->organization_id,
@@ -212,15 +300,68 @@ final class ProductService
     }
 
     /**
+     * Guard opening stock on a new variant of an existing product. It raises
+     * the product's on-hand like a stock adjustment, so it needs manage_stock
+     * (for an API token, the manage_stock ability too) and is refused when
+     * the organization's approval rules would hold the same adjustment for
+     * approval. $field names the input the refusal is reported against. The
+     * acting user is $actor, else the signed-in user; a system caller with
+     * neither is not narrowed. Call inside the transaction that creates the
+     * variant, before recording its opening stock. Both refusals are field
+     * errors on $field, so a form keeps the user's input.
+     *
+     * @throws ValidationException without manage_stock, or when the stock would need approval
+     */
+    public function authorizeNewVariantStock(Product $product, ProductVariant $variant, string $field, ?User $actor = null): void
+    {
+        $quantity = (int) $variant->stock;
+        $user = $actor ?? auth()->user();
+        if ($quantity <= 0 || ! $user instanceof User) {
+            return;
+        }
+
+        $ability = Permission::MANAGE_STOCK->value;
+        if (! $user->hasPermission($ability) || ! CheckApiPermission::tokenAllows($user->currentAccessToken())($ability)) {
+            throw ValidationException::withMessages([$field => self::VARIANT_OPENING_STOCK_PERMISSION_MESSAGE]);
+        }
+
+        if (app(ApprovalService::class)->stockAdjustmentNeedsApproval($product, $variant, $quantity)) {
+            throw ValidationException::withMessages([$field => self::VARIANT_OPENING_STOCK_APPROVAL_MESSAGE]);
+        }
+    }
+
+    /**
+     * Refuse a location outside the acting user's warehouses. The acting user
+     * is $actor, else the signed-in user; with neither (a console or system
+     * caller) nothing is narrowed.
+     *
+     * @throws AuthorizationException
+     */
+    private function authorizeLocation(?int $locationId, ?User $actor = null): void
+    {
+        $user = $actor ?? auth()->user();
+
+        if ($user instanceof User) {
+            app(WarehouseAccessService::class)->authorizeLocation($user, $locationId);
+        }
+    }
+
+    /**
      * Replace a product's supplier links with the given rows.
      *
-     * Each row: supplier_id, supplier_sku?, cost_price?, lead_time_days?,
-     * minimum_order_quantity?, is_primary?. Exactly one resulting link is
-     * primary: the first row flagged is_primary, or the first row when none
-     * is. Every supplier must belong to the product's organization (callers
-     * validate this too; this is the backstop for surfaces that don't). A cost
-     * that is new or differs from the stored one is written to the supplier
-     * price history.
+     * Each row: supplier_id, supplier_sku?, cost_price?, cost_currency?,
+     * lead_time_days?, minimum_order_quantity?, is_primary?. Exactly one
+     * resulting link is primary: the first row flagged is_primary, or the
+     * first row when none is. Every supplier must belong to the product's
+     * organization (callers validate this too; this is the backstop for
+     * surfaces that don't). A cost that is new or differs from the stored one
+     * (in amount or currency) is written to the supplier price history.
+     *
+     * The cost is in cost_currency when the row gives one; otherwise an
+     * existing link keeps the currency it has and a new link takes the
+     * supplier's currency (else the organization's). So a supplier that
+     * changes its currency later does not re-denominate costs already
+     * entered for it.
      *
      * @param  array<int, array<string, mixed>>  $rows
      *
@@ -231,12 +372,12 @@ final class ProductService
         $rows = array_values(array_filter($rows, fn ($row) => is_array($row) && ! empty($row['supplier_id'])));
         $ids = array_map(fn ($row) => (int) $row['supplier_id'], $rows);
 
-        $ownIds = Supplier::withoutGlobalScopes()
+        $ownCurrencies = Supplier::withoutGlobalScopes()
             ->where('organization_id', $product->organization_id)
             ->whereNull('deleted_at')
             ->whereIn('id', $ids)
-            ->pluck('id')
-            ->all();
+            ->pluck('currency', 'id');
+        $ownIds = $ownCurrencies->keys()->map(fn ($id) => (int) $id)->all();
 
         if (count(array_diff($ids, $ownIds)) > 0) {
             throw new InvalidArgumentException('One or more suppliers do not belong to this organization.');
@@ -252,7 +393,9 @@ final class ProductService
 
         $existing = DB::table('product_supplier')
             ->where('product_id', $product->id)
-            ->pluck('cost_price', 'supplier_id');
+            ->get(['supplier_id', 'cost_price', 'cost_currency'])
+            ->keyBy('supplier_id');
+        $organizationCurrency = null;
 
         $blankToNull = fn ($value) => ($value === null || $value === '') ? null : $value;
 
@@ -264,17 +407,28 @@ final class ProductService
             $leadTime = $blankToNull($row['lead_time_days'] ?? null);
             $moq = $blankToNull($row['minimum_order_quantity'] ?? null);
 
+            $previous = $existing->get($supplierId);
+            $currency = ProductSupplier::normalizeCurrency($row['cost_currency'] ?? null)
+                ?? ProductSupplier::normalizeCurrency($previous?->cost_currency)
+                ?? ProductSupplier::normalizeCurrency($ownCurrencies->get($supplierId))
+                ?? ($organizationCurrency ??= Organization::currencyFor((int) $product->organization_id));
+
             $sync[$supplierId] = [
                 'supplier_sku' => $blankToNull($row['supplier_sku'] ?? null),
                 'cost_price' => $cost,
+                'cost_currency' => $currency,
                 'lead_time_days' => $leadTime === null ? null : (int) $leadTime,
                 'minimum_order_quantity' => $moq === null ? null : (int) $moq,
                 'is_primary' => $index === $primaryIndex,
             ];
 
-            $previous = $existing->get($supplierId);
-            if ($cost !== null && ($previous === null || round((float) $previous, 2) !== $cost)) {
-                SupplierPriceHistory::record($product, $supplierId, $cost, SupplierPriceHistory::SOURCE_SUPPLIER_LINK);
+            $changed = $previous === null
+                || $previous->cost_price === null
+                || round((float) $previous->cost_price, 2) !== $cost
+                || ProductSupplier::normalizeCurrency($previous->cost_currency) !== $currency;
+
+            if ($cost !== null && $changed) {
+                SupplierPriceHistory::record($product, $supplierId, $cost, SupplierPriceHistory::SOURCE_SUPPLIER_LINK, currency: ['currency' => $currency]);
             }
         }
 
@@ -288,7 +442,7 @@ final class ProductService
      * Null/blank attributes leave the stored value unchanged. Used by the
      * product import, which only knows about the primary supplier.
      *
-     * @param  array{supplier_sku?: string|null, cost_price?: float|int|string|null, lead_time_days?: int|null}  $attributes
+     * @param  array{supplier_sku?: string|null, cost_price?: float|int|string|null, cost_currency?: string|null, lead_time_days?: int|null}  $attributes
      */
     public function setPrimarySupplier(Product $product, int $supplierId, array $attributes = []): void
     {
@@ -300,6 +454,7 @@ final class ProductService
                 'supplier_id' => (int) $link->supplier_id,
                 'supplier_sku' => $link->supplier_sku,
                 'cost_price' => $link->cost_price,
+                'cost_currency' => $link->cost_currency,
                 'lead_time_days' => $link->lead_time_days,
                 'minimum_order_quantity' => $link->minimum_order_quantity,
                 'is_primary' => false,
@@ -308,7 +463,7 @@ final class ProductService
             ->all();
 
         $row = $rows[$supplierId] ?? ['supplier_id' => $supplierId];
-        foreach (['supplier_sku', 'cost_price', 'lead_time_days'] as $key) {
+        foreach (['supplier_sku', 'cost_price', 'cost_currency', 'lead_time_days'] as $key) {
             if (isset($attributes[$key]) && $attributes[$key] !== '') {
                 $row[$key] = $attributes[$key];
             }
@@ -339,89 +494,88 @@ final class ProductService
         return $data;
     }
 
-    /**
-     * Validate + store base64 images on create, setting the thumbnail.
-     *
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
-     */
     private function processStoreImages(array $data): array
     {
         if (empty($data['images'])) {
+            unset($data['image_disks']);
+
             return $data;
         }
 
-        $imagePaths = [];
-        foreach ($data['images'] as $index => $imageData) {
-            if (isset($imageData['preview']) && str_starts_with($imageData['preview'], 'data:image/')) {
-                $this->validateBase64Image($imageData['preview']);
+        return $this->processImages($data);
+    }
 
-                $base64 = substr($imageData['preview'], strpos($imageData['preview'], ',') + 1);
-                $imageContent = base64_decode($base64);
+    private function processUpdateImages(Product $product, array $data): array
+    {
+        return $this->processImages($data, $product);
+    }
 
-                $extension = $this->getImageExtensionFromBase64($imageData['preview']);
-                $filename = 'products/'.uniqid().'_'.time().'.'.$extension;
+    /** Keep only this product's existing images; never trust a client disk/path. */
+    private function processImages(array $data, ?Product $product = null): array
+    {
+        $paths = [];
+        $disks = [];
+        $uploaded = [];
+        $oldImages = $product?->images ?? [];
+        $oldUrls = $product?->image_urls ?? [];
+        $disk = app(FileStorageService::class)->uploadsDisk('public');
 
-                Storage::disk('public')->put($filename, $imageContent);
-                $imagePaths[] = $filename;
-
-                if ($index === 0) {
-                    $data['thumbnail'] = $filename;
+        try {
+            foreach ($data['images'] as $image) {
+                $preview = $image['preview'] ?? '';
+                if (str_starts_with($preview, 'data:image/')) {
+                    $this->validateBase64Image($preview);
+                    $content = base64_decode(substr($preview, strpos($preview, ',') + 1));
+                    $path = 'products/'.Str::uuid().'.'.$this->getImageExtensionFromBase64($preview);
+                    // Track before writing: a timed-out upload may have reached S3.
+                    $uploaded[$path] = $disk;
+                    if (! Storage::disk($disk)->put($path, $content, ['visibility' => $disk === 'public' ? 'public' : 'private'])) {
+                        throw new \RuntimeException('The product image could not be stored.');
+                    }
+                    $paths[] = $path;
+                    $disks[$path] = $disk;
+                } elseif ($product !== null && isset($image['url'])) {
+                    $url = $image['url'];
+                    $index = array_search($url, $oldUrls, true);
+                    if ($index === false) {
+                        $index = array_search($url, $product->imageUrls(api: true), true);
+                    }
+                    // Accept the previous UI's local URLs during a rolling update.
+                    if ($index === false) {
+                        $index = array_search(str_starts_with($url, '/storage/') ? substr($url, 9) : $url, $oldImages, true);
+                    }
+                    if ($index === false) {
+                        throw ValidationException::withMessages(['images' => 'The selected image does not belong to this product.']);
+                    }
+                    $path = $oldImages[$index];
+                    $paths[] = $path;
+                    $disks[$path] = $product->image_disks[$path] ?? 'public';
                 }
             }
+        } catch (\Throwable $exception) {
+            $this->cleanupImages($uploaded);
+            throw $exception;
         }
-        $data['images'] = $imagePaths;
+
+        $data['images'] = $paths;
+        $data['image_disks'] = $disks;
+        $data['thumbnail'] = $paths[0] ?? null;
 
         return $data;
     }
 
-    /**
-     * Reconcile images on update: keep existing URLs, upload new base64,
-     * delete removed files, set the thumbnail.
-     *
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
-     */
-    private function processUpdateImages(Product $product, array $data): array
+    /** Best effort after a failure: never replace the original exception. */
+    private function cleanupImages(array $images): void
     {
-        $imagePaths = [];
-        $oldImages = $product->images ?? [];
-
-        foreach ($data['images'] as $index => $imageData) {
-            // Existing image kept by URL
-            if (isset($imageData['url']) && ! str_starts_with($imageData['preview'], 'data:image/')) {
-                $path = str_replace('/storage/', '', $imageData['url']);
-                $imagePaths[] = $path;
+        foreach ($images as $path => $disk) {
+            try {
+                if (Storage::disk($disk)->delete($path)) {
+                    continue;
+                }
+            } catch (\Throwable) {
             }
-            // New base64 image uploaded
-            elseif (isset($imageData['preview']) && str_starts_with($imageData['preview'], 'data:image/')) {
-                $this->validateBase64Image($imageData['preview']);
-
-                $base64 = substr($imageData['preview'], strpos($imageData['preview'], ',') + 1);
-                $imageContent = base64_decode($base64);
-
-                $extension = $this->getImageExtensionFromBase64($imageData['preview']);
-                $filename = 'products/'.uniqid().'_'.time().'.'.$extension;
-
-                Storage::disk('public')->put($filename, $imageContent);
-                $imagePaths[] = $filename;
-            }
-
-            if ($index === 0 && ! empty($imagePaths)) {
-                $data['thumbnail'] = end($imagePaths);
-            }
+            Log::warning('Could not remove an unused product image.', ['disk' => $disk, 'path' => $path]);
         }
-
-        // Delete removed images
-        foreach ($oldImages as $oldImage) {
-            if (! in_array($oldImage, $imagePaths)) {
-                Storage::disk('public')->delete($oldImage);
-            }
-        }
-
-        $data['images'] = $imagePaths;
-
-        return $data;
     }
 
     /**
@@ -543,6 +697,7 @@ final class ProductService
             }
 
             $variant = ProductVariant::create($variantPayload);
+            $this->authorizeNewVariantStock($product, $variant, "variants.{$index}.stock");
             $this->recordOpeningVariantStock($variant);
             $incomingVariantIds[] = $variant->id;
         }
@@ -610,7 +765,7 @@ final class ProductService
             return [];
         }
 
-        $referenced = collect(['order_items', 'purchase_order_items', 'return_order_items', 'stock_adjustment_requests'])
+        $referenced = collect(['order_items', 'purchase_order_items', 'return_order_items', 'stock_adjustment_requests', 'stock_transfer_items', 'stock_audit_items'])
             ->flatMap(fn (string $table) => DB::table($table)->whereIn('product_variant_id', $variantIds)->distinct()->pluck('product_variant_id'))
             ->map(fn ($id) => (int) $id)
             ->all();

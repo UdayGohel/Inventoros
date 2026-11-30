@@ -1,6 +1,6 @@
 <script setup>
 import { usePage } from '@inertiajs/vue3';
-import { FileText, Download } from 'lucide-vue-next';
+import { FileText, Download } from '@lucide/vue';
 
 const page = usePage();
 const order = page.props.order;

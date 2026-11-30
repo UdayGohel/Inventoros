@@ -20,7 +20,7 @@ final class UpdateCustomerRequest extends FormRequest
     {
         $organizationId = $this->user()->organization_id;
 
-        // Hook: plugins may add rules for their own fields (under plugin_data.{slug})
+        // Hook: plugins may add rules for their own fields (under plugin_fields.{slug} or plugin_data.{slug})
         return apply_filters('customer_update_validation_rules', [
             'name' => ['sometimes', 'string', 'max:255'],
             'code' => ['nullable', 'string', 'max:255', Rule::unique('customers', 'code')->where('organization_id', $organizationId)->ignore($this->route('customer'))],

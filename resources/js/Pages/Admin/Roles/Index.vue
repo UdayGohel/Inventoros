@@ -7,7 +7,8 @@ import Badge from '@/Components/ui/Badge.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import { roleDescription, roleName } from '@/lib/permissionLabels';
-import { Plus, Users, ShieldCheck } from 'lucide-vue-next';
+import { Plus, Users, ShieldCheck } from '@lucide/vue';
+import { IconRoles } from '@/icons';
 import { usePermissions } from '@/composables/usePermissions';
 
 const { canVisit } = usePermissions();
@@ -27,7 +28,7 @@ const i18n = { t, te };
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <span class="font-medium text-text-primary">{{ t('nav.roles') }}</span>
             </div>
@@ -72,7 +73,7 @@ const i18n = { t, te };
                         {{ t('common.view') }}
                     </Button>
                     <Button
-                        v-if="(role.slug !== 'system-administrator') && canVisit('roles.edit')"
+                        v-if="!role.is_system && role.organization_id !== null && canVisit('roles.edit')"
                         variant="default"
                         size="sm"
                         as="Link"
@@ -95,7 +96,7 @@ const i18n = { t, te };
             <div v-if="!roles || !roles.data || roles.data.length === 0" class="col-span-full">
                 <Card>
                     <div class="flex flex-col items-center gap-3 py-10 text-center">
-                        <ShieldCheck :size="22" class="text-text-tertiary" />
+                        <IconRoles :size="22" class="text-text-tertiary" />
                         <p class="text-sm text-text-tertiary">{{ t('admin.roles.noRolesFound') }}</p>
                         <Button v-if="canVisit('roles.create')" variant="default" size="sm" as="Link" :href="route('roles.create')">
                             <Plus :size="14" />
@@ -116,12 +117,12 @@ const i18n = { t, te };
                         :class="[
                             'inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2.5 text-xs font-medium transition-colors',
                             link.active
-                                ? 'border-brand bg-brand text-brand-foreground'
+                                ? 'border-brand bg-brand-solid text-brand-solid-foreground'
                                 : 'border-border-subtle bg-surface-canvas text-text-secondary hover:bg-surface-overlay',
                         ]"
                         v-html="link.label"
                     />
-                    <span v-else class="inline-flex h-8 min-w-8 cursor-not-allowed items-center justify-center rounded-md border border-border-subtle px-2.5 text-xs text-text-tertiary opacity-50" v-html="link.label" />
+                    <span role="link" aria-disabled="true" v-else class="inline-flex h-8 min-w-8 cursor-not-allowed items-center justify-center rounded-md border border-border-subtle px-2.5 text-xs text-text-tertiary" v-html="link.label" />
                 </template>
             </nav>
         </div>

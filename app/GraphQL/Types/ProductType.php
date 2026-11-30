@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\GraphQL\Types;
 
+use App\GraphQL\Support\ListResourceLimits;
 use App\Models\Inventory\Product;
 use GraphQL\Type\Definition\Type;
 use Rebing\GraphQL\Support\Facades\GraphQL;
@@ -48,6 +49,10 @@ class ProductType extends GraphQLType
                 'type' => Type::float(),
                 'description' => 'Purchase/cost price',
             ],
+            'tax_rate' => [
+                'type' => Type::float(),
+                'description' => 'Tax rate in percent the product is sold at; prices are net of it (null when not set)',
+            ],
             'currency' => [
                 'type' => Type::string(),
                 'description' => 'Currency code',
@@ -60,6 +65,16 @@ class ProductType extends GraphQLType
                 'type' => Type::int(),
                 'description' => 'Total stock including variants',
                 'resolve' => fn (Product $product) => $product->total_stock,
+            ],
+            'reserved_stock' => [
+                'type' => Type::int(),
+                'description' => 'Units held by active stock reservations',
+                'resolve' => fn (Product $product) => $product->reserved_stock,
+            ],
+            'available_stock' => [
+                'type' => Type::int(),
+                'description' => 'Available to promise: on hand (total_stock) less reserved_stock',
+                'resolve' => fn (Product $product) => $product->available_stock,
             ],
             'min_stock' => [
                 'type' => Type::int(),
@@ -138,13 +153,13 @@ class ProductType extends GraphQLType
             ],
             'variants' => [
                 'type' => Type::listOf(GraphQL::type('ProductVariant')),
-                'description' => 'Product variants',
-                'resolve' => fn (Product $product) => $product->variants,
+                'description' => 'Product variants (at most 100 entries).',
+                'resolve' => fn (Product $product) => ListResourceLimits::relation($product, 'variants'),
             ],
             'suppliers' => [
                 'type' => Type::listOf(GraphQL::type('Supplier')),
-                'description' => 'Product suppliers',
-                'resolve' => fn (Product $product) => $product->suppliers,
+                'description' => 'Product suppliers (at most 100 entries).',
+                'resolve' => fn (Product $product) => ListResourceLimits::relation($product, 'suppliers'),
             ],
             'created_at' => [
                 'type' => Type::string(),

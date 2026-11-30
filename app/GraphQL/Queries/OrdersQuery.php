@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\GraphQL\Queries;
 
 use App\GraphQL\Concerns\RequiresPermissions;
+use App\GraphQL\Support\ListResourceLimits;
 use App\Models\Order\Order;
-use Closure;
+use App\Support\ListSortColumns;
+use App\Support\Search;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Validation\Rule;
 use Rebing\GraphQL\Support\Facades\GraphQL;
 use Rebing\GraphQL\Support\Query;
 
@@ -61,11 +64,13 @@ class OrdersQuery extends Query
             ],
             'sort_by' => [
                 'type' => Type::string(),
-                'description' => 'Sort field (default: created_at)',
+                'rules' => ['nullable', 'string', Rule::in(ListSortColumns::ORDERS)],
+                'description' => 'Sort field: '.implode(', ', ListSortColumns::ORDERS).' (default: created_at)',
             ],
             'sort_dir' => [
                 'type' => Type::string(),
-                'description' => 'Sort direction: asc or desc (default: desc)',
+                'rules' => ['nullable', 'string', ListSortColumns::DIRECTION_RULE],
+                'description' => 'Sort direction: asc or desc, in any case (default: desc)',
             ],
             'limit' => [
                 'type' => Type::int(),
@@ -74,7 +79,7 @@ class OrdersQuery extends Query
         ];
     }
 
-    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo, Closure $getSelectFields)
+    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo)
     {
         // Read authorization: mirror the REST route's permission gate.
         // GraphQL previously enforced none, so any authenticated user could
@@ -86,15 +91,13 @@ class OrdersQuery extends Query
         $user = auth()->user();
         $organizationId = $user->organization_id;
 
-        $query = Order::with('items')
+        $query = Order::with(ListResourceLimits::eager('items'))
             ->forOrganization($organizationId);
 
         if (! empty($args['search'])) {
             $search = $args['search'];
             $query->where(function ($q) use ($search) {
-                $q->where('order_number', 'like', "%{$search}%")
-                    ->orWhere('customer_name', 'like', "%{$search}%")
-                    ->orWhere('customer_email', 'like', "%{$search}%");
+                Search::apply($q, ['order_number', 'customer_name', 'customer_email', 'external_id', 'external_reference', 'metadata->channel_order_number', 'metadata->shopify->name'], $search);
             });
         }
 
@@ -118,7 +121,7 @@ class OrdersQuery extends Query
         $sortDir = $args['sort_dir'] ?? 'desc';
         $query->orderBy($sortBy, $sortDir);
 
-        $limit = min($args['limit'] ?? 50, 100);
+        $limit = max(0, min($args['limit'] ?? 50, 100));
 
         return $query->limit($limit)->get();
     }

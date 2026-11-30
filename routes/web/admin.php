@@ -6,12 +6,15 @@ use App\Http\Controllers\Admin\AccountSettingsController;
 use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\ApiTokenController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\OrganizationLogoController;
 use App\Http\Controllers\Admin\OrganizationSettingsController;
 use App\Http\Controllers\Admin\PluginController;
 use App\Http\Controllers\Admin\PluginMarketplaceController;
 use App\Http\Controllers\Admin\RoleController;
+use App\Http\Controllers\Admin\StorageSettingsController;
 use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\ExchangeRateSettingsController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\ShippingSettingsController;
 use App\Http\Controllers\WebhookController;
@@ -71,17 +74,25 @@ Route::prefix('plugins')->name('plugins.')->middleware('permission:view_plugins'
 });
 
 // Settings - Permission based
+Route::get('/organizations/{organization}/logo', [OrganizationLogoController::class, 'show'])->name('organization.logo');
+
 Route::prefix('settings')->name('settings.')->group(function () {
     // Settings hub. Open to every signed-in user: it links to account
     // settings and two-factor (everyone) and hides the admin-only sections.
     Route::get('/', [SettingsController::class, 'hub'])->name('index');
 
+    Route::get('/storage', [StorageSettingsController::class, 'index'])->name('storage.index');
+    Route::post('/storage/check', [StorageSettingsController::class, 'check'])->middleware('throttle:6,1')->name('storage.check');
+
     // Organization Settings
     Route::prefix('organization')->name('organization.')->middleware('permission:view_settings')->group(function () {
         Route::get('/', [OrganizationSettingsController::class, 'index'])->name('index');
+        Route::post('/logo', [OrganizationLogoController::class, 'store'])->middleware('permission:manage_organization')->name('logo.store');
+        Route::delete('/logo', [OrganizationLogoController::class, 'destroy'])->middleware('permission:manage_organization')->name('logo.destroy');
         Route::patch('/general', [OrganizationSettingsController::class, 'updateGeneral'])->middleware('permission:manage_organization')->name('update.general');
         Route::patch('/regional', [OrganizationSettingsController::class, 'updateRegional'])->middleware('permission:manage_organization')->name('update.regional');
         Route::patch('/approvals', [OrganizationSettingsController::class, 'updateApprovals'])->middleware('permission:manage_organization')->name('update.approvals');
+        Route::patch('/backorders', [OrganizationSettingsController::class, 'updateBackorders'])->middleware('permission:manage_organization')->name('update.backorders');
         Route::patch('/portal', [OrganizationSettingsController::class, 'updatePortal'])->middleware('permission:manage_organization')->name('update.portal');
 
         // Organization users are managed in /users; keep old links working.
@@ -109,11 +120,21 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::delete('/{tokenId}', [ApiTokenController::class, 'destroy'])->whereNumber('tokenId')->name('destroy');
     });
 
+    // Exchange rates (provider, sync, manual rates) for purchase orders in
+    // a supplier's currency.
+    Route::prefix('exchange-rates')->name('exchange-rates.')->middleware('permission:manage_exchange_rates')->group(function () {
+        Route::get('/', [ExchangeRateSettingsController::class, 'index'])->name('index');
+        Route::patch('/', [ExchangeRateSettingsController::class, 'update'])->name('update');
+        Route::post('/sync', [ExchangeRateSettingsController::class, 'sync'])->middleware('throttle:6,1')->name('sync');
+        Route::post('/rates', [ExchangeRateSettingsController::class, 'storeRate'])->name('rates.store');
+        Route::delete('/rates/{rate}', [ExchangeRateSettingsController::class, 'destroyRate'])->whereNumber('rate')->name('rates.destroy');
+    });
+
     // Email Settings (admin only)
     Route::middleware('permission:manage_organization')->group(function () {
         Route::get('/email', [SettingsController::class, 'email'])->name('email.index');
         Route::post('/email', [SettingsController::class, 'updateEmail'])->name('email.update');
-        Route::post('/email/test', [SettingsController::class, 'testEmail'])->name('email.test');
+        Route::post('/email/test', [SettingsController::class, 'testEmail'])->middleware('throttle:6,1')->name('email.test');
 
         // Shipping (EasyPost credentials, ship-from defaults)
         Route::get('/shipping', [ShippingSettingsController::class, 'index'])->name('shipping.index');

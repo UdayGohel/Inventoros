@@ -1,16 +1,20 @@
 <script setup>
+import CurrencySelect from '@/Components/CurrencySelect.vue';
+import { useCurrency } from '@/composables/useCurrency';
+
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
 import Button from '@/Components/ui/Button.vue';
 import Badge from '@/Components/ui/Badge.vue';
-import { Head, Link, useForm, router, usePage } from '@inertiajs/vue3';
-import { currencyOptions } from '@/lib/currencies';
+import { Head, Link, useForm, router } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import { usePermissions } from '@/composables/usePermissions';
+import { textMatches } from '@/lib/searchText';
 import { ref, computed } from 'vue';
-import { ArrowLeft } from 'lucide-vue-next';
+import { ArrowLeft } from '@lucide/vue';
 
+const { organizationCurrency } = useCurrency();
 const { t } = useI18n();
 const { hasPermission } = usePermissions();
 
@@ -34,7 +38,7 @@ const form = useForm({
     email: props.warehouse.email || '',
     manager_name: props.warehouse.manager_name || '',
     timezone: props.warehouse.timezone || 'America/Toronto',
-    currency: props.warehouse.currency || 'CAD',
+    currency: props.warehouse.currency || organizationCurrency.value,
     priority: props.warehouse.priority ?? 0,
     capacity: props.warehouse.capacity ?? null,
     is_active: props.warehouse.is_active ?? true,
@@ -46,27 +50,21 @@ const usersForm = useForm({
     user_ids: [...props.assignedUserIds],
 });
 
-const timezones = [
+const timezones = computed(() => ([
     { value: 'America/St_Johns', label: t('warehouses.timezoneOptions.stJohns') },
     { value: 'America/Halifax', label: t('warehouses.timezoneOptions.halifax') },
     { value: 'America/Toronto', label: t('warehouses.timezoneOptions.toronto') },
     { value: 'America/Winnipeg', label: t('warehouses.timezoneOptions.winnipeg') },
     { value: 'America/Edmonton', label: t('warehouses.timezoneOptions.edmonton') },
     { value: 'America/Vancouver', label: t('warehouses.timezoneOptions.vancouver') },
-];
-
-const currencies = currencyOptions(usePage().props.supportedCurrencies);
+]));
 
 const userSearch = ref('');
 
 const filteredUsers = computed(() => {
     if (!props.users) return [];
     if (!userSearch.value) return props.users;
-    const query = userSearch.value.toLowerCase();
-    return props.users.filter(user =>
-        user.name.toLowerCase().includes(query) ||
-        user.email.toLowerCase().includes(query)
-    );
+    return props.users.filter(user => textMatches([user.name, user.email], userSearch.value));
 });
 
 const toggleUser = (userId) => {
@@ -100,7 +98,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('warehouses.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('warehouses.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('warehouses.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.warehouses') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -231,11 +229,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
 
                         <div>
                             <label for="currency" :class="fieldLabel">{{ t('warehouses.fields.currency') }}</label>
-                            <select id="currency" v-model="form.currency" :class="fieldInput">
-                                <option v-for="cur in currencies" :key="cur.value" :value="cur.value">
-                                    {{ cur.label }}
-                                </option>
-                            </select>
+                            <CurrencySelect id="currency" v-model="form.currency" :class="fieldInput" />
                             <p v-if="form.errors.currency" :class="fieldError">{{ form.errors.currency }}</p>
                         </div>
 
@@ -259,8 +253,8 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                     type="checkbox"
                                     v-model="form.is_active"
                                     class="rounded border-border-subtle bg-surface-canvas text-brand ds-focus-ring"
-                                />
-                                <span class="ml-2 text-sm text-text-secondary">{{ t('warehouses.fields.isActive') }}</span>
+                            />
+                                <span class="ms-2 text-sm text-text-secondary">{{ t('warehouses.fields.isActive') }}</span>
                             </label>
                         </div>
                     </div>

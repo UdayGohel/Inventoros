@@ -13,6 +13,7 @@ use App\Http\Resources\StockTransferResource;
 use App\Models\Inventory\StockTransfer;
 use App\Services\StockTransferService;
 use App\Services\WarehouseAccessService;
+use App\Support\Search;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -51,7 +52,7 @@ class StockTransferController extends Controller
                         ->orWhereHas('toLocation', fn ($l) => $l->where('warehouse_id', $warehouseId));
                 });
             })
-            ->when($request->input('search'), fn ($query, $search) => $query->where('transfer_number', 'like', "%{$search}%"))
+            ->when($request->input('search'), fn ($query, $search) => Search::apply($query, ['transfer_number'], $search))
             ->when($request->input('status'), fn ($query, $status) => $query->byStatus($status))
             ->latest()
             ->latest('id')
@@ -82,6 +83,11 @@ class StockTransferController extends Controller
         $this->transfers->authorizeTransfer($request->user(), $stockTransfer);
 
         return response()->json(['data' => new StockTransferResource($this->loaded($stockTransfer))]);
+    }
+
+    public function prepare(Request $request, StockTransfer $stockTransfer): JsonResponse
+    {
+        return $this->transition($request, $stockTransfer, fn () => $this->transfers->prepare($stockTransfer, $request->user()), 'Stock reserved for transfer');
     }
 
     /**
@@ -131,6 +137,6 @@ class StockTransferController extends Controller
 
     private function loaded(StockTransfer $transfer): StockTransfer
     {
-        return $transfer->load(['fromLocation', 'toLocation', 'transferredBy', 'completer', 'items.product']);
+        return $transfer->load(['fromLocation', 'toLocation', 'transferredBy', 'completer', 'items.product', 'items.variant']);
     }
 }

@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\GraphQL\Mutations;
 
 use App\GraphQL\Concerns\RequiresPermissions;
+use App\GraphQL\Support\OrganizationExists;
 use App\Http\Requests\Concerns\ValidatesProductSuppliers;
 use App\Models\Inventory\Product;
 use App\Models\Inventory\ProductCategory;
 use App\Models\Inventory\ProductLocation;
 use App\Services\ProductService;
-use Closure;
 use GraphQL\Error\Error;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
@@ -81,6 +81,11 @@ class UpdateProductMutation extends Mutation
                 'description' => 'Purchase/cost price',
                 'rules' => ['nullable', 'numeric', 'min:0'],
             ],
+            'tax_rate' => [
+                'type' => Type::float(),
+                'description' => 'Tax rate in percent the product is sold at (0-100); prices stay net of it. Null clears it',
+                'rules' => ['nullable', 'numeric', 'decimal:0,3', 'min:0', 'max:100'],
+            ],
             'currency' => [
                 'type' => Type::string(),
                 'description' => 'Currency code',
@@ -114,12 +119,12 @@ class UpdateProductMutation extends Mutation
             'category_id' => [
                 'type' => Type::int(),
                 'description' => 'Category ID',
-                'rules' => ['nullable', 'integer', 'exists:product_categories,id'],
+                'rules' => ['nullable', 'integer', OrganizationExists::rule('product_categories')],
             ],
             'location_id' => [
                 'type' => Type::int(),
                 'description' => 'Location ID',
-                'rules' => ['nullable', 'integer', 'exists:product_locations,id'],
+                'rules' => ['nullable', 'integer', OrganizationExists::rule('product_locations')],
             ],
             'is_active' => [
                 'type' => Type::boolean(),
@@ -159,7 +164,7 @@ class UpdateProductMutation extends Mutation
         return ['stock.prohibited' => ProductService::STOCK_EDIT_MESSAGE];
     }
 
-    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo, Closure $getSelectFields)
+    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo)
     {
         $user = auth()->user();
         if (! $user->hasPermission('edit_products')) {

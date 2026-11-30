@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Mail\TestEmail;
 use App\Services\OrganizationMailer;
 use App\Services\SettingsService;
+use App\Support\PluginAdministration;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
@@ -77,7 +78,18 @@ class SettingsController extends Controller
             'from_address' => 'required|email',
             'from_name' => 'required|string|max:255',
 
-            'smtp.host' => 'required_if:provider,smtp|nullable|string',
+            'smtp.host' => ['required_if:provider,smtp', 'nullable', 'string', 'max:255', function ($attribute, $value, $fail) use ($request) {
+                if ($request->input('provider') !== 'smtp' || ! is_string($value)) {
+                    return;
+                }
+
+                $refusal = OrganizationMailer::smtpHostRefusal((int) auth()->user()->organization_id, $value);
+                if ($refusal === OrganizationMailer::REFUSED_UNRESOLVED) {
+                    $fail(__('The SMTP host could not be found. Check the host name.'));
+                } elseif ($refusal !== null) {
+                    $fail(__('The SMTP host must be a public mail server.'));
+                }
+            }],
             'smtp.port' => 'required_if:provider,smtp|nullable|integer|between:1,65535',
             'smtp.username' => 'nullable|string',
             'smtp.password' => 'nullable|string',
@@ -108,14 +120,14 @@ class SettingsController extends Controller
             $this->setSecret('email.sendgrid.api_key', $validated['sendgrid']['api_key'] ?? null);
         }
 
-        return back()->with('success', 'Email settings saved successfully');
+        return back()->with('success', __('Email settings saved successfully'));
     }
 
     /**
      * Send a test email to verify email configuration.
      *
      * The page calls this with axios, which follows redirects, so a JSON
-     * caller gets JSON: 200 with a message on success, 422 with the error
+     * caller gets JSON: 200 with a message on success, 422 with an error
      * message on failure. Other callers get the redirect with a flash.
      *
      * @param Request $request The incoming HTTP request containing test email address
@@ -140,7 +152,7 @@ class SettingsController extends Controller
                 'tested_by' => auth()->user()->name,
             ]));
 
-            $message = 'Test email sent successfully! Check your inbox.';
+            $message = __('Test email sent successfully! Check your inbox.');
 
             return $request->expectsJson()
                 ? response()->json(['message' => $message])
@@ -152,7 +164,13 @@ class SettingsController extends Controller
                 'organization_id' => auth()->user()->organization_id,
             ]);
 
-            $message = 'Failed to send test email: ' . $e->getMessage();
+            // The transport error can describe hosts and services reachable
+            // from this server. Only the administrator organization, whose
+            // admins are trusted with the server, sees it; for everyone else
+            // it stays in the log.
+            $message = (int) auth()->user()->organization_id === PluginAdministration::organizationId()
+                ? __('Failed to send test email: ').$e->getMessage()
+                : __('Failed to send test email. Check the email settings and try again.');
 
             return $request->expectsJson()
                 ? response()->json(['message' => $message], 422)

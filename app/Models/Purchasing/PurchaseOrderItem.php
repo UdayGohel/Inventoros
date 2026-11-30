@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Models\Purchasing;
 
+use App\Exceptions\InvalidStateException;
 use App\Models\Inventory\Product;
+use App\Models\Inventory\ProductLocation;
 use App\Models\Inventory\ProductVariant;
 use App\Models\Inventory\StockAdjustment;
 use App\Models\Inventory\SupplierPriceHistory;
 use App\Models\Scopes\OrganizationScope;
+use App\Models\Warehouse;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -27,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property int $quantity_received
  * @property string $unit_cost
  * @property string $subtotal
+ * @property string|null $tax_rate Percent the line was taxed at; null when its tax is an amount as given
  * @property string $tax
  * @property string $total
  * @property string|null $notes
@@ -55,7 +59,14 @@ class PurchaseOrderItem extends Model
             }
         };
 
-        static::saved($reopen);
+        // Laravel fires saved even when nothing changed; resubmitting a line
+        // as it was (the web form sends every line) is not a change to the
+        // approved terms.
+        static::saved(function (PurchaseOrderItem $item) use ($reopen): void {
+            if ($item->wasRecentlyCreated || $item->wasChanged()) {
+                $reopen($item);
+            }
+        });
         static::deleted($reopen);
     }
 
@@ -70,17 +81,22 @@ class PurchaseOrderItem extends Model
         'quantity_received',
         'unit_cost',
         'subtotal',
+        'tax_rate',
         'tax',
         'total',
         'notes',
         'metadata',
+        'replenishment_policy_id',
+        'receiving_location_id',
     ];
 
     protected $casts = [
         'quantity_ordered' => 'integer',
         'quantity_received' => 'integer',
+        'receiving_location_id' => 'integer',
         'unit_cost' => 'decimal:2',
         'subtotal' => 'decimal:2',
+        'tax_rate' => 'decimal:3',
         'tax' => 'decimal:2',
         'total' => 'decimal:2',
         'metadata' => 'array',
@@ -116,6 +132,41 @@ class PurchaseOrderItem extends Model
     public function variant(): BelongsTo
     {
         return $this->belongsTo(ProductVariant::class, 'product_variant_id');
+    }
+
+    public function receivingLocation(): BelongsTo
+    {
+        return $this->belongsTo(ProductLocation::class, 'receiving_location_id')->withTrashed();
+    }
+
+    public function receivingLocationId(?int $overrideLocationId = null): ?int
+    {
+        $locationId = $overrideLocationId ?? $this->receiving_location_id ?? $this->product?->location_id;
+        if ($locationId === null) {
+            return null;
+        }
+        $org = (int) $this->purchaseOrder->organization_id;
+        $location = ProductLocation::withoutGlobalScope(OrganizationScope::class)->where('organization_id', $org)
+            ->active()->find($locationId);
+        if ($location === null || ($location->warehouse_id !== null && ! Warehouse::withoutGlobalScope(OrganizationScope::class)
+            ->where('organization_id', $org)->where('is_active', true)->whereKey($location->warehouse_id)->exists())) {
+            throw new InvalidStateException('The designated receiving location is no longer available. Review the purchase order before receiving it.', 'invalid_receiving_location');
+        }
+
+        // A receipt may use another bin in a planned warehouse, without
+        // silently redirecting the remaining inbound stock to another site.
+        // Keep the planned location intact, including its historical identity
+        // when that bin has been retired and a replacement is selected.
+        if ($overrideLocationId !== null && $this->receiving_location_id !== null) {
+            $planned = ProductLocation::withoutGlobalScope(OrganizationScope::class)->withTrashed()
+                ->where('organization_id', $org)->find($this->receiving_location_id);
+            if ($planned === null || ($planned->warehouse_id !== null
+                && (int) $planned->warehouse_id !== (int) $location->warehouse_id)) {
+                throw new InvalidStateException('Choose a receiving location in the purchase order line\'s planned warehouse.', 'invalid_receiving_location');
+            }
+        }
+
+        return (int) $location->id;
     }
 
     /**
@@ -166,7 +217,7 @@ class PurchaseOrderItem extends Model
      *
      * @param  int  $quantity  The quantity to receive
      */
-    public function receive(int $quantity): ?StockAdjustment
+    public function receive(int $quantity, ?int $receivingLocationId = null): ?StockAdjustment
     {
         if ($quantity <= 0) {
             return null;
@@ -193,6 +244,8 @@ class PurchaseOrderItem extends Model
             return null;
         }
 
+        $receivingLocationId = $this->receivingLocationId($receivingLocationId);
+
         // Update received quantity
         $this->quantity_received += $quantityToReceive;
         $this->save();
@@ -201,8 +254,7 @@ class PurchaseOrderItem extends Model
 
         if ($this->variant !== null) {
             // A variant line credits the variant's own stock, through the same
-            // ledger path order fulfilment and restocks use. Variant stock has
-            // no per-location breakdown, so there is no bin to book into.
+            // ledger path order fulfilment and restocks use, including its bins.
             $adjustment = StockAdjustment::adjustVariant(
                 variant: $this->variant,
                 quantity: $quantityToReceive,
@@ -210,6 +262,7 @@ class PurchaseOrderItem extends Model
                 reason: "PO {$purchaseOrder->po_number} received",
                 notes: $this->notes,
                 reference: $purchaseOrder,
+                locationId: $receivingLocationId,
             );
 
             $this->recordSupplierCost($purchaseOrder);
@@ -231,7 +284,7 @@ class PurchaseOrderItem extends Model
             // Book the received goods into the product's location so the
             // per-location breakdown rises with the total instead of drifting
             // into "unassigned". Null location -> total only (adjust() skips it).
-            locationId: $this->product->location_id,
+            locationId: $receivingLocationId,
         );
 
         $this->recordSupplierCost($purchaseOrder);
@@ -244,9 +297,27 @@ class PurchaseOrderItem extends Model
     }
 
     /**
+     * This line's unit cost in the organization's currency: as is for a PO
+     * in that currency, at the PO's exchange rate otherwise, null when the
+     * PO is in a foreign currency with no rate recorded.
+     */
+    public function organizationCurrencyUnitCost(?PurchaseOrder $purchaseOrder = null): ?string
+    {
+        $purchaseOrder ??= $this->purchaseOrder;
+
+        return $purchaseOrder?->toOrganizationCurrency($this->unit_cost);
+    }
+
+    /**
      * Log the unit cost this line was received at to the supplier price
      * history, against the variant when the line names one. A line received
      * in several partial deliveries is logged once.
+     *
+     * The cost is booked in the organization's currency: a foreign-currency
+     * PO's line is converted at the PO's locked exchange rate, keeping the
+     * supplier's price and the rate beside it. With no rate recorded the
+     * supplier's price is logged in its own currency, never as if it were
+     * the organization's.
      */
     protected function recordSupplierCost(PurchaseOrder $purchaseOrder): void
     {
@@ -254,22 +325,39 @@ class PurchaseOrderItem extends Model
             return;
         }
 
+        $poCurrency = strtoupper(trim((string) $purchaseOrder->currency)) ?: null;
+        $converted = $purchaseOrder->isForeignCurrency() ? $this->organizationCurrencyUnitCost($purchaseOrder) : null;
+
+        if ($converted !== null) {
+            $cost = $converted;
+            $currency = [
+                'currency' => $purchaseOrder->organizationCurrency(),
+                'source_cost_price' => $this->unit_cost,
+                'source_currency' => $poCurrency,
+                'exchange_rate' => (string) $purchaseOrder->exchange_rate,
+            ];
+        } else {
+            $cost = $this->unit_cost;
+            $currency = ['currency' => $poCurrency];
+        }
+
         $alreadyRecorded = SupplierPriceHistory::withoutGlobalScopes()
             ->where('purchase_order_id', $purchaseOrder->id)
             ->where('product_id', $this->product_id)
             ->where('product_variant_id', $this->product_variant_id)
             ->where('source', SupplierPriceHistory::SOURCE_PURCHASE_ORDER)
-            ->where('cost_price', $this->unit_cost)
+            ->where('cost_price', $cost)
             ->exists();
 
         if (! $alreadyRecorded) {
             SupplierPriceHistory::record(
                 $this->product,
                 (int) $purchaseOrder->supplier_id,
-                $this->unit_cost,
+                $cost,
                 SupplierPriceHistory::SOURCE_PURCHASE_ORDER,
                 $purchaseOrder->id,
                 $this->variant,
+                $currency,
             );
         }
     }

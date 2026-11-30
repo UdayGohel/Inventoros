@@ -24,7 +24,7 @@ class CustomerContactController extends Controller
         $this->authorizeCustomer($request, $customer);
 
         if (! $customer->organization->portal_enabled) {
-            return back()->with('error', 'Turn on the customer portal in organization settings before inviting contacts.');
+            return back()->with('error', __('Turn on the customer portal in organization settings before inviting contacts.'));
         }
 
         $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
@@ -39,7 +39,7 @@ class CustomerContactController extends Controller
                 Rule::unique('customer_contacts', 'email')->where('organization_id', $customer->organization_id),
             ],
         ], [
-            'email.unique' => 'This email already has portal access for a customer in your organization.',
+            'email.unique' => __('This email already has portal access for a customer in your organization.'),
         ]);
 
         $contact = $this->invitations->invite($customer, $validated['name'], $validated['email'], $request->user());
@@ -52,7 +52,7 @@ class CustomerContactController extends Controller
         $this->authorizeContact($request, $customer, $contact);
 
         if (! $customer->organization->portal_enabled) {
-            return back()->with('error', 'Turn on the customer portal in organization settings before inviting contacts.');
+            return back()->with('error', __('Turn on the customer portal in organization settings before inviting contacts.'));
         }
 
         if ($contact->status() === CustomerContact::STATUS_ACTIVE) {

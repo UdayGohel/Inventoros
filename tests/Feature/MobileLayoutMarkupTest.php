@@ -5,10 +5,8 @@ namespace Tests\Feature;
 use Tests\TestCase;
 
 /**
- * Two small layout defects that no PHP test can reach, pinned at the source.
- *
- * There is no JS test runner in this project, and both of these are the kind
- * of thing that silently regresses on the next edit to the file.
+ * Source-level layout contracts, complemented by the Vue template audit
+ * and browser tests for scrolling, full-table views and mobile controls.
  */
 class MobileLayoutMarkupTest extends TestCase
 {
@@ -28,7 +26,7 @@ class MobileLayoutMarkupTest extends TestCase
         $layout = $this->source('Layouts/AppLayout.vue');
 
         $this->assertStringContainsString('watch(mobileOpen', $layout);
-        $this->assertStringContainsString("document.body.style.overflow = open ? 'hidden' : ''", $layout);
+        $this->assertStringContainsString('releaseDrawerScroll = open ? lockPageScroll() : undefined', $layout);
     }
 
     /**
@@ -41,7 +39,7 @@ class MobileLayoutMarkupTest extends TestCase
 
         $this->assertStringContainsString('onBeforeUnmount', $layout);
         $this->assertMatchesRegularExpression(
-            '/onBeforeUnmount\(\(\) => \{\s*document\.body\.style\.overflow = \'\';/',
+            '/onBeforeUnmount\(\(\) => \{\s*releaseDrawerScroll\?\.\(\);/',
             $layout,
         );
     }
@@ -75,7 +73,7 @@ class MobileLayoutMarkupTest extends TestCase
         $page = $this->source('Pages/PurchaseOrders/Show.vue');
 
         $this->assertMatchesRegularExpression('/<ul class="[^"]*sm:hidden[^"]*"[^>]*>\s*<li\s+v-for="item in purchaseOrder\.items"/', $page);
-        $this->assertMatchesRegularExpression('/<div class="(?=[^"]*hidden)(?=[^"]*sm:block)(?=[^"]*overflow-x-auto)[^"]*">\s*<table/', $page);
+        $this->assertMatchesRegularExpression('/<TableViewport\b[^>]*class="(?=[^"]*hidden)(?=[^"]*sm:block)(?=[^"]*overflow-x-auto)[^"]*"[^>]*>\s*<table/', $page);
     }
 
     /**
@@ -124,26 +122,62 @@ class MobileLayoutMarkupTest extends TestCase
     {
         $header = $this->source('Components/ui/PageHeader.vue');
 
-        $this->assertStringContainsString('<header class="flex flex-wrap', $header);
+        $this->assertMatchesRegularExpression('/<header\b[^>]*class="(?=[^"]*\bflex\b)(?=[^"]*\bflex-wrap\b)[^"]*"/s', $header);
         $this->assertStringContainsString('flex-[1_1_16rem]', $header);
-        $this->assertMatchesRegularExpression('/v-if="\$slots\.actions" class="[^"]*\bflex-wrap\b/', $header);
-        $this->assertDoesNotMatchRegularExpression('/v-if="\$slots\.actions" class="[^"]*\bshrink-0\b/', $header);
+        $this->assertMatchesRegularExpression('/v-if="\$slots\.actions"[^>]*class="[^"]*\bflex-wrap\b/s', $header);
+        $this->assertDoesNotMatchRegularExpression('/v-if="\$slots\.actions"[^>]*class="[^"]*\bshrink-0\b/s', $header);
     }
 
     /**
-     * Underlined tab bars scroll sideways (.ds-tabs) rather than widening the
-     * page; the settings tab bars overflowed a phone by 17-22px.
+     * The legacy Email tab bar still scrolls rather than widening the page.
+     * Shared SectionTabs consumers are covered by feature-section-tabs.spec.ts,
+     * which checks rendered geometry, panel relationships and keyboard access.
      */
-    public function test_tab_bars_scroll_rather_than_overflow(): void
+    public function test_legacy_email_tab_bar_scrolls_rather_than_overflows(): void
     {
         $this->assertStringContainsString('.ds-tabs', (string) file_get_contents(base_path('resources/css/app.css')));
 
-        foreach (['Pages/Settings/Organization/Index.vue', 'Pages/Settings/Account/Index.vue', 'Pages/Settings/Email.vue', 'Pages/ImportExport/Index.vue'] as $path) {
-            $source = $this->source($path);
+        $source = $this->source('Pages/Settings/Email.vue');
+        $this->assertStringNotContainsString('<nav class="-mb-px flex gap-8"', $source);
+        $this->assertStringContainsString('<nav class="ds-tabs', $source);
+    }
 
-            $this->assertStringNotContainsString('<nav class="-mb-px flex gap-8"', $source, "{$path} has a tab bar that cannot scroll.");
-            $this->assertStringContainsString('<nav class="ds-tabs', $source, "{$path} has a tab bar that cannot scroll.");
+    /**
+     * Account sections fit two equal phone columns and one desktop column.
+     * Long translated labels wrap within their track; changing the visual
+     * layout must retain named, linked tabs and keyboard selection semantics.
+     */
+    public function test_account_sections_reflow_without_losing_accessible_tab_navigation(): void
+    {
+        $page = $this->source('Pages/Settings/Account/Index.vue');
+        $styles = (string) file_get_contents(base_path('resources/css/settings.css'));
+
+        // A Vue attribute may contain an arrow function, so a quoted angle
+        // bracket must not be mistaken for the end of the opening tag.
+        foreach ([
+            ['nav', 'tablist', ['settings-section-nav', ':aria-label=', ':aria-orientation=', '@keydown=']],
+            ['button', 'tab', [':id=', ':aria-selected=', ':aria-controls=', ':tabindex=']],
+            ['div', 'tabpanel', [':id=', ':aria-labelledby=']],
+        ] as [$tag, $role, $attributes]) {
+            $this->assertSame(1, preg_match('/<'.$tag.'\b(?:[^">]|"[^"]*")*\brole="'.$role.'"(?:[^">]|"[^"]*")*>/s', $page, $element));
+
+            foreach ($attributes as $attribute) {
+                $this->assertStringContainsString($attribute, $element[0]);
+            }
         }
+
+        $this->assertSame(1, preg_match('/\.settings-section-nav\s*\{([^}]+)\}/s', $styles, $navigation));
+        $this->assertMatchesRegularExpression('/display:\s*grid\s*;/', $navigation[1]);
+        $this->assertMatchesRegularExpression('/grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)\s*;/', $navigation[1]);
+        $this->assertMatchesRegularExpression('/min-width:\s*0\s*;/', $navigation[1]);
+        $this->assertMatchesRegularExpression(
+            '/\.settings-section-tab\s+span\s*\{(?=[^}]*min-width:\s*0\s*;)(?=[^}]*overflow-wrap:\s*anywhere\s*;)[^}]*\}/s',
+            $styles,
+        );
+        $this->assertMatchesRegularExpression(
+            '/@media\s*\(min-width:\s*1024px\)[\s\S]*?\.settings-section-nav\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*;/',
+            $styles,
+        );
     }
 
     /**

@@ -1,24 +1,24 @@
 <script setup>
+import CurrencySelect from '@/Components/CurrencySelect.vue';
+import { useCurrency } from '@/composables/useCurrency';
+
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
 import Button from '@/Components/ui/Button.vue';
 import PluginSlot from '@/Components/PluginSlot.vue';
 import SupplierRating from '@/Components/SupplierRating.vue';
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { currencyOptions } from '@/lib/currencies';
-import { defaultCurrency } from '@/lib/formatSettings';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
-import { ArrowLeft, Eye } from 'lucide-vue-next';
+import { ArrowLeft, Eye } from '@lucide/vue';
 
+const { organizationCurrency } = useCurrency();
 const { t } = useI18n();
 
 const props = defineProps({
     supplier: Object,
     pluginComponents: Object,
 });
-
-const currencies = currencyOptions(usePage().props.supportedCurrencies);
 
 const form = useForm({
     name: props.supplier.name || '',
@@ -33,7 +33,7 @@ const form = useForm({
     country: props.supplier.country || '',
     website: props.supplier.website || '',
     payment_terms: props.supplier.payment_terms || '',
-    currency: props.supplier.currency || defaultCurrency(),
+    currency: props.supplier.currency || organizationCurrency.value,
     notes: props.supplier.notes || '',
     is_active: props.supplier.is_active ?? true,
     rating: props.supplier.rating ?? null,
@@ -55,7 +55,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('suppliers.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('suppliers.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('suppliers.index')" class="text-text-tertiary hover:text-text-primary">{{ t('suppliers.title') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -175,11 +175,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
 
                         <div>
                             <label for="currency" :class="fieldLabel">{{ t('common.currency') }}</label>
-                            <select id="currency" v-model="form.currency" :class="fieldInput">
-                                <option v-for="cur in currencies" :key="cur.value" :value="cur.value">
-                                    {{ cur.label }}
-                                </option>
-                            </select>
+                            <CurrencySelect id="currency" v-model="form.currency" :class="fieldInput" />
                             <p v-if="form.errors.currency" :class="fieldError">{{ form.errors.currency }}</p>
                         </div>
 

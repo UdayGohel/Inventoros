@@ -1,4 +1,7 @@
 <script setup>
+import { useId as useFieldId } from 'vue';
+const fieldIdPrefix = useFieldId();
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import StatTile from '@/Components/ui/StatTile.vue';
@@ -17,9 +20,9 @@ import {
     Activity,
     Search,
     ArrowLeft,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 
 const props = defineProps({
     adjustments: Object,
@@ -66,7 +69,7 @@ const typeVariant = (adjustmentType) =>
 const fieldClass =
     'h-9 w-full rounded-md border border-border-subtle bg-surface-canvas px-3 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring';
 const thClass =
-    'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary';
+    'px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary';
 </script>
 
 <template>
@@ -75,7 +78,7 @@ const thClass =
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('reports.index')" class="text-text-tertiary transition-colors hover:text-text-primary">{{ t('reports.title') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -131,16 +134,16 @@ const thClass =
             <form @submit.prevent="applyFilters" class="space-y-4">
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
                     <div>
-                        <label class="mb-1 block text-xs font-medium text-text-secondary">{{ t('reports.stockMovement.dateFrom') }}</label>
-                        <input v-model="dateFrom" type="date" :class="fieldClass" />
+                        <label :for="fieldIdPrefix + '-1'" class="mb-1 block text-xs font-medium text-text-secondary">{{ t('reports.stockMovement.dateFrom') }}</label>
+                        <input :id="fieldIdPrefix + '-1'" v-model="dateFrom" type="date" :class="fieldClass" />
                     </div>
                     <div>
-                        <label class="mb-1 block text-xs font-medium text-text-secondary">{{ t('reports.stockMovement.dateTo') }}</label>
-                        <input v-model="dateTo" type="date" :class="fieldClass" />
+                        <label :for="fieldIdPrefix + '-2'" class="mb-1 block text-xs font-medium text-text-secondary">{{ t('reports.stockMovement.dateTo') }}</label>
+                        <input :id="fieldIdPrefix + '-2'" v-model="dateTo" type="date" :class="fieldClass" />
                     </div>
                     <div>
-                        <label class="mb-1 block text-xs font-medium text-text-secondary">{{ t('common.product') }}</label>
-                        <select v-model="productId" :class="fieldClass">
+                        <label :for="fieldIdPrefix + '-3'" class="mb-1 block text-xs font-medium text-text-secondary">{{ t('common.product') }}</label>
+                        <select :id="fieldIdPrefix + '-3'" v-model="productId" :class="fieldClass">
                             <option value="">{{ t('reports.stockMovement.allProducts') }}</option>
                             <option v-for="product in products" :key="product.id" :value="product.id">
                                 {{ product.name }} ({{ product.sku }})
@@ -148,8 +151,8 @@ const thClass =
                         </select>
                     </div>
                     <div>
-                        <label class="mb-1 block text-xs font-medium text-text-secondary">{{ t('common.type') }}</label>
-                        <select v-model="type" :class="fieldClass">
+                        <label :for="fieldIdPrefix + '-4'" class="mb-1 block text-xs font-medium text-text-secondary">{{ t('common.type') }}</label>
+                        <select :id="fieldIdPrefix + '-4'" v-model="type" :class="fieldClass">
                             <option value="">{{ t('common.allTypes') }}</option>
                             <option value="manual">{{ t('reports.adjustmentTypes.manual') }}</option>
                             <option value="recount">{{ t('reports.adjustmentTypes.recount') }}</option>
@@ -168,16 +171,16 @@ const thClass =
         </Card>
 
         <!-- Adjustments table -->
-        <div class="mt-4 w-full overflow-x-auto rounded-lg border border-border-subtle bg-surface-raised">
+        <TableViewport class="mt-4 w-full overflow-x-auto rounded-lg border border-border-subtle bg-surface-raised">
             <table class="w-full text-sm">
                 <thead>
                     <tr class="border-b border-border-subtle">
                         <th :class="thClass">{{ t('common.date') }}</th>
                         <th :class="thClass">{{ t('common.product') }}</th>
                         <th :class="thClass">{{ t('common.type') }}</th>
-                        <th :class="[thClass, 'text-right']">{{ t('reports.stockMovement.before') }}</th>
-                        <th :class="[thClass, 'text-right']">{{ t('reports.stockMovement.change') }}</th>
-                        <th :class="[thClass, 'text-right']">{{ t('reports.stockMovement.after') }}</th>
+                        <th :class="[thClass, 'text-end']">{{ t('reports.stockMovement.before') }}</th>
+                        <th :class="[thClass, 'text-end']">{{ t('reports.stockMovement.change') }}</th>
+                        <th :class="[thClass, 'text-end']">{{ t('reports.stockMovement.after') }}</th>
                         <th :class="thClass">{{ t('common.user') }}</th>
                     </tr>
                 </thead>
@@ -190,23 +193,23 @@ const thClass =
                         <td class="whitespace-nowrap px-4 py-3 text-text-secondary">
                             {{ displayDate(adj.created_at) }}
                         </td>
-                        <td class="px-4 py-3">
+                        <td class="cell-wrap px-4 py-3">
                             <div class="font-medium text-text-primary">{{ adj.product.name }}</div>
                             <div class="text-xs text-text-tertiary">{{ adj.product.sku }}</div>
                         </td>
                         <td class="whitespace-nowrap px-4 py-3">
-                            <Badge :variant="typeVariant(adj.type)" size="sm">{{ adj.type }}</Badge>
+                            <Badge :variant="typeVariant(adj.type)" size="sm">{{ te(`stockAdjustments.types.${adj.type}`) ? t(`stockAdjustments.types.${adj.type}`) : adj.type }}</Badge>
                         </td>
-                        <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-text-secondary">
+                        <td class="whitespace-nowrap px-4 py-3 text-end tabular-nums text-text-secondary">
                             {{ adj.quantity_before }}
                         </td>
                         <td
-                            class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums"
+                            class="whitespace-nowrap px-4 py-3 text-end font-semibold tabular-nums"
                             :class="adj.adjustment_quantity >= 0 ? 'text-status-success' : 'text-status-danger'"
                         >
                             {{ adj.adjustment_quantity >= 0 ? '+' : '' }}{{ adj.adjustment_quantity }}
                         </td>
-                        <td class="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-text-primary">
+                        <td class="whitespace-nowrap px-4 py-3 text-end font-medium tabular-nums text-text-primary">
                             {{ adj.quantity_after }}
                         </td>
                         <td class="whitespace-nowrap px-4 py-3 text-text-secondary">
@@ -215,7 +218,7 @@ const thClass =
                     </tr>
                 </tbody>
             </table>
-        </div>
+        </TableViewport>
 
         <!-- Pagination -->
         <div v-if="adjustments.links && adjustments.links.length > 3" class="mt-4 flex justify-center">
@@ -227,14 +230,14 @@ const thClass =
                         :class="[
                             'inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2.5 text-xs font-medium transition-colors',
                             link.active
-                                ? 'border-brand bg-brand text-brand-foreground'
+                                ? 'border-brand bg-brand-solid text-brand-solid-foreground'
                                 : 'border-border-subtle bg-surface-canvas text-text-secondary hover:bg-surface-overlay',
                         ]"
                         v-html="link.label"
                     />
-                    <span
+                    <span role="link" aria-disabled="true"
                         v-else
-                        class="inline-flex h-8 min-w-8 cursor-not-allowed items-center justify-center rounded-md border border-border-subtle px-2.5 text-xs text-text-tertiary opacity-50"
+                        class="inline-flex h-8 min-w-8 cursor-not-allowed items-center justify-center rounded-md border border-border-subtle px-2.5 text-xs text-text-tertiary"
                         v-html="link.label"
                     />
                 </template>

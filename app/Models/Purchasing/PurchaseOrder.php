@@ -4,12 +4,19 @@ declare(strict_types=1);
 
 namespace App\Models\Purchasing;
 
+use App\Exceptions\InvalidStateException;
 use App\Models\Auth\Organization;
 use App\Models\Concerns\BelongsToOrganization;
 use App\Models\Inventory\StockAdjustment;
 use App\Models\Inventory\Supplier;
+use App\Models\Scopes\OrganizationScope;
 use App\Models\User;
+use App\Services\ExchangeRates\ExchangeRateProviderRegistry;
 use App\Support\ApprovalSettings;
+use App\Support\ExchangeMath;
+use App\Support\LineTax;
+use App\Support\Money;
+use App\Support\Search;
 use App\Support\SequenceNumber;
 use App\Support\SequenceNumberRetry;
 use App\Traits\LogsActivity;
@@ -23,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 /**
  * Represents a purchase order in the system.
@@ -50,6 +58,19 @@ use Illuminate\Support\Facades\DB;
  * @property string $shipping
  * @property string $total
  * @property string|null $currency
+ * @property string|null $exchange_rate 1 exchange_rate_from = this many exchange_rate_to
+ * @property string|null $exchange_rate_from The PO currency the rate converts from
+ * @property string|null $exchange_rate_to The organization currency it converts to
+ * @property string|null $exchange_rate_provider
+ * @property Carbon|null $exchange_rate_effective_date
+ * @property Carbon|null $exchange_rate_retrieved_at
+ * @property string|null $exchange_rate_source provider, fallback, confirmed or manual
+ * @property int|null $exchange_rate_set_by
+ * @property Carbon|null $exchange_rate_locked_at
+ * @property string|null $converted_subtotal
+ * @property string|null $converted_tax
+ * @property string|null $converted_shipping
+ * @property string|null $converted_total
  * @property string|null $notes
  * @property array|null $metadata
  * @property Carbon|null $created_at
@@ -62,6 +83,7 @@ use Illuminate\Support\Facades\DB;
  * @property-read User|null $creator
  * @property-read User|null $approver
  * @property-read User|null $approvalRequester
+ * @property-read User|null $exchangeRateSetter
  * @property-read Collection|PurchaseOrderItem[] $items
  * @property-read Collection|StockAdjustment[] $stockAdjustments
  */
@@ -108,6 +130,14 @@ class PurchaseOrder extends Model
         'tax' => 'decimal:2',
         'shipping' => 'decimal:2',
         'total' => 'decimal:2',
+        'exchange_rate' => 'decimal:10',
+        'exchange_rate_effective_date' => 'date',
+        'exchange_rate_retrieved_at' => 'datetime',
+        'exchange_rate_locked_at' => 'datetime',
+        'converted_subtotal' => 'decimal:2',
+        'converted_tax' => 'decimal:2',
+        'converted_shipping' => 'decimal:2',
+        'converted_total' => 'decimal:2',
         'metadata' => 'array',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
@@ -144,10 +174,61 @@ class PurchaseOrder extends Model
      */
     public const APPROVED_TERMS = [
         'supplier_id', 'subtotal', 'tax', 'shipping', 'total', 'currency',
+        'exchange_rate', 'converted_total',
+    ];
+
+    /**
+     * Where a PO's exchange rate came from.
+     */
+    public const RATE_SOURCE_PROVIDER = 'provider';
+
+    public const RATE_SOURCE_FALLBACK = 'fallback';
+
+    public const RATE_SOURCE_CONFIRMED = 'confirmed';
+
+    public const RATE_SOURCE_MANUAL = 'manual';
+
+    /**
+     * The exchange rate snapshot. Locked (unchangeable) once the PO leaves
+     * draft; the converted totals follow the rate and the PO totals.
+     *
+     * @var array<int, string>
+     */
+    public const EXCHANGE_RATE_SNAPSHOT = [
+        'exchange_rate', 'exchange_rate_from', 'exchange_rate_to', 'exchange_rate_provider',
+        'exchange_rate_effective_date', 'exchange_rate_retrieved_at', 'exchange_rate_source',
+        'exchange_rate_set_by', 'converted_subtotal', 'converted_tax', 'converted_shipping', 'converted_total',
     ];
 
     protected static function booted(): void
     {
+        static::saving(function (PurchaseOrder $po): void {
+            if ($po->getOriginal('exchange_rate_locked_at') !== null) {
+                // A locked snapshot is history: later rate updates, edits or
+                // code paths may never rewrite it.
+                if ($po->isDirty([...self::EXCHANGE_RATE_SNAPSHOT, 'exchange_rate_locked_at'])) {
+                    throw new LogicException("The exchange rate of purchase order {$po->po_number} is locked and cannot change.");
+                }
+
+                return;
+            }
+
+            $po->syncConvertedTotals();
+        });
+
+        static::updating(function (PurchaseOrder $po): void {
+            // Leaving draft (emailed to the supplier, or marked as sent)
+            // finalizes the PO: its exchange rate, when it has one, is
+            // locked from here on, whichever path made the change.
+            if ($po->isDirty('status')
+                && $po->getOriginal('status') === self::STATUS_DRAFT
+                && ! in_array($po->status, [self::STATUS_DRAFT, self::STATUS_CANCELLED], true)
+                && $po->exchange_rate !== null
+                && $po->exchange_rate_locked_at === null) {
+                $po->exchange_rate_locked_at = now();
+            }
+        });
+
         static::updating(function (PurchaseOrder $po): void {
             if ($po->status === self::STATUS_DRAFT
                 && $po->getOriginal('approval_status') === self::APPROVAL_APPROVED
@@ -219,6 +300,225 @@ class PurchaseOrder extends Model
     }
 
     /**
+     * The user who entered or confirmed this PO's exchange rate.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function exchangeRateSetter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'exchange_rate_set_by');
+    }
+
+    /**
+     * The organization currency this PO is valued in: the snapshot's target
+     * currency, else the organization's current currency.
+     */
+    public function organizationCurrency(): string
+    {
+        if ($this->exchange_rate_to !== null && $this->exchange_rate_to !== '') {
+            return strtoupper($this->exchange_rate_to);
+        }
+
+        $organization = $this->relationLoaded('organization') ? $this->organization : null;
+
+        return $organization instanceof Organization
+            ? $organization->baseCurrency()
+            : Organization::currencyFor($this->organization_id);
+    }
+
+    /**
+     * Whether the PO is in a currency other than the organization's.
+     */
+    public function isForeignCurrency(): bool
+    {
+        $currency = strtoupper(trim((string) $this->currency));
+
+        return $currency !== '' && $currency !== $this->organizationCurrency();
+    }
+
+    public function hasExchangeRate(): bool
+    {
+        return $this->exchange_rate !== null;
+    }
+
+    /**
+     * Whether the exchange rate snapshot can no longer change.
+     */
+    public function exchangeRateIsLocked(): bool
+    {
+        return $this->exchange_rate_locked_at !== null;
+    }
+
+    /**
+     * A foreign-currency PO without a rate (an older PO, or one saved while
+     * no rate was available) can have one recorded once, while it is with
+     * the supplier, by someone allowed to override rates.
+     */
+    public function canRecordExchangeRate(): bool
+    {
+        return $this->isForeignCurrency()
+            && ! $this->hasExchangeRate()
+            && in_array($this->status, [self::STATUS_SENT, self::STATUS_PARTIAL], true);
+    }
+
+    /**
+     * $amount (in the PO currency) in the organization's currency: as is for
+     * a PO in that currency, at the snapshot rate otherwise, null when no
+     * rate was recorded (never an invented one).
+     */
+    public function toOrganizationCurrency(int|float|string|null $amount): ?string
+    {
+        if (! $this->isForeignCurrency()) {
+            return Money::of($amount);
+        }
+
+        if (! $this->hasExchangeRate()) {
+            return null;
+        }
+
+        return ExchangeMath::convert($amount, (string) $this->exchange_rate, $this->organizationCurrency());
+    }
+
+    /**
+     * The PO total in the organization's currency, or null when it is in a
+     * foreign currency with no rate recorded.
+     */
+    public function organizationCurrencyTotal(): ?string
+    {
+        if (! $this->isForeignCurrency()) {
+            return Money::of($this->total);
+        }
+
+        return $this->converted_total !== null ? Money::of($this->converted_total) : null;
+    }
+
+    /**
+     * Recompute the converted totals from the rate and the PO totals.
+     */
+    public function syncConvertedTotals(): void
+    {
+        if ($this->exchange_rate === null) {
+            $this->converted_subtotal = null;
+            $this->converted_tax = null;
+            $this->converted_shipping = null;
+            $this->converted_total = null;
+
+            return;
+        }
+
+        $to = $this->organizationCurrency();
+        $rate = (string) $this->exchange_rate;
+
+        $this->converted_subtotal = ExchangeMath::convert($this->subtotal, $rate, $to);
+        $this->converted_tax = ExchangeMath::convert($this->tax, $rate, $to);
+        $this->converted_shipping = ExchangeMath::convert($this->shipping, $rate, $to);
+        // The total is converted as a whole (not summed from the converted
+        // parts) so it is exactly the rate applied to the supplier's total.
+        $this->converted_total = ExchangeMath::convert($this->total, $rate, $to);
+    }
+
+    /**
+     * The exchange rate information shown on the PO page and returned by
+     * the REST, GraphQL and MCP surfaces.
+     *
+     * @return array<string, mixed>
+     */
+    public function exchangeRateSummary(): array
+    {
+        $foreign = $this->isForeignCurrency();
+        $registry = app(ExchangeRateProviderRegistry::class);
+
+        return [
+            'organization_currency' => $this->organizationCurrency(),
+            'is_foreign_currency' => $foreign,
+            'status' => ! $foreign ? 'same_currency' : ($this->hasExchangeRate() ? 'recorded' : 'not_recorded'),
+            'rate' => $this->hasExchangeRate() ? ExchangeMath::rate((string) $this->exchange_rate) : null,
+            'from' => $this->exchange_rate_from,
+            'to' => $this->exchange_rate_to,
+            'provider' => $this->exchange_rate_provider,
+            'provider_name' => $registry->nameFor($this->exchange_rate_provider),
+            'provider_available' => $this->exchange_rate_provider === null || $registry->has($this->exchange_rate_provider),
+            'effective_date' => $this->exchange_rate_effective_date?->format('Y-m-d'),
+            'retrieved_at' => $this->exchange_rate_retrieved_at?->toIso8601String(),
+            'source' => $this->exchange_rate_source,
+            'is_manual' => in_array($this->exchange_rate_source, [self::RATE_SOURCE_MANUAL, self::RATE_SOURCE_CONFIRMED], true),
+            'set_by' => $this->exchange_rate_set_by,
+            'set_by_name' => $this->exchange_rate_set_by !== null ? $this->exchangeRateSetter?->name : null,
+            'locked' => $this->exchangeRateIsLocked(),
+            'locked_at' => $this->exchange_rate_locked_at?->toIso8601String(),
+            'converted' => [
+                'subtotal' => $foreign ? $this->converted_subtotal : Money::of($this->subtotal),
+                'tax' => $foreign ? $this->converted_tax : Money::of($this->tax),
+                'shipping' => $foreign ? $this->converted_shipping : Money::of($this->shipping),
+                'total' => $this->organizationCurrencyTotal(),
+            ],
+        ];
+    }
+
+    /**
+     * Whether any line was taxed by rate (rather than by an amount).
+     */
+    public function hasLineTaxRates(): bool
+    {
+        return $this->items->contains(fn (PurchaseOrderItem $item) => $item->tax_rate !== null);
+    }
+
+    /**
+     * The part of the PO's tax entered for the whole PO: the stored tax less
+     * the line taxes it already includes. The edit form starts its PO-level
+     * tax field from this, never from `tax`, so line tax is not counted twice.
+     */
+    public function documentLevelTax(): string
+    {
+        $lineTax = $this->relationLoaded('items')
+            ? $this->items->pluck('tax')->all()
+            : $this->items()->pluck('tax')->all();
+
+        return Money::max(Money::subtract($this->tax, Money::add(...$lineTax)), 0);
+    }
+
+    /**
+     * The PO's tax per rate: taxable amount and tax for each rate its lines
+     * were taxed at (highest first), then one entry with a null rate for any
+     * tax entered as an amount (on lines, or for the whole PO). Empty when
+     * the PO has no tax.
+     *
+     * Each entry also carries the amounts in the organization's currency
+     * (`converted_taxable`, `converted_tax`): each converted on its own at
+     * the PO's rate, as is for a PO in that currency, null when the PO is in
+     * a foreign currency with no rate recorded. Converted one by one they
+     * can differ from `converted_tax` by a rounding unit.
+     *
+     * @return array<int, array{rate: string|null, taxable: string, tax: string, converted_taxable: string|null, converted_tax: string|null}>
+     */
+    public function taxBreakdown(): array
+    {
+        // The stored line taxes: they are what the PO charges.
+        $lines = $this->items->sortBy('id')->mapWithKeys(fn (PurchaseOrderItem $item) => [$item->id => [
+            'taxable' => Money::of($item->subtotal),
+            'tax' => Money::of($item->tax),
+            'tax_rate' => LineTax::rate($item->tax_rate),
+        ]])->all();
+
+        $summary = LineTax::summarize($lines);
+        $ratedTaxable = Money::add(...array_column($summary, 'taxable'));
+        $otherTax = Money::max(Money::subtract($this->tax, Money::add(...array_column($summary, 'tax'))), 0);
+
+        if (! Money::isZero($otherTax)) {
+            $summary[] = [
+                'rate' => null,
+                'taxable' => Money::max(Money::subtract($this->subtotal, $ratedTaxable), 0),
+                'tax' => $otherTax,
+            ];
+        }
+
+        return array_map(fn (array $entry) => $entry + [
+            'converted_taxable' => $this->toOrganizationCurrency($entry['taxable']),
+            'converted_tax' => $this->toOrganizationCurrency($entry['tax']),
+        ], $summary);
+    }
+
+    /**
      * Get the items for this purchase order.
      *
      * @return HasMany<PurchaseOrderItem, $this>
@@ -284,9 +584,9 @@ class PurchaseOrder extends Model
     public function scopeSearch($query, $search)
     {
         return $query->where(function ($q) use ($search) {
-            $q->where('po_number', 'like', "%{$search}%")
+            Search::apply($q, ['po_number'], $search)
                 ->orWhereHas('supplier', function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%");
+                    Search::apply($q, ['name'], $search);
                 });
         });
     }
@@ -321,10 +621,10 @@ class PurchaseOrder extends Model
      *                                                          generated number and returns the persisted order, creating its
      *                                                          items and totals inside the same transaction.
      */
-    public static function createWithNumber(int $organizationId, Closure $make): self
+    public static function createWithNumber(int $organizationId, Closure $make, int $transactionAttempts = 1): self
     {
         return SequenceNumberRetry::create(
-            fn () => DB::transaction(fn () => $make(self::generatePONumber($organizationId)))
+            fn () => DB::transaction(fn () => $make(self::generatePONumber($organizationId)), $transactionAttempts)
         );
     }
 
@@ -357,8 +657,17 @@ class PurchaseOrder extends Model
     {
         $organization = $this->relationLoaded('organization') ? $this->organization : $this->organization_id;
 
+        // Judged in the organization's currency, the currency the threshold
+        // is set in. A foreign-currency PO with no rate recorded cannot be
+        // shown to be under the threshold, so it needs approval. Nor can one
+        // whose rate was typed in by hand: whoever raises the PO could
+        // otherwise enter a tiny rate to keep a large order under it.
+        $total = $this->isForeignCurrency() && $this->exchange_rate_source === self::RATE_SOURCE_MANUAL
+            ? null
+            : $this->organizationCurrencyTotal();
+
         return ApprovalSettings::forOrganization($organization)
-            ->purchaseOrderNeedsApproval((float) $this->total);
+            ->purchaseOrderNeedsApproval($total === null ? null : (float) $total);
     }
 
     /**
@@ -457,7 +766,9 @@ class PurchaseOrder extends Model
     }
 
     /**
-     * Mark as sent.
+     * Set the status to sent, with no checks. User actions go through
+     * PurchaseOrderEmailService (send() or markSent()), which enforce the
+     * approval gate and lock the row.
      */
     public function markAsSent(): void
     {
@@ -467,11 +778,32 @@ class PurchaseOrder extends Model
 
     /**
      * Cancel the purchase order.
+     *
+     * The row is re-read under a lock and re-checked, so a cancel decided on
+     * a stale copy cannot overwrite a receipt that committed in between
+     * (receiving takes the same lock).
+     *
+     * @throws InvalidStateException cannot_cancel when the PO is no longer cancellable
      */
     public function cancel(): void
     {
-        $this->status = self::STATUS_CANCELLED;
-        $this->save();
+        DB::transaction(function (): void {
+            $locked = static::withoutGlobalScope(OrganizationScope::class)
+                ->whereKey($this->getKey())
+                ->where('organization_id', $this->organization_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $locked->canBeCancelled()) {
+                $this->setRawAttributes($locked->getAttributes(), true);
+
+                throw new InvalidStateException('This purchase order cannot be cancelled', 'cannot_cancel');
+            }
+
+            $locked->status = self::STATUS_CANCELLED;
+            $locked->save();
+            $this->setRawAttributes($locked->getAttributes(), true);
+        });
     }
 
     /**

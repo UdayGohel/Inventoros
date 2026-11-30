@@ -1,4 +1,85 @@
 {
+  "receivingDestination": {
+    "label": "Local de recebimento",
+    "existing": "Usar destino existente",
+    "hint": "As alterações se aplicam apenas a este recebimento.",
+    "empty": "Nenhum local de recebimento disponível."
+  },
+  "fulfillment": {
+    "pickList": "Lista de separação",
+    "packingSlip": "Romaneio de embalagem"
+  },
+  "auditPaging": {
+    "perPage": "Linhas por página",
+    "search": "Buscar produto, SKU ou código de barras",
+    "all": "Todas as linhas",
+    "pending": "Não contadas",
+    "counted": "Contadas",
+    "variance": "Com divergências",
+    "review": "Precisa de revisão",
+    "results": "{from}-{to} de {total}",
+    "ambiguous": "Mais de uma linha corresponde. Selecione um local ou insira a contagem na linha correta."
+  },
+  "auditReview": {
+    "required": "Exigir aprovação das divergências",
+    "hint": "As divergências precisam de revisão antes da conclusão do inventário.",
+    "pending": "Aguardando revisão",
+    "approved": "Aprovado",
+    "recount_requested": "Nova contagem solicitada",
+    "not_required": "Sem revisão necessária",
+    "approve": "Aprovar contagem",
+    "requestRecount": "Solicitar nova contagem",
+    "notes": "Notas da revisão",
+    "remaining": "Revisões ou novas contagens necessárias: {count}.",
+    "errors": {
+      "state": "Esta contagem não pode ser revisada no estado atual.",
+      "stale": "A contagem mudou. Atualize e revise o valor mais recente.",
+      "decided": "Esta contagem já foi revisada.",
+      "self": "Outro supervisor deve aprovar sua contagem.",
+      "failed": "Não foi possível salvar a revisão. Atualize e tente novamente."
+    }
+  },
+  "stockReset": {
+    "title": "Zerar estoque",
+    "hint": "Zera o estoque de toda a organização, incluindo produtos inativos e excluídos. Produtos, pedidos e histórico são mantidos. Seriais disponíveis recebem baixa e os saldos dos lotes ficam em zero.",
+    "products": "Produtos com estoque",
+    "variants": "Variantes com estoque",
+    "locations": "Saldos por localização",
+    "serials": "Seriais disponíveis",
+    "batches": "Saldos dos lotes",
+    "blocked": "Conclua ou cancele transferências, contagens e produção e libere as reservas antes de zerar o estoque.",
+    "reason": "Motivo",
+    "password": "Senha atual",
+    "confirm": "Digite {phrase} para confirmar",
+    "writtenOff": "Baixado",
+    "refresh": "Atualizar prévia",
+    "pending": "Na fila",
+    "running": "Zerando estoque",
+    "completed": "Estoque zerado",
+    "failed": "Falha ao zerar estoque",
+    "viewRun": "Ver operação atual",
+    "runId": "Referência",
+    "queuedHint": "A redefinição do estoque está na fila. Esta página é atualizada automaticamente.",
+    "countsHint": "Estes são os registros afetados da prévia que você aprovou.",
+    "completedHint": "O estoque foi zerado. O catálogo e o histórico de transações foram preservados.",
+    "failedHint": "A operação não foi concluída. Revise uma nova prévia antes de tentar novamente.",
+    "limitHint": "O limite configurado é de {limit} registros de estoque afetados. O administrador do servidor pode ajustá-lo para uma manutenção maior.",
+    "integrityHint": "Há registros de estoque com organização inconsistente. Corrija-os antes de zerar.",
+    "reservedSerials": "Números de série reservados",
+    "errors": {
+      "changed": "O estoque mudou após esta prévia. Revise uma nova prévia.",
+      "pending": "Outra operação já está na fila ou em execução.",
+      "expired": "Esta prévia expirou ou já foi usada. Revise uma nova prévia.",
+      "limit": "Esta operação excede o limite configurado de registros.",
+      "blocked": "Conclua ou cancele transferências, contagens e produção e libere as reservas antes de zerar o estoque.",
+      "integrity": "Há registros de estoque com organização inconsistente. Corrija-os antes de zerar.",
+      "failed": "A operação não foi concluída. Revise uma nova prévia antes de tentar novamente."
+    }
+  },
+  "inventoryCleanup": {
+    "perPage": "Produtos por página",
+    "selectionHint": "A seleção é mantida ao mudar de página."
+  },
   "auditLabels": {
     "notCounted": "Não contado",
     "never": "Nunca"
@@ -32,6 +113,13 @@
     "showing": "Mostrando {from} a {to} de {total}"
   },
   "stockAudits": {
+    "history": {
+      "title": "Histórico de contagens",
+      "hint": "Cada contagem salva é mantida. Para contagens anteriores à ativação do histórico, apenas o último valor está disponível.",
+      "snapshot": "Última contagem anterior",
+      "view": "Ver histórico de contagens",
+      "empty": "Nenhuma contagem salva ainda."
+    },
     "completeConfirm": "Concluir esta auditoria? Serão criados ajustes de estoque para cada divergência.",
     "completeUncountedConfirm": "{uncounted} de {total} itens não foram contados. Concluir a auditoria mesmo assim? Itens não contados mantêm o estoque atual; apenas os contados são ajustados.",
     "backToList": "Voltar à Lista",
@@ -128,9 +216,37 @@
       "deleteConfirm": "Tem certeza de que deseja excluir esta auditoria? Esta ação não pode ser desfeita.",
       "updateCountFailed": "Falha ao atualizar a contagem",
       "saveCountError": "Ocorreu um erro ao salvar a contagem"
+    },
+    "drafts": {
+      "title": "Rascunhos de contagem ({count})",
+      "hint": "Os rascunhos ficam nesta aba até serem enviados ou descartados. Mantenha a aba aberta sem conexão.",
+      "offline": "Sem conexão. Insira as quantidades aqui e envie quando se conectar.",
+      "savedLocally": "Contagem não confirmada pelo servidor. Seu rascunho fica nesta aba.",
+      "serverRejected": "O servidor recusou esta contagem. O rascunho foi mantido. Atualize e confira suas permissões e o status da auditoria antes de tentar novamente.",
+      "storageUnavailable": "Este navegador não pode manter rascunhos após atualizar. Mantenha a página aberta até enviar as contagens.",
+      "send": "Enviar contagens salvas",
+      "discardAll": "Descartar todos os rascunhos",
+      "discard": "Descartar rascunho",
+      "discardConfirm": "Descartar esta contagem não enviada?",
+      "discardAllConfirm": "Descartar todas as contagens não enviadas desta auditoria?",
+      "review": "Revisar rascunho",
+      "localCount": "Rascunho: {count}",
+      "conflict": "Esta contagem mudou no servidor. Revise a contagem atual antes de salvar o rascunho.",
+      "latest": "Contagem salva atual: {count}. Notas: {notes}",
+      "reviewConfirm": "A contagem salva é {count}. Notas: {notes}. Você a revisou e deseja salvar seu rascunho no lugar?",
+      "reviewLatest": "Revisei a contagem salva",
+      "invalidCount": "Insira um inteiro de 0 a 2147483647 e notas com menos de 500 caracteres.",
+      "completeHint": "Envie ou descarte cada rascunho antes de concluir esta auditoria.",
+      "keepDraft": "Fechar e manter rascunho",
+      "queuedScans": "Fila de leituras: {count}"
     }
   },
   "common": {
+    "sortBy": "Ordenar por",
+    "sortDirection": "Direção",
+    "ascending": "Crescente",
+    "descending": "Decrescente",
+    "pagination": "Paginação",
     "save": "Salvar",
     "saveChanges": "Salvar Alterações",
     "saving": "Salvando...",
@@ -213,7 +329,13 @@
     "add": "Adicionar",
     "export": "Exportar",
     "new": "Novo",
-    "editWithName": "Editar: {name}"
+    "editWithName": "Editar: {name}",
+    "filters": "Filtros",
+    "expandTable": "Visualizar tabela completa",
+    "selectAll": "Selecionar Tudo",
+    "moveUp": "Mover para cima",
+    "moveDown": "Mover para baixo",
+    "close": "Fechar"
   },
   "nav": {
     "dashboard": "Painel",
@@ -237,6 +359,7 @@
     "webhooks": "Webhooks",
     "warehouses": "Depósitos",
     "workOrders": "Ordens de Produção",
+    "reservations": "Reservas",
     "account": "Conta",
     "profile": "Perfil",
     "logOut": "Sair",
@@ -271,7 +394,11 @@
       "navigate": "navegar",
       "open": "abrir",
       "close": "fechar"
-    }
+    },
+    "sectionSwitcher": "Seções",
+    "accountMenu": "Menu da conta",
+    "collapseSidebar": "Recolher barra lateral",
+    "expandSidebar": "Expandir barra lateral"
   },
   "dashboard": {
     "atSellingPrice": "a preço de venda",
@@ -345,9 +472,37 @@
       "title": "Personalizar painel",
       "help": "Ative ou desative os widgets para mostrá-los ou ocultá-los no seu painel.",
       "savePreferences": "Salvar preferências"
+    },
+    "design": {
+      "overview": "Visão geral do espaço",
+      "replenishment": "Reposição",
+      "reviewStock": "Revisar estoque",
+      "minimum": "Mínimo",
+      "stockLevel": "{stock} disponíveis; mínimo {minimum}",
+      "shortfall": "{count} abaixo do mínimo",
+      "financialWatch": "Acompanhamento financeiro",
+      "share": "Participação",
+      "allOutstanding": "Total em aberto",
+      "monthToDate": "Mês atual",
+      "atCost": "A preço de custo",
+      "reviewSystem": "Revisar sistema",
+      "saveError": "Não foi possível salvar as preferências. Tente novamente.",
+      "shortfallHelp": "A falta é a diferença para o estoque mínimo. Confira o fornecedor e as configurações de reposição antes de comprar.",
+      "viewProduct": "Ver produto",
+      "stockMovement": "Movimentação de estoque",
+      "last30Days": "Últimos 30 dias",
+      "unitsIn": "Entradas",
+      "unitsOut": "Saídas",
+      "movementSummary": "{in} unidades de entrada e {out} de saída nos últimos 30 dias",
+      "noMovement": "Nenhuma movimentação de estoque nos últimos 30 dias.",
+      "vsLastMonth": "{change} em relação aos mesmos dias do mês passado"
     }
   },
   "products": {
+    "kit": {
+      "canMake": "Dá para montar {count}",
+      "notSellable": "Não pode ser vendido"
+    },
     "title": "Estoque",
     "addProduct": "Adicionar Produto",
     "searchProducts": "Pesquisar Produtos",
@@ -401,6 +556,7 @@
       "title": "Editar Produto",
       "backToInventory": "Voltar ao Estoque",
       "updateProduct": "Atualizar Produto",
+      "saveAndView": "Salvar e visualizar",
       "stockReadOnlyHint": "O estoque muda por meio de ajustes de estoque, para que cada alteração seja registrada.",
       "adjustStockLink": "Ajustar estoque",
       "variantStockReadOnlyHint": "Altere o estoque de uma variante salva com um ajuste de estoque."
@@ -435,6 +591,10 @@
       "variantCount": "{count} variantes",
       "variantStockTracked": "O estoque é rastreado por variante. Estoque total de variantes",
       "stockInfo": "Informações de Estoque",
+      "reservedStock": "Reservado",
+      "availableStock": "Disponível",
+      "reservationsHint": "Unidades reservadas estão comprometidas e ninguém mais pode vendê-las, movê-las ou baixá-las.",
+      "viewReservations": "Ver reservas",
       "currentStock": "Estoque Atual",
       "minStock": "Estoque Mínimo",
       "maxStock": "Estoque Máximo",
@@ -509,6 +669,10 @@
       "reorderPointHint": "Nível de estoque que aciona a reposição automática",
       "reorderQuantity": "Quantidade de Reposição",
       "reorderQuantityHint": "Quantidade a pedir quando o estoque atingir o ponto de reposição",
+      "allowBackorder": "Permitir pedidos em espera",
+      "allowBackorderHint": "Aceitar pedidos deste produto quando estiver sem estoque e atendê-los quando o estoque chegar.",
+      "releaseDate": "Data de lançamento",
+      "releaseDateHint": "Para um produto que ainda não foi lançado. Até esta data, ele pode ser pedido sem estoque quando os pedidos pendentes estão ativados, e pedidos que o incluem não podem ser enviados.",
       "leaveEmptyToDisable": "Deixe em branco para desativar",
       "inventoryTracking": "Rastreamento de Estoque",
       "inventoryTrackingHint": "Escolha como rastrear as unidades individuais deste produto.",
@@ -537,6 +701,7 @@
     }
   },
   "orders": {
+    "channelOrderNumber": "Número do pedido no canal",
     "itemsCol": "Itens",
     "sources": {
       "manual": "Manual",
@@ -608,6 +773,7 @@
       "addAtLeastOneProduct": "Adicione pelo menos um produto ao pedido."
     },
     "show": {
+      "kitContains": "Contém",
       "orderNumber": "Pedido #{number}",
       "createdOn": "Criado em {date}",
       "editOrder": "Editar Pedido",
@@ -703,6 +869,7 @@
       "addItems": "Adicionar Itens",
       "selectProduct": "Selecione um produto",
       "unitCost": "Custo Unitário",
+      "netCostHint": "Os custos unitários são líquidos (antes de impostos). Novas linhas começam com a alíquota do produto.",
       "supplierSku": "SKU do Fornecedor",
       "orderItems": "Itens do Pedido ({count})",
       "createPo": "Criar Ordem de Compra",
@@ -724,6 +891,9 @@
       "ordered": "Pedido",
       "received": "Recebido",
       "sendToSupplier": "Enviar ao Fornecedor",
+      "markSent": "Marcar como Enviado",
+      "confirmMarkSent": "Marcar {number} como enviado sem enviar e-mail ao fornecedor? Use quando o pedido foi feito de outra forma, por exemplo no site do fornecedor.",
+      "markSentHint": "Pediu de outra forma? Marque como enviado para começar o recebimento.",
       "editPo": "Editar Ordem de Compra",
       "cancelOrder": "Cancelar Pedido",
       "deleteOrder": "Excluir Pedido",
@@ -736,6 +906,8 @@
       "cannotUndo": "Esta ação não pode ser desfeita."
     },
     "receive": {
+      "fillAll": "Preencher todas as quantidades restantes",
+      "fillRemaining": "Preencher quantidade restante",
       "title": "Receber Itens - {poNumber}",
       "orderTotal": "Total do Pedido: {total}",
       "itemsToReceive": "Itens a Receber",
@@ -780,7 +952,19 @@
     "source": "Origem",
     "sourceLink": "Vínculo do fornecedor",
     "sourcePurchaseOrder": "OC {number}",
-    "recordedBy": "Por"
+    "recordedBy": "Por",
+    "costCurrency": "Moeda do custo",
+    "supplierCurrencyDiffers": "O fornecedor agora fatura em {currency}.",
+    "approximately": "≈ {amount}",
+    "rateOf": "Taxa de {date}",
+    "staleRateOf": "Taxa desatualizada de {date}",
+    "fallbackRateOf": "Taxa alternativa de {date}",
+    "noRate": "Nenhuma taxa de {currency} armazenada",
+    "rateTitle": "1 {from} = {rate} {to}",
+    "currencyNotRecorded": "Moeda não registrada",
+    "supplierCharged": "Preço do fornecedor: {amount}",
+    "convertedNote": "Valores marcados com ≈ são convertidos para {currency} pelas taxas de câmbio armazenadas para sua organização, como referência.",
+    "convertedHistoryNote": "Valores marcados com ≈ são convertidos para {currency} pela taxa armazenada para o dia em que cada custo foi registrado."
   },
   "quickReorder": {
     "createPo": "Criar OC",
@@ -790,7 +974,10 @@
     "suggestedQty": "Qtd. sugerida",
     "noSupplier": "Sem fornecedor",
     "addSupplier": "Adicionar um fornecedor",
-    "hint": "Cria uma ordem de compra em rascunho por fornecedor principal. Produtos sem fornecedor são ignorados."
+    "hint": "Cria uma ordem de compra em rascunho por fornecedor principal. Produtos sem fornecedor são ignorados.",
+    "chooseVariants": "Escolher variantes",
+    "variantHint": "Selecione os SKUs das variantes em um pedido de compra para repor este produto.",
+    "createFailed": "Não foi possível criar o rascunho do pedido de compra. Tente novamente."
   },
   "suppliers": {
     "title": "Fornecedores",
@@ -1398,6 +1585,7 @@
       "download": "Baixar",
       "availableUntil": "Disponível até {date}",
       "statuses": {
+        "prepared": "Preparado",
         "pending": "Pendente",
         "processing": "Processando",
         "completed": "Concluída",
@@ -1434,7 +1622,9 @@
       "normal": "Normal",
       "high": "Alta",
       "urgent": "Urgente"
-    }
+    },
+    "loadFailed": "Não foi possível carregar as notificações. Tente novamente.",
+    "actionFailed": "Não foi possível atualizar as notificações. Tente novamente."
   },
   "plugins": {
     "title": "Plugins",
@@ -1495,6 +1685,9 @@
   "settings": {
     "title": "Configurações",
     "organization": {
+      "logoTitle": "Logo da empresa",
+      "logoHint": "PNG, JPEG ou WebP. Máximo de 2 MB e 2048 × 2048 pixels.",
+      "logoRemove": "Remover logo",
       "title": "Configurações da Organização",
       "generalInfo": "Informações Gerais",
       "regionalSettings": "Configurações Regionais",
@@ -1737,6 +1930,10 @@
         "customRolesSelected": "{count} função personalizada selecionada | {count} funções personalizadas selecionadas"
       },
       "show": {
+        "effectivePermissions": "Permissões efetivas",
+        "effectivePermissionsHint": "Permissões dos papéis nesta organização. As restrições de armazéns e registros continuam válidas.",
+        "allowed": "Concedida",
+        "notGranted": "Não concedida",
         "title": "Detalhes do Usuário",
         "editUser": "Editar Usuário",
         "backToUsers": "Voltar aos Usuários",
@@ -1755,7 +1952,8 @@
         "deleteUser": "Excluir Usuário",
         "confirmDelete": "Tem certeza de que deseja excluir {name}?",
         "cannotUndo": "Esta ação não pode ser desfeita.",
-        "titleWithName": "Usuário: {name}"
+        "titleWithName": "Usuário: {name}",
+        "ownAccountHint": "Você não pode excluir sua própria conta."
       },
       "subtitle": "Gerencie os usuários da sua organização e atribua funções e permissões.",
       "noUsersTitle": "Nenhum usuário encontrado.",
@@ -1855,6 +2053,7 @@
         "payment_voided": "Pagamento anulado",
         "invoice_emailed": "Fatura enviada por e-mail",
         "emailed": "Enviado por e-mail",
+        "marked_sent": "Marcado como enviado",
         "auto_reorder": "Reposição automática",
         "quick_reorder": "Reposição rápida",
         "return_lines_updated": "Linhas da devolução atualizadas",
@@ -2090,6 +2289,10 @@
           "label": "Aprovar Ordens de Compra",
           "description": "Pode aprovar ou rejeitar ordens de compra que precisam de aprovação antes do envio"
         },
+        "override_purchase_order_exchange_rate": {
+          "label": "Substituir taxas de câmbio de pedidos de compra",
+          "description": "Pode inserir manualmente a taxa de câmbio de um pedido de compra ou aceitar uma taxa desatualizada"
+        },
         "view_orders": {
           "label": "Ver Pedidos",
           "description": "Pode ver pedidos"
@@ -2129,6 +2332,10 @@
         "manage_organization": {
           "label": "Gerenciar Organização",
           "description": "Pode gerenciar os detalhes da organização"
+        },
+        "manage_exchange_rates": {
+          "label": "Gerenciar taxas de câmbio",
+          "description": "Pode escolher o provedor de taxas, sincronizar taxas e inserir taxas manuais"
         },
         "view_plugins": {
           "label": "Ver Plugins",
@@ -2382,10 +2589,13 @@
     "server": {
       "alreadyInstalled": "O Inventoros já está instalado.",
       "connectionSuccessful": "Conexão com o banco de dados bem-sucedida.",
-      "connectionFailed": "Falha na conexão com o banco de dados: {error}",
+      "connectionFailed": "Falha na conexão com o banco de dados. Verifique o host, a porta, o nome do banco de dados, o usuário e a senha.",
       "databaseInstalled": "Banco de dados instalado.",
       "unfinishedInstall": "O banco de dados já tem tabelas, provavelmente de uma instalação anterior que não terminou, e a instalação sobre elas falhou: {error}",
-      "adminCreated": "Conta de administrador criada."
+      "adminCreated": "Conta de administrador criada.",
+      "locked": "Primeiro desbloqueie o instalador com o token de configuração.",
+      "invalidToken": "Esse token de configuração não está correto.",
+      "unlocked": "Instalador desbloqueado."
     },
     "welcome": {
       "title": "Bem-vindo ao Inventoros",
@@ -2402,9 +2612,20 @@
       "step4": "Concluir Configuração",
       "step4Desc": "Finalizar a instalação e começar a usar o Inventoros",
       "beforeBegin": "Antes de começar",
-      "beforeBeginDesc": "Certifique-se de ter PHP 8.2+, MySQL/PostgreSQL e as extensões PHP necessárias instaladas.",
+      "beforeBeginDesc": "Certifique-se de ter PHP 8.4.1+, MySQL/PostgreSQL e as extensões PHP necessárias instaladas.",
       "startInstallation": "Iniciar Instalação",
-      "license": "Código aberto sob Licença MIT"
+      "license": "Código aberto sob Licença AGPL-3.0",
+      "unlockTitle": "Desbloquear o instalador",
+      "unlockDesc": "Digite o token de configuração para continuar. Assim, somente quem tem acesso ao servidor pode concluir a instalação.",
+      "tokenEnv": "Instalado com o script de instalação ou Docker: é INVENTOROS_SETUP_TOKEN no arquivo .env.",
+      "tokenFile": "Caso contrário (cPanel ou instalação manual): está no arquivo storage/app/private/setup-token na pasta do Inventoros no servidor.",
+      "tokenLabel": "Token de configuração",
+      "unlock": "Desbloquear",
+      "unlocking": "Desbloqueando...",
+      "tooManyAttempts": "Muitas tentativas. Aguarde um minuto e tente novamente.",
+      "unlockFailed": "Não foi possível desbloquear o instalador: {error}",
+      "tokenUnavailableTitle": "Nenhum token de configuração disponível",
+      "tokenUnavailable": "INVENTOROS_SETUP_TOKEN não está definido e o instalador não conseguiu gravar storage/app/private/setup-token. Defina INVENTOROS_SETUP_TOKEN no arquivo .env ou torne storage/app/private gravável e recarregue esta página."
     },
     "requirements": {
       "title": "Requisitos do Sistema",
@@ -2529,6 +2750,8 @@
       "sku": "SKU",
       "price": "Preço",
       "stock": "Estoque",
+      "reserved": "Reservado",
+      "available": "Disponível",
       "noVariants": "Nenhuma variante encontrada",
       "totalVariants": "Total de Variantes",
       "totalStock": "Estoque Total"
@@ -2632,12 +2855,16 @@
       "emptyHint": "Clique em \"Adicionar Lote\" para registrar o primeiro lote."
     },
     "languageSwitcher": {
-      "ariaLabel": "Idioma: {name}"
+      "ariaLabel": "Idioma: {name}",
+      "loadError": "Não foi possível carregar este idioma. Tente novamente."
     },
     "organizationSwitcher": {
       "ariaLabel": "Organização: {name}",
       "listLabel": "Organizações",
       "heading": "Trocar de organização"
+    },
+    "emptyState": {
+      "filteredHint": "Tente outra busca ou limpe os filtros."
     },
     "dataTable": {
       "noData": "Sem dados."
@@ -2669,6 +2896,22 @@
       "empty": "Nenhum número de série registrado ainda.",
       "emptyHint": "Clique em \"Adicionar Nº de Série\" para registrar o primeiro número de série.",
       "noMatches": "Nenhum número de série corresponde ao filtro selecionado."
+    },
+    "productPicker": {
+      "search": "Buscar nome, SKU ou código de barras",
+      "clear": "Limpar produto",
+      "chooseVariant": "Escolha uma variante",
+      "onHand": "Em estoque · todos os locais",
+      "atSource": "Disponível na origem",
+      "chooseSource": "Escolha uma origem para ver a disponibilidade",
+      "loadingSource": "Verificando estoque de origem…",
+      "sourceError": "Não foi possível carregar o estoque de origem",
+      "refine": "Exibindo {shown} de {total}. Refine a busca.",
+      "results": "{count} produtos"
+    },
+    "formFeedback": {
+      "title": "Verifique estes campos",
+      "hint": "Seus dados foram mantidos. Corrija os problemas abaixo e tente novamente."
     }
   },
   "warehouses": {
@@ -2927,6 +3170,17 @@
       "batchNumber": "Número do lote",
       "batchNumberHint": "Deixe em branco para gerar um. Um lote existente deste produto com o mesmo número é complementado.",
       "expiryDate": "Data de validade"
+    },
+    "setup": {
+      "title": "Configure uma montagem primeiro",
+      "description": "Ordens de produção precisam de um produto de montagem ativo com lista de materiais. Crie o produto e adicione componentes e quantidades.",
+      "createAssembly": "Criar produto de montagem",
+      "requestSetup": "Peça ao responsável pelos produtos para configurar uma montagem e seus componentes.",
+      "chooseAssembly": "Escolha uma montagem para revisar os materiais antes de criar um rascunho.",
+      "reviewHint": "Revise a lista de materiais antes de criar uma ordem de produção.",
+      "reviewComponents": "Revisar lista de materiais",
+      "draftHint": "Isso cria um rascunho. O estoque será verificado novamente ao iniciar a produção.",
+      "productHint": "Após salvar, abra o produto e adicione componentes na lista de materiais."
     }
   },
   "reportBuilder": {
@@ -2970,7 +3224,10 @@
       "name": "Nome do Relatório",
       "description": "Descrição",
       "chartType": "Tipo de Gráfico",
-      "chartField": "Campo do Gráfico"
+      "chartField": "Campo do Gráfico",
+      "operator": "Operador",
+      "sortField": "Campo de ordenação",
+      "sortDirection": "Direção de ordenação"
     },
     "placeholders": {
       "name": "Digite o nome do relatório...",
@@ -3224,6 +3481,27 @@
     "verifiedOne": "{name}: {scanned} de {expected}",
     "overScanned": "{name}: {scanned} escaneados, apenas {expected} esperados",
     "notOnTransfer": "{name} não está nesta transferência."
+  },
+  "backorders": {
+    "settings": {
+      "tab": "Pedidos em espera",
+      "title": "Pedidos em espera",
+      "description": "Aceite pedidos de produtos sem estoque e segure o envio até o estoque chegar.",
+      "enabled": "Permitir pedidos em espera",
+      "enabledHelp": "Quando ativado, um produto liberado abaixo pode ser pedido acima do estoque disponível.",
+      "defaultAllow": "Ativar por padrão para novos produtos",
+      "defaultAllowHelp": "Novos produtos começam com pedidos em espera permitidos. Você ainda pode alterar cada produto individualmente."
+    },
+    "filterLabel": "Pedidos em espera",
+    "filterAll": "Todos os pedidos",
+    "filterOnly": "Somente em espera",
+    "show": {
+      "heldBanner": "Este pedido tem itens em espera e o envio está retido até o estoque chegar.",
+      "fulfillAction": "Atender itens em espera",
+      "lineSplit": "{fulfilled} atendidos, {backordered} em espera",
+      "preorderBanner": "Este pedido inclui itens em pré-venda e não pode ser enviado antes de {date}.",
+      "preorderLine": "Pré-venda, lançamento em {date}"
+    }
   },
   "approvals": {
     "title": "Aprovações",
@@ -3722,6 +4000,42 @@
     "licensedUnder": "Licenciado sob a {license}",
     "sourceCode": "Código-fonte"
   },
+  "reservations": {
+    "title": "Reservas de estoque",
+    "subtitle": "Unidades em estoque comprometidas com um pedido, um plugin ou uma reserva, portanto indisponíveis para venda ou movimentação.",
+    "searchPlaceholder": "Buscar por referência",
+    "owner": "Proprietário",
+    "allOwners": "Todos os proprietários",
+    "filter": "Filtrar",
+    "product": "Produto",
+    "quantity": "Reservado",
+    "heldIn": "Reservado em",
+    "productTotal": "Total do produto",
+    "serial": "Série {number}",
+    "batch": "Lote {number}",
+    "reference": "Referência",
+    "expires": "Expira",
+    "noExpiry": "Sem expiração",
+    "release": "Liberar",
+    "confirmRelease": "Liberar a reserva {reference} de {owner}? As unidades voltam a ficar disponíveis.",
+    "empty": "Nenhuma reserva encontrada.",
+    "forProduct": "Reservas de {product}",
+    "allProducts": "Todos os produtos",
+    "showing": "Mostrando {from} a {to} de {total}",
+    "statuses": {
+      "active": "Ativa",
+      "expired": "Expirada",
+      "consumed": "Consumida",
+      "released": "Liberada",
+      "all": "Todas"
+    },
+    "reasons": {
+      "released": "Liberada pelo proprietário",
+      "admin": "Liberada por um administrador",
+      "expired": "Expirada",
+      "uninstalled": "Plugin desinstalado"
+    }
+  },
   "stockTransfers": {
     "title": "Transferências de Estoque",
     "subtitle": "Transfira estoque entre localizações.",
@@ -3735,7 +4049,8 @@
       "pending": "Pendente",
       "in_transit": "Em Trânsito",
       "completed": "Concluída",
-      "cancelled": "Cancelada"
+      "cancelled": "Cancelada",
+      "prepared": "Preparado"
     },
     "create": {
       "title": "Criar Transferência de Estoque",
@@ -3759,7 +4074,8 @@
       "from": "De",
       "to": "Para",
       "items": "Itens",
-      "empty": "Nenhuma transferência de estoque encontrada. Crie sua primeira transferência para movimentar estoque entre localizações.",
+      "empty": "Nenhuma transferência de estoque ainda",
+      "emptyHint": "Crie uma transferência para mover o estoque entre locais.",
       "itemCount": "{count} item | {count} itens",
       "showingTransfers": "Exibindo {from} até {to} de {total} transferências"
     },
@@ -3774,12 +4090,243 @@
       "cancelTransfer": "Cancelar Transferência",
       "completeHint": "Ao concluir a transferência, o estoque será baixado da localização de origem e adicionado à localização de destino.",
       "confirmComplete": "Tem certeza de que deseja concluir esta transferência? Os níveis de estoque serão ajustados.",
-      "confirmCancel": "Tem certeza de que deseja cancelar esta transferência?"
+      "confirmCancel": "Tem certeza de que deseja cancelar esta transferência?",
+      "prepareTransfer": "Preparar estoque",
+      "shipTransfer": "Enviar transferência",
+      "receiveTransfer": "Receber transferência"
     }
   },
   "tax": {
     "amount": "Valor do imposto",
     "rate": "Alíquota",
-    "rateHint": "Opcional: informe uma alíquota para calcular o valor a partir do subtotal após os descontos. Somente o valor é salvo."
+    "rateHint": "Opcional: informe uma alíquota para calcular o valor a partir do subtotal após os descontos. Somente o valor é salvo.",
+    "productRate": "Alíquota de imposto (%)",
+    "productRateHint": "A alíquota com que este produto é vendido, por exemplo 17 para 17% de imposto. O preço de venda continua líquido (sem impostos). Novas linhas de pedido começam com esta alíquota.",
+    "grossPrice": "Preço de venda com impostos",
+    "grossPriceHint": "Digite um preço com impostos para calcular o preço de venda líquido.",
+    "grossNeedsRate": "Defina uma alíquota para informar um preço com impostos.",
+    "grossWithRate": "{amount} com {rate} de imposto",
+    "lineRate": "Imposto %",
+    "lineTax": "Imposto",
+    "net": "Líquido",
+    "gross": "Bruto",
+    "enteredAmount": "Valor informado",
+    "fromLineRates": "O imposto vem das alíquotas das linhas. Limpe as alíquotas das linhas para informar um único valor de imposto para o pedido.",
+    "fromLineRatesPo": "O imposto vem das alíquotas das linhas. Limpe as alíquotas das linhas para informar um único valor de imposto para a ordem de compra.",
+    "byRate": "Imposto {rate} sobre {amount}",
+    "otherTax": "Outros impostos",
+    "afterOrderDiscount": "O imposto da linha é calculado depois que o desconto do pedido é dividido entre as linhas."
+  },
+  "warehouseStock": {
+    "onHand": "Em estoque",
+    "title": "Estoque por depósito",
+    "includeZero": "Incluir saldos zerados"
+  },
+  "storage": {
+    "title": "Armazenamento de arquivos",
+    "description": "Armazenamento local e externo para arquivos enviados.",
+    "configure": "Configure INVENTOROS_UPLOADS_DISK e as credenciais AWS em .env ou config/filesystems.php, atualize o cache de configuração e reinicie os processos de fila.",
+    "existingFiles": "Os arquivos existentes mantêm seu disco registrado. Preserve as definições antigas ao mudar o armazenamento.",
+    "probe": "O teste grava, lê e exclui um pequeno arquivo privado temporário.",
+    "driver": "Driver",
+    "notConfigured": "Não configurado",
+    "usedFor": "Usado para",
+    "bucket": "Bucket",
+    "region": "Região",
+    "connected": "Conexão confirmada: gravação, leitura e exclusão bem-sucedidas.",
+    "failed": "Falha de conexão durante {step}. Verifique a configuração do servidor e as permissões.",
+    "unchecked": "Nenhum teste recente.",
+    "checkedAt": "Verificado: {time}",
+    "cleanupFailed": "Não foi possível remover o arquivo de teste. Verifique o prefixo connection-checks após corrigir as permissões.",
+    "requestFailed": "Não foi possível executar o teste. Tente novamente em breve.",
+    "checking": "Verificando…",
+    "check": "Testar conexão",
+    "purposes": {
+      "products": "Imagens de produtos",
+      "logos": "Logotipos das organizações",
+      "labels": "Etiquetas de envio",
+      "imports": "Importações em fila",
+      "exports": "Exportações geradas"
+    },
+    "steps": {
+      "connect": "conexão",
+      "write": "gravação",
+      "read": "leitura",
+      "delete": "exclusão"
+    }
+  },
+  "batchExpiryReport": {
+    "title": "Validade dos lotes",
+    "description": "Encontre lotes vencidos e planeje os próximos vencimentos.",
+    "scope": "Quantidades restantes de toda a organização, incluindo produtos arquivados. Os lotes não são atribuídos a depósitos. Apenas lotes datados com unidades restantes são exibidos.",
+    "asOf": "Em {date}, conforme o dia da organização. Lotes que vencem hoje continuam válidos até o fim do dia.",
+    "search": "Produto, SKU ou lote",
+    "window": "Período de validade",
+    "export": "Exportar CSV",
+    "product": "Produto",
+    "batch": "Lote",
+    "units": "Unidades restantes",
+    "expiry": "Data de validade",
+    "status": "Status",
+    "archived": "Produto arquivado",
+    "expiredUnits": "Unidades vencidas",
+    "notExpiredUnits": "Unidades ainda válidas",
+    "lotCount": "{count} lotes encontrados",
+    "exportLimit": "O CSV inclui os primeiros {count} lotes na ordem atual. Restrinja os filtros para exportar menos lotes.",
+    "empty": "Nenhum lote datado restante corresponde aos filtros.",
+    "windows": {
+      "7": "Vencidos + próximos 7 dias",
+      "30": "Vencidos + próximos 30 dias",
+      "90": "Vencidos + próximos 90 dias",
+      "expired": "Somente vencidos",
+      "all": "Todas as datas"
+    },
+    "statuses": {
+      "expired": "Vencido",
+      "today": "Vence hoje",
+      "upcoming": "A vencer"
+    }
+  },
+  "variantReplenishment": {
+    "title": "Reposição de variantes",
+    "description": "Defina metas por armazém e crie rascunhos de pedidos para cada variante.",
+    "add": "Adicionar regra",
+    "variant": "Variante",
+    "point": "Ponto de reposição",
+    "target": "Estoque alvo",
+    "multiple": "Múltiplo do pedido (opcional)",
+    "minimum": "Quantidade mínima",
+    "on_hand": "Em estoque",
+    "incoming": "A receber",
+    "position": "Posição do estoque",
+    "suggested_quantity": "Pedido sugerido",
+    "receiveAt": "Receber em {warehouse} / {location}",
+    "automatic": "Criar rascunhos automaticamente a cada dia",
+    "manual": "Apenas rascunhos manuais",
+    "unavailable": "Revise a variante, fornecedor, moeda ou local de recebimento desta regra.",
+    "draft": "Criar rascunho de pedido",
+    "confirmDelete": "Excluir esta regra? Os pedidos existentes serão mantidos.",
+    "searchVariant": "Buscar variantes",
+    "searchLocation": "Buscar locais",
+    "searchSupplier": "Buscar fornecedores",
+    "loadOptions": "Buscar opções",
+    "optionsError": "Não foi possível carregar as opções. Tente novamente."
+  },
+  "exchangeRates": {
+    "rate": "Taxa",
+    "provider": "Provedor de taxas",
+    "effectiveDate": "Data de vigência",
+    "retrievedAt": "Obtida em",
+    "noRateYet": "Ainda sem taxa",
+    "fallback": "Reserva",
+    "stale": "Desatualizada",
+    "staleDays": "{count} dias",
+    "enteredBy": "Inserida por {name}",
+    "source": {
+      "manual": "Inserida manualmente",
+      "confirmed": "Confirmada manualmente"
+    },
+    "errors": {
+      "provider_unavailable": "O provedor de taxas de câmbio {provider} não está disponível.",
+      "fetch_failed": "Não foi possível contatar {provider}.",
+      "unsupported": "{provider} não cota esta moeda.",
+      "no_rate": "Ainda não há taxa de câmbio armazenada para esta moeda."
+    },
+    "po": {
+      "title": "Taxa de câmbio",
+      "help": "Os valores estão em {from}. Eles são convertidos para {to} por esta taxa.",
+      "loading": "Buscando a taxa de câmbio...",
+      "keptRate": "A taxa definida neste rascunho é mantida até você alterá-la.",
+      "rateSource": "{provider}, taxa de {date}",
+      "fallbackNotice": "O provedor padrão está indisponível, então esta taxa vem do provedor de reserva, {provider}.",
+      "staleNotice": "Esta taxa tem {count} dias, mais que o limite de {days} dias. Ela só é usada se você aceitá-la.",
+      "savedWithout": "O pedido de compra pode ser salvo mesmo sem taxa.",
+      "lookupFailed": "Não foi possível obter a taxa de câmbio.",
+      "noRate": "Nenhuma taxa de câmbio disponível.",
+      "manualLabel": "Taxa: 1 {from} em {to}",
+      "convertedTotal": "Total em {currency}:",
+      "totalIn": "Total em {currency}",
+      "useStale": "Usar esta taxa",
+      "enterManually": "Inserir taxa manualmente",
+      "useProviderRate": "Usar a taxa do provedor"
+    },
+    "show": {
+      "enteredBy": "Inserida manualmente por {name}",
+      "confirmedBy": "Taxa de {provider}, confirmada por {name}",
+      "fromFallback": "{provider} (provedor de reserva)",
+      "locked": "Bloqueada",
+      "draftRate": "Rascunho",
+      "providerGone": "Este provedor não está mais disponível. A taxa registrada é mantida.",
+      "lockedHelp": "Bloqueada quando o pedido foi enviado ({date}). Atualizações posteriores de taxas não a alteram.",
+      "draftHelp": "A taxa pode mudar enquanto o pedido for rascunho. Ela é bloqueada no envio.",
+      "notRecorded": "Nenhuma taxa de câmbio de {from} para {to} foi registrada para este pedido. Os custos recebidos são registrados em {from}.",
+      "recordHelp": "A taxa é bloqueada assim que é registrada.",
+      "record": "Registrar taxa"
+    },
+    "receive": {
+      "convertedAt": "Os custos recebidos são lançados a 1 {from} = {rate} {to}.",
+      "noRate": "Nenhuma taxa de câmbio registrada: os custos recebidos são registrados em {currency}."
+    },
+    "settings": {
+      "title": "Taxas de câmbio",
+      "description": "Taxas para pedidos de compra na moeda de um fornecedor, convertidas para {currency}.",
+      "hubDescription": "Provedor, sincronização e taxas manuais para pedidos de compra em outras moedas",
+      "providerMissing": "O provedor selecionado \"{provider}\" não está disponível, então os pedidos de compra não recebem novas taxas. O plugin dele pode estar inativo. Escolha outro provedor.",
+      "fallbackMissing": "O provedor de reserva \"{provider}\" não está disponível. Escolha outro ou nenhum.",
+      "provider": "Provedor de taxas",
+      "providerHelp": "De onde vêm as taxas. O Inventoros nunca troca de provedor por conta própria.",
+      "defaultProvider": "Provedor padrão",
+      "fromPlugin": "Plugin: {plugin}",
+      "capability": {
+        "automatic": "Obtidas automaticamente",
+        "manual": "Inseridas à mão",
+        "historical": "Taxas históricas",
+        "shareable": "Dados públicos"
+      },
+      "fallbackProvider": "Provedor de reserva",
+      "noFallback": "Nenhum",
+      "fallbackHelp": "Usado somente quando o provedor padrão falha, e sempre identificado como reserva.",
+      "providerSettings": "Configurações de {provider}",
+      "secretSaved": "Salvo. Deixe em branco para manter.",
+      "staleAfter": "Considerar taxas desatualizadas após (dias)",
+      "staleAfterHelp": "Uma taxa mais antiga aparece como desatualizada e só é usada em um pedido de compra se alguém aceitá-la.",
+      "sync": "Moedas e sincronização",
+      "syncHelp": "São mantidas taxas para cada moeda usada pelos fornecedores ativos, além das adicionadas aqui.",
+      "refreshNow": "Atualizar agora",
+      "syncEnabled": "Sincronizar taxas automaticamente",
+      "frequency": "Frequência",
+      "frequencies": {
+        "hourly": "A cada hora",
+        "every_six_hours": "A cada 6 horas",
+        "daily": "Diária",
+        "weekly": "Semanal"
+      },
+      "currencies": "Moedas",
+      "currenciesHelp": "Moedas estrangeiras para as quais manter taxas em relação a {currency}.",
+      "fromSuppliers": "fornecedores",
+      "providerCurrenciesUnknown": "Não foi possível carregar a lista de moedas do provedor agora.",
+      "unsupportedDimmed": "As moedas esmaecidas não são oferecidas pelo provedor selecionado.",
+      "lastStatus": "Última sincronização",
+      "syncStatus": {
+        "success": "Concluída",
+        "partial": "Parcialmente concluída",
+        "failed": "Falhou",
+        "never": "Ainda não executada"
+      },
+      "lastSuccess": "Último sucesso",
+      "lastAttempt": "Última tentativa",
+      "nextAttempt": "Próxima tentativa",
+      "lastError": "Último erro",
+      "save": "Salvar configurações",
+      "currentRates": "Taxas atuais",
+      "currentRatesHelp": "A taxa armazenada mais recente de cada moeda, em {currency}. Taxas com mais de {days} dias são marcadas como desatualizadas.",
+      "noTrackedCurrencies": "Ainda não há moedas estrangeiras. Adicione um fornecedor que use outra moeda ou escolha moedas acima.",
+      "manualRates": "Taxas manuais",
+      "manualRatesHelp": "Usadas quando Taxas manuais é o provedor padrão ou de reserva. Os pedidos de compra mantêm a taxa com que foram feitos.",
+      "rateIn": "1 {currency} em {organizationCurrency}",
+      "addRate": "Adicionar taxa",
+      "noManualRates": "Nenhuma taxa manual inserida.",
+      "confirmDeleteRate": "Excluir a taxa de {currency} de {date}? Os pedidos de compra que a usaram mantêm sua taxa."
+    }
   }
 }

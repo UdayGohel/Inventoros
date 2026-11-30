@@ -1,6 +1,8 @@
 <script setup>
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
+import SectionTabs from '@/Components/ui/SectionTabs.vue';
+import SectionPanel from '@/Components/ui/SectionPanel.vue';
 import Card from '@/Components/ui/Card.vue';
 import Button from '@/Components/ui/Button.vue';
 import Badge from '@/Components/ui/Badge.vue';
@@ -8,7 +10,7 @@ import { Head, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { displayDateTime } from '@/lib/dates';
-import { ClipboardList, SlidersHorizontal, ArrowLeftRight, Inbox, ExternalLink, ShoppingCart } from 'lucide-vue-next';
+import { ClipboardList, SlidersHorizontal, ArrowLeftRight, Inbox, ExternalLink, ShoppingCart } from '@lucide/vue';
 
 const { t } = useI18n();
 
@@ -18,6 +20,11 @@ const props = defineProps({
 });
 
 const tab = ref(props.pending.length > 0 || props.mine.length === 0 ? 'pending' : 'mine');
+
+const tabs = computed(() => [
+    { key: 'pending', label: t('approvals.tabs.pending') },
+    { key: 'mine', label: t('approvals.tabs.mine') },
+]);
 
 const items = computed(() => (tab.value === 'pending' ? props.pending : props.mine));
 
@@ -72,7 +79,7 @@ const decide = (item) => {
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <span class="font-medium text-text-primary">{{ t('approvals.title') }}</span>
             </div>
@@ -80,23 +87,13 @@ const decide = (item) => {
 
         <PageHeader :title="t('approvals.title')" :description="t('approvals.description')" />
 
-        <div class="mt-6 flex gap-2 border-b border-border-subtle" role="tablist">
-            <button
-                v-for="key in ['pending', 'mine']"
-                :key="key"
-                type="button"
-                role="tab"
-                :aria-selected="tab === key"
-                class="-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors ds-focus-ring"
-                :class="tab === key ? 'border-brand text-brand' : 'border-transparent text-text-tertiary hover:text-text-secondary'"
-                @click="tab = key"
-            >
-                {{ key === 'pending' ? t('approvals.tabs.pending') : t('approvals.tabs.mine') }}
-                <Badge v-if="key === 'pending' && pending.length" variant="warning" size="sm">{{ pending.length }}</Badge>
-            </button>
-        </div>
+        <SectionTabs v-model="tab" :tabs="tabs" :label="t('approvals.title')" class="mt-6">
+            <template #badge="{ tab: section }">
+                <Badge v-if="section.key === 'pending' && pending.length" variant="warning" size="sm">{{ pending.length }}</Badge>
+            </template>
 
-        <div class="mt-4 space-y-3">
+        <SectionPanel v-for="section in tabs" :key="section.key" :tab="section.key" class="mt-4 space-y-3">
+            <template v-if="tab === section.key">
             <Card v-if="items.length === 0">
                 <div class="flex flex-col items-center gap-2 py-10 text-center">
                     <Inbox :size="32" class="text-text-tertiary" />
@@ -119,7 +116,7 @@ const decide = (item) => {
                                 <Badge size="sm">{{ t(`approvals.types.${item.type}`) }}</Badge>
                                 <Badge :variant="statusVariant(item.status)" size="sm" dot>{{ t(`approvals.status.${item.status}`) }}</Badge>
                             </div>
-                            <p class="mt-1 break-words text-sm text-text-secondary">{{ item.summary }}</p>
+                            <p class="mt-1 wrap-break-word text-sm text-text-secondary">{{ item.summary }}</p>
                             <p class="mt-1 text-xs text-text-tertiary">
                                 <span v-if="item.requester">{{ t('approvals.requestedBy', { name: item.requester }) }}</span>
                                 <span v-if="item.requested_at"> · {{ formatDate(item.requested_at) }}</span>
@@ -180,6 +177,8 @@ const decide = (item) => {
                     </div>
                 </form>
             </Card>
-        </div>
+            </template>
+            </SectionPanel>
+        </SectionTabs>
     </AppLayout>
 </template>

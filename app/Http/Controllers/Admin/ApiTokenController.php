@@ -57,14 +57,16 @@ class ApiTokenController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'abilities' => ['required', 'array', 'min:1'],
             'abilities.*' => ['string', 'distinct', Rule::in($held)],
+            // A token outlives the session, so minting one needs the password.
+            'current_password' => ['required', 'string', 'current_password'],
         ], [
-            'abilities.*.in' => 'You can only grant permissions you hold.',
+            'abilities.*.in' => __('You can only grant permissions you hold.'),
         ]);
 
         $token = $request->user()->createToken($validated['name'], array_values($validated['abilities']));
 
         return redirect()->route('settings.api-tokens.index')
-            ->with('success', 'API token created. Copy it now, it will not be shown again.')
+            ->with('success', __('API token created. Copy it now, it will not be shown again.'))
             ->with('newApiToken', $token->plainTextToken);
     }
 
@@ -77,7 +79,7 @@ class ApiTokenController extends Controller
         $token->delete();
 
         return redirect()->route('settings.api-tokens.index')
-            ->with('success', 'API token revoked.');
+            ->with('success', __('API token revoked.'));
     }
 
     /**

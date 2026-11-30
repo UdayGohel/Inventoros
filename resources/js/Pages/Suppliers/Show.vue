@@ -1,4 +1,7 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
+import { useCurrency } from '@/composables/useCurrency';
+
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PluginSlot from '@/Components/PluginSlot.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
@@ -9,11 +12,12 @@ import SupplierRating from '@/Components/SupplierRating.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import { formatMoney } from '@/lib/money';
-import { Pencil, ArrowLeft, Trash2, PackageOpen } from 'lucide-vue-next';
+import { Pencil, ArrowLeft, Trash2, PackageOpen } from '@lucide/vue';
 import { usePermissions } from '@/composables/usePermissions';
 
 const { canVisit } = usePermissions();
 
+const { organizationCurrency } = useCurrency();
 const { t } = useI18n();
 
 const props = defineProps({
@@ -27,11 +31,17 @@ const deleteSupplier = () => {
     }
 };
 
-const formatCurrency = (value) => {
-    return formatMoney(value, props.supplier.currency);
+// A linked product's cost is in the link's currency (set when the link was
+// made), which can differ from the supplier's current currency.
+const formatCurrency = (value, currency = null) => {
+    return formatMoney(value, currency || props.supplier.currency);
 };
 
-const thClass = 'px-4 py-2.5 text-left text-xs font-medium text-text-secondary';
+// Only http(s) websites become links; anything else saved before validation
+// was tightened is shown as plain text.
+const isWebUrl = (url) => typeof url === 'string' && /^https?:\/\//i.test(url);
+
+const thClass = 'px-4 py-2.5 text-start text-xs font-medium text-text-secondary';
 </script>
 
 <template>
@@ -40,7 +50,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium text-text-secondary';
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('suppliers.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('suppliers.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('suppliers.index')" class="text-text-tertiary hover:text-text-primary">{{ t('suppliers.title') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -67,9 +77,9 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium text-text-secondary';
         <!-- Plugin Slot: Header -->
         <PluginSlot slot="header" :components="pluginComponents?.header" />
 
-        <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div class="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
             <!-- Main Info -->
-            <div class="space-y-4 lg:col-span-2">
+            <div class="space-y-4 xl:col-span-2">
                 <!-- Contact Information -->
                 <Card :padded="false">
                     <div class="px-5 pt-5"><h3 class="text-sm font-semibold text-text-primary">{{ t('suppliers.show.contactInfo') }}</h3></div>
@@ -82,7 +92,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium text-text-secondary';
                             <div>
                                 <dt class="text-xs text-text-tertiary">{{ t('common.email') }}</dt>
                                 <dd class="mt-1 text-sm text-text-primary">
-                                    <a v-if="supplier.email" :href="`mailto:${supplier.email}`" class="text-brand hover:underline">
+                                    <a v-if="supplier.email" :href="`mailto:${supplier.email}`" class="truncate-fluid text-brand hover:underline" :title="supplier.email">
                                         {{ supplier.email }}
                                     </a>
                                     <span v-else>-</span>
@@ -95,9 +105,10 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium text-text-secondary';
                             <div>
                                 <dt class="text-xs text-text-tertiary">{{ t('suppliers.show.website') }}</dt>
                                 <dd class="mt-1 text-sm text-text-primary">
-                                    <a v-if="supplier.website" :href="supplier.website" target="_blank" class="text-brand hover:underline">
+                                    <a v-if="isWebUrl(supplier.website)" :href="supplier.website" target="_blank" rel="noopener noreferrer" class="text-brand hover:underline">
                                         {{ supplier.website }}
                                     </a>
+                                    <span v-else-if="supplier.website">{{ supplier.website }}</span>
                                     <span v-else>-</span>
                                 </dd>
                             </div>
@@ -131,14 +142,14 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium text-text-secondary';
                         <Badge variant="brand" size="sm">{{ supplier.products?.length || 0 }}</Badge>
                     </div>
                     <div class="p-5">
-                        <div v-if="supplier.products?.length > 0" class="w-full overflow-x-auto rounded-lg border border-border-subtle">
+                        <TableViewport v-if="supplier.products?.length > 0" class="w-full overflow-x-auto rounded-lg border border-border-subtle">
                             <table class="min-w-full text-sm">
                                 <thead>
                                     <tr class="border-b border-border-subtle">
                                         <th :class="thClass">{{ t('common.product') }}</th>
                                         <th :class="thClass">SKU</th>
                                         <th :class="thClass">{{ t('suppliers.show.supplierSku') }}</th>
-                                        <th :class="[thClass, 'text-right']">{{ t('suppliers.show.costPrice') }}</th>
+                                        <th :class="[thClass, 'text-end']">{{ t('suppliers.show.costPrice') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -154,11 +165,11 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium text-text-secondary';
                                         </td>
                                         <td class="px-4 py-3 text-sm text-text-tertiary">{{ product.sku }}</td>
                                         <td class="px-4 py-3 text-sm text-text-tertiary">{{ product.pivot?.supplier_sku || '-' }}</td>
-                                        <td class="px-4 py-3 text-right text-sm tabular-nums text-text-secondary">{{ product.pivot?.cost_price != null ? formatCurrency(product.pivot.cost_price) : '-' }}</td>
+                                        <td class="px-4 py-3 text-end text-sm tabular-nums text-text-secondary">{{ product.pivot?.cost_price != null ? formatCurrency(product.pivot.cost_price, product.pivot.cost_currency) : '-' }}</td>
                                     </tr>
                                 </tbody>
                             </table>
-                        </div>
+                        </TableViewport>
                         <div v-else class="flex flex-col items-center gap-2 py-8 text-center">
                             <PackageOpen :size="22" class="text-text-tertiary" />
                             <p class="text-sm text-text-tertiary">{{ t('suppliers.show.noProducts') }}</p>
@@ -188,7 +199,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium text-text-secondary';
                             </div>
                             <div>
                                 <dt class="text-xs text-text-tertiary">{{ t('common.currency') }}</dt>
-                                <dd class="mt-1 text-sm text-text-primary">{{ supplier.currency || 'USD' }}</dd>
+                                <dd class="mt-1 text-sm text-text-primary">{{ supplier.currency || organizationCurrency }}</dd>
                             </div>
                         </dl>
                     </div>

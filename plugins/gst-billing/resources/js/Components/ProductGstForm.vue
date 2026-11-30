@@ -1,6 +1,6 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
-import { Tag, ExternalLink } from 'lucide-vue-next';
+import { Tag, ExternalLink } from '@lucide/vue';
 </script>
 
 <template>

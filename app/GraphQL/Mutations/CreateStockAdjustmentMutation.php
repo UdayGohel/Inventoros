@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\GraphQL\Mutations;
 
+use App\Exceptions\InsufficientStockException;
 use App\GraphQL\Concerns\RequiresPermissions;
+use App\GraphQL\Support\OrganizationExists;
 use App\Models\Inventory\Product;
 use App\Models\Inventory\ProductLocation;
 use App\Models\Inventory\StockAdjustment;
 use App\Services\ApprovalService;
 use App\Services\WarehouseAccessService;
-use Closure;
 use GraphQL\Error\Error;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
@@ -46,7 +47,7 @@ class CreateStockAdjustmentMutation extends Mutation
             'product_id' => [
                 'type' => Type::nonNull(Type::int()),
                 'description' => 'The product ID to adjust',
-                'rules' => ['required', 'integer', 'exists:products,id'],
+                'rules' => ['required', 'integer', OrganizationExists::rule('products')],
             ],
             'quantity' => [
                 'type' => Type::nonNull(Type::int()),
@@ -76,7 +77,7 @@ class CreateStockAdjustmentMutation extends Mutation
         ];
     }
 
-    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo, Closure $getSelectFields)
+    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo)
     {
         $user = auth()->user();
         if (!$user->hasPermission('manage_stock')) {
@@ -108,14 +109,22 @@ class CreateStockAdjustmentMutation extends Mutation
             throw new Error('This adjustment needs approval. Submit it with requestStockAdjustmentApproval.');
         }
 
-        $adjustment = StockAdjustment::adjust(
-            $product,
-            $args['quantity'],
-            $args['type'],
-            $args['reason'] ?? null,
-            $args['notes'] ?? null,
-            locationId: $locationId,
-        );
+        // Like the web, REST and MCP adjustments: never below zero, and never
+        // into units stock reservations promise unless the type records a
+        // physical correction (recount, damage, loss).
+        try {
+            $adjustment = StockAdjustment::adjust(
+                $product,
+                $args['quantity'],
+                $args['type'],
+                $args['reason'] ?? null,
+                $args['notes'] ?? null,
+                allowNegative: false,
+                locationId: $locationId,
+            );
+        } catch (InsufficientStockException $e) {
+            throw new Error($e->getMessage());
+        }
 
         $adjustment->load(['product', 'user']);
 

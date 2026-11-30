@@ -15,6 +15,7 @@ use App\Models\Inventory\StockAdjustmentRequest;
 use App\Models\User;
 use App\Services\ApprovalService;
 use App\Services\WarehouseAccessService;
+use App\Support\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -44,8 +45,7 @@ class StockAdjustmentController extends Controller
             ->tap(fn ($q) => $this->warehouseAccess->scopeByLocation($q, $request->user(), 'stock_adjustments.location_id'))
             ->when($request->input('search'), function ($query, $search) {
                 $query->whereHas('product', function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('sku', 'like', "%{$search}%");
+                    Search::apply($q, ['name', 'sku'], $search);
                 });
             })
             ->when($request->input('type'), function ($query, $type) {
@@ -68,8 +68,7 @@ class StockAdjustmentController extends Controller
         $adjustments = $query->paginate(20)->withQueryString();
 
         // Get filter options
-        $products = Product::forOrganization($organizationId)
-            ->active()
+        $products = Product::withTrashed()->forOrganization($organizationId)
             ->orderBy('name')
             ->get(['id', 'name', 'sku']);
 
@@ -108,15 +107,17 @@ class StockAdjustmentController extends Controller
 
         // Each product carries its active variants so the page can adjust a
         // variant, picked by hand or resolved from a scanned variant barcode.
+        // Barcodes are included so the product picker can search them.
         $products = Product::forOrganization($organizationId)
             ->active()
             ->with('activeVariants')
             ->orderBy('name')
-            ->get(['id', 'name', 'sku', 'stock', 'has_variants'])
+            ->get(['id', 'name', 'sku', 'barcode', 'stock', 'has_variants'])
             ->map(fn (Product $product) => [
                 'id' => $product->id,
                 'name' => $product->name,
                 'sku' => $product->sku,
+                'barcode' => $product->barcode,
                 'stock' => (int) $product->stock,
                 'has_variants' => (bool) $product->has_variants,
                 'variants' => $product->has_variants
@@ -124,6 +125,7 @@ class StockAdjustmentController extends Controller
                         'id' => $variant->id,
                         'title' => $variant->title,
                         'sku' => $variant->sku,
+                        'barcode' => $variant->barcode,
                         'stock' => (int) $variant->stock,
                     ])->values()->all()
                     : [],
@@ -190,7 +192,7 @@ class StockAdjustmentController extends Controller
                 type: $validated['type'],
                 reason: $validated['reason'],
                 notes: $validated['notes'] ?? null,
-                locationId: $variant ? null : ($validated['location_id'] ?? null),
+                locationId: $validated['location_id'] ?? null,
             );
         } catch (InsufficientStockException $e) {
             return redirect()->back()
@@ -200,11 +202,11 @@ class StockAdjustmentController extends Controller
 
         if ($result instanceof StockAdjustmentRequest) {
             return redirect()->route('stock-adjustments.index')
-                ->with('success', 'This adjustment needs approval. It was sent to an approver and stock will change once it is approved.');
+                ->with('success', __('This adjustment needs approval. It was sent to an approver and stock will change once it is approved.'));
         }
 
         return redirect()->route('stock-adjustments.index')
-            ->with('success', 'Stock adjustment created successfully.');
+            ->with('success', __('Stock adjustment created successfully.'));
     }
 
     /**

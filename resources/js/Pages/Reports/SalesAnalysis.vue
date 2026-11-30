@@ -1,4 +1,5 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -19,7 +20,7 @@ import {
     DollarSign,
     Boxes,
     TrendingUp,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 import { usePermissions } from '@/composables/usePermissions';
 
 const { canVisit } = usePermissions();
@@ -92,7 +93,7 @@ const barHeight = (revenue) => {
 const inputClass =
     'h-9 w-full rounded-md border border-border-subtle bg-surface-canvas px-3 text-sm text-text-primary ds-focus-ring';
 const thClass =
-    'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary';
+    'px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary';
 </script>
 
 <template>
@@ -101,7 +102,7 @@ const thClass =
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('reports.index')" class="text-text-tertiary transition-colors hover:text-text-primary">{{ t('reports.title') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -191,19 +192,19 @@ const thClass =
                 <div class="px-5 pt-5">
                     <CardHeader :title="t('reports.salesAnalysis.salesByStatus')" />
                 </div>
-                <div class="p-5">
-                    <div class="flex items-end justify-around gap-3 h-40 border-b border-border-subtle pb-px">
+                <div class="p-5 overflow-x-auto ds-focus-ring" tabindex="0" role="region" :aria-label="t('reports.salesAnalysis.salesByStatus')">
+                    <div class="flex min-w-72 items-end justify-around gap-3 h-40 border-b border-border-subtle pb-px">
                         <div v-for="item in byStatus" :key="item.status" class="flex h-full flex-1 flex-col items-center justify-end gap-2">
                             <span class="text-xs font-medium tabular-nums text-text-secondary">{{ formatCurrency(item.revenue) }}</span>
                             <div
-                                class="w-full max-w-[3rem] rounded-t-md bg-brand"
+                                class="w-full max-w-[3rem] rounded-t-md bg-brand-solid"
                                 :style="{ height: barHeight(item.revenue) }"
                             ></div>
                         </div>
                     </div>
-                    <div class="mt-3 flex items-start justify-around gap-3">
+                    <div class="mt-3 flex min-w-72 items-start justify-around gap-3">
                         <div v-for="item in byStatus" :key="item.status" class="flex flex-1 flex-col items-center gap-1 text-center">
-                            <Badge :variant="statusVariant(item.status)" size="sm" dot class="capitalize">{{ item.status }}</Badge>
+                            <Badge :variant="statusVariant(item.status)" size="sm" dot class="capitalize">{{ t(`orders.statuses.${item.status}`) }}</Badge>
                             <span class="text-xs text-text-tertiary">{{ item.count }} {{ t('nav.orders').toLowerCase() }}</span>
                             <span v-if="plusOthers(item.by_currency, 'revenue')" class="text-[11px] text-text-tertiary">{{ plusOthers(item.by_currency, 'revenue') }}</span>
                         </div>
@@ -248,15 +249,15 @@ const thClass =
                         <span v-if="plusOthers(summary.outstanding_by_currency, 'amount')" class="text-text-tertiary">({{ plusOthers(summary.outstanding_by_currency, 'amount') }})</span>
                     </Link>
                 </div>
-                <div class="mt-4 w-full overflow-x-auto">
+                <TableViewport class="mt-4 w-full overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead>
                             <tr class="border-b border-border-subtle">
                                 <th :class="thClass">{{ t('payments.paymentStatus') }}</th>
-                                <th :class="[thClass, 'text-right']">{{ t('nav.orders') }}</th>
-                                <th :class="[thClass, 'text-right']">{{ t('common.total') }}</th>
-                                <th :class="[thClass, 'text-right']">{{ t('payments.amountPaid') }}</th>
-                                <th :class="[thClass, 'text-right']">{{ t('payments.balanceDue') }}</th>
+                                <th :class="[thClass, 'text-end']">{{ t('nav.orders') }}</th>
+                                <th :class="[thClass, 'text-end']">{{ t('common.total') }}</th>
+                                <th :class="[thClass, 'text-end']">{{ t('payments.amountPaid') }}</th>
+                                <th :class="[thClass, 'text-end']">{{ t('payments.balanceDue') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -268,17 +269,17 @@ const thClass =
                                 <td class="px-4 py-3">
                                     <Badge :variant="paymentStatusVariant(row.payment_status)" size="sm" dot>{{ t(`payments.status.${row.payment_status}`) }}</Badge>
                                 </td>
-                                <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ row.count }}</td>
-                                <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ formatCurrency(row.total) }}</td>
-                                <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ formatCurrency(row.amount_paid) }}</td>
-                                <td class="px-4 py-3 text-right font-medium tabular-nums text-text-primary">
+                                <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ row.count }}</td>
+                                <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ formatCurrency(row.total) }}</td>
+                                <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ formatCurrency(row.amount_paid) }}</td>
+                                <td class="px-4 py-3 text-end font-medium tabular-nums text-text-primary">
                                     {{ formatCurrency(row.balance_due) }}
                                     <span v-if="plusOthers(row.by_currency, 'balance_due')" class="block text-[11px] font-normal text-text-tertiary">{{ plusOthers(row.by_currency, 'balance_due') }}</span>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
-                </div>
+                </TableViewport>
             </Card>
         </section>
 
@@ -288,13 +289,13 @@ const thClass =
                 <div class="px-5 pt-5">
                     <CardHeader :title="t('reports.salesAnalysis.dailySalesTrend')" />
                 </div>
-                <div class="mt-4 w-full overflow-x-auto">
+                <TableViewport class="mt-4 w-full overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead>
                             <tr class="border-b border-border-subtle">
                                 <th :class="thClass">{{ t('common.date') }}</th>
-                                <th :class="[thClass, 'text-right']">{{ t('nav.orders') }}</th>
-                                <th :class="[thClass, 'text-right']">{{ t('reports.salesAnalysis.revenue') }}</th>
+                                <th :class="[thClass, 'text-end']">{{ t('nav.orders') }}</th>
+                                <th :class="[thClass, 'text-end']">{{ t('reports.salesAnalysis.revenue') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -304,15 +305,15 @@ const thClass =
                                 class="border-b border-border-subtle transition-colors last:border-b-0 hover:bg-surface-overlay"
                             >
                                 <td class="px-4 py-3 text-text-primary">{{ displayCalendarDate(day.date) }}</td>
-                                <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ day.orders }}</td>
-                                <td class="px-4 py-3 text-right font-medium tabular-nums text-status-success">
+                                <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ day.orders }}</td>
+                                <td class="px-4 py-3 text-end font-medium tabular-nums text-status-success">
                                     {{ formatCurrency(day.revenue) }}
                                     <span v-if="plusOthers(day.by_currency, 'revenue')" class="block text-[11px] font-normal text-text-tertiary">{{ plusOthers(day.by_currency, 'revenue') }}</span>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
-                </div>
+                </TableViewport>
             </Card>
         </section>
     </AppLayout>

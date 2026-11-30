@@ -12,6 +12,8 @@ use App\Http\Requests\ReturnOrder\UpdateReturnLinesRequest;
 use App\Models\Order\Order;
 use App\Models\Order\ReturnOrder;
 use App\Services\ReturnOrderService;
+use App\Support\PaymentVisibility;
+use App\Support\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -38,10 +40,9 @@ class ReturnOrderController extends Controller
             ->tap(fn ($q) => app(ReturnOrderService::class)->scopeForUser($q, $request->user()))
             ->when($request->input('search'), function ($query, $search) {
                 $query->where(function ($q) use ($search) {
-                    $q->where('return_number', 'like', "%{$search}%")
+                    Search::apply($q, ['return_number'], $search)
                         ->orWhereHas('order', function ($oq) use ($search) {
-                            $oq->where('order_number', 'like', "%{$search}%")
-                                ->orWhere('customer_name', 'like', "%{$search}%");
+                            Search::apply($oq, ['order_number', 'customer_name'], $search);
                         });
                 });
             })
@@ -54,6 +55,8 @@ class ReturnOrderController extends Controller
             ->latest()
             ->paginate(config('limits.pagination.default', 15))
             ->withQueryString();
+
+        PaymentVisibility::hideOnOrders($request->user(), $returns->getCollection()->pluck('order'));
 
         return Inertia::render('Returns/Index', [
             'pluginComponents' => plugin_slots('returns.index', ['header', 'footer']),
@@ -79,16 +82,22 @@ class ReturnOrderController extends Controller
         $order = Order::with(['items.product', 'items.variant'])
             ->forOrganization($organizationId)
             ->findOrFail($request->input('order_id'));
+        PaymentVisibility::hideOnOrders($request->user(), $order);
 
         $returns = app(ReturnOrderService::class);
         $returnedQuantities = $returns->returnedQuantities($order);
+        $shippedQuantities = $returns->shippedQuantities($order);
+        $paidNets = $returns->paidLineNets($order);
 
         return Inertia::render('Returns/Create', [
             'order' => $order,
             'returnedQuantities' => $returnedQuantities,
+            'returnableQuantities' => (object) $shippedQuantities->mapWithKeys(fn ($quantity, $id) => [$id => max(0, $quantity - (int) $returnedQuantities->get($id, 0))])->all(),
             // Per line, what the customer paid after line and order
             // discounts: the estimate matches the refund the service records.
-            'paidNets' => (object) $returns->paidLineNets($order),
+            'paidNets' => (object) $paidNets,
+            'refundedAmounts' => (object) $returns->refundedLineAmounts($order, $paidNets),
+            'refundableBalance' => $returns->remainingRefundBalance($order, $paidNets),
         ]);
     }
 
@@ -122,7 +131,7 @@ class ReturnOrderController extends Controller
             $returnOrder = $returns->create($request->user()->organization_id, $request->user(), $request->validated());
 
             return redirect()->route('returns.show', $returnOrder)
-                ->with('success', 'Return request created successfully.');
+                ->with('success', __('Return request created successfully.'));
         } catch (BusinessRuleException $e) {
             return redirect()->back()
                 ->withInput()
@@ -142,6 +151,7 @@ class ReturnOrderController extends Controller
         app(ReturnOrderService::class)->authorizeView($returnOrder, auth()->user());
 
         $returnOrder->load(['order.items.product', 'items.product', 'items.variant', 'items.orderItem', 'processor']);
+        PaymentVisibility::hideOnOrders(auth()->user(), $returnOrder->order);
 
         return Inertia::render('Returns/Show', [
             'pluginComponents' => plugin_slots('returns.show', ['header', 'actions', 'footer']),

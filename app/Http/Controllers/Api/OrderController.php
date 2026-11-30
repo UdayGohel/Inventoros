@@ -12,6 +12,7 @@ use App\Exceptions\DocumentEmailException;
 use App\Exceptions\InsufficientStockException;
 use App\Exceptions\InvalidOrderItemException;
 use App\Exceptions\InvalidStateException;
+use App\Http\Controllers\Api\Concerns\HandlesApiResponses;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Order\ApproveOrderRequest;
 use App\Http\Requests\Api\Order\RejectOrderRequest;
@@ -20,7 +21,9 @@ use App\Http\Resources\OrderResource;
 use App\Models\Order\Order;
 use App\Services\OrderInvoiceEmailService;
 use App\Services\OrderService;
+use App\Support\ListSortColumns;
 use App\Support\PaymentVisibility;
+use App\Support\Search;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,6 +37,8 @@ use Illuminate\Validation\ValidationException;
  */
 class OrderController extends Controller
 {
+    use HandlesApiResponses;
+
     public function __construct(
         protected OrderService $orderService,
     ) {}
@@ -60,11 +65,11 @@ class OrderController extends Controller
             ->when($request->input('warehouse_id'), function ($query, $warehouseId) {
                 $query->where('warehouse_id', $warehouseId);
             })
-            ->when($request->input('search'), function ($query, $search) {
+            // A string or number (JSON clients send numeric searches); an
+            // array (?search[]=a) is ignored rather than a 500.
+            ->when(is_string($request->input('search')) || is_int($request->input('search')) || is_float($request->input('search')) ? $request->input('search') : null, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
-                    $q->where('order_number', 'like', "%{$search}%")
-                        ->orWhere('customer_name', 'like', "%{$search}%")
-                        ->orWhere('customer_email', 'like', "%{$search}%");
+                    Search::apply($q, ['order_number', 'customer_name', 'customer_email', 'external_id', 'external_reference', 'metadata->channel_order_number', 'metadata->shopify->name'], $search);
                 });
             })
             ->when($request->input('status'), function ($query, $status) {
@@ -73,10 +78,10 @@ class OrderController extends Controller
             ->when($request->input('source'), function ($query, $source) {
                 $query->bySource($source);
             })
-            ->when($request->input('date_from'), function ($query, $dateFrom) {
+            ->when($this->dateFilter($request->input('date_from')), function ($query, $dateFrom) {
                 $query->where('order_date', '>=', $dateFrom);
             })
-            ->when($request->input('date_to'), function ($query, $dateTo) {
+            ->when($this->dateFilter($request->input('date_to')), function ($query, $dateTo) {
                 $query->where('order_date', '<=', $dateTo);
             })
             // Only for callers who may see payments; otherwise ignored.
@@ -87,12 +92,12 @@ class OrderController extends Controller
             );
 
         // Sorting (allowlist to prevent SQL injection)
-        $allowedSortColumns = ['created_at', 'updated_at', 'order_number', 'customer_name', 'total', 'status', 'order_date'];
+        $allowedSortColumns = ListSortColumns::ORDERS;
         $sortBy = in_array($request->input('sort_by'), $allowedSortColumns) ? $request->input('sort_by') : 'created_at';
-        $sortDir = ($request->input('sort_dir') === 'asc') ? 'asc' : 'desc';
+        $sortDir = strtolower((string) $request->input('sort_dir')) === 'asc' ? 'asc' : 'desc';
         $query->orderBy($sortBy, $sortDir);
 
-        $perPage = min($request->input('per_page', 15), 100);
+        $perPage = $this->perPage($request);
         $orders = $query->paginate($perPage);
 
         return OrderResource::collection($orders);
@@ -118,12 +123,16 @@ class OrderController extends Controller
             'order_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string'],
             'metadata' => ['nullable', 'array'],
-            'items' => ['required', 'array', 'min:1'],
+            'items' => ['required', 'array', 'min:1', 'max:500'],
             'items.*.product_id' => ['required', 'integer', Rule::exists('products', 'id')->where('organization_id', $organizationId)],
             'items.*.product_variant_id' => ['nullable', 'integer', Rule::exists('product_variants', 'id')->where('organization_id', $organizationId)],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.unit_price' => ['nullable', 'numeric', 'decimal:0,2', 'min:0'],
+            // Tax amount for a line without a rate (kept as sent).
             'items.*.tax' => ['nullable', 'numeric', 'decimal:0,2', 'min:0'],
+            // Tax rate in percent: the server computes the line's tax from it
+            // (after discounts) and ignores items.*.tax for that line.
+            'items.*.tax_rate' => ['nullable', 'numeric', 'decimal:0,3', 'min:0', 'max:100'],
             'items.*.discount_type' => ['nullable', Rule::in(DiscountType::values())],
             'items.*.discount_value' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999'],
             'discount_type' => ['nullable', Rule::in(DiscountType::values())],
@@ -146,6 +155,12 @@ class OrderController extends Controller
         } catch (InsufficientStockException|InvalidOrderItemException $e) {
             // Preserve the API's 422 contract: stock/variant problems surface as
             // an `items` validation error rather than a generic 500.
+            throw ValidationException::withMessages(['items' => [$e->getMessage()]]);
+        } catch (InvalidStateException $e) {
+            // The order can't start in the requested status (an order on
+            // backorder or waiting for approval cannot be created shipped).
+            throw ValidationException::withMessages(['status' => [$e->getMessage()]]);
+        } catch (BusinessRuleException $e) {
             throw ValidationException::withMessages(['items' => [$e->getMessage()]]);
         }
 
@@ -215,16 +230,19 @@ class OrderController extends Controller
             && $validated['status'] === 'cancelled'
             && $order->status !== OrderStatus::CANCELLED;
 
-        // A cancelled order's stock was already restored on cancel; reactivating
-        // it would oversell (a live order with its inventory handed back).
-        // Cancellation is terminal — create a new order instead.
-        if ($order->status === OrderStatus::CANCELLED
-            && isset($validated['status'])
-            && $validated['status'] !== 'cancelled') {
-            return response()->json([
-                'message' => 'A cancelled order cannot be reactivated. Create a new order instead.',
-                'error' => 'invalid_state_transition',
-            ], 422);
+        // Status only moves forward (see Order::statusTransitionError()): a
+        // cancelled order's stock was already restored, and a shipped or
+        // delivered order's goods have left, so neither can be moved back.
+        // Cancelling is checked below and by OrderService::cancel().
+        if (isset($validated['status']) && ! $cancelTransition) {
+            $transitionError = $order->transitionErrorTo($validated['status']);
+
+            if ($transitionError !== null) {
+                return response()->json([
+                    'message' => $transitionError,
+                    'error' => 'invalid_state_transition',
+                ], 422);
+            }
         }
 
         // An order waiting for approval cannot ship or be delivered yet.
@@ -262,23 +280,36 @@ class OrderController extends Controller
             unset($validated['status']);
         }
 
-        if ($discountChanged) {
-            $order = $this->orderService->changeOrderDiscount($order, $discountType, $discountValue);
-        }
+        // One transaction: a refused cancel (goods already shipped) must not
+        // leave the discount or field changes from the same request saved.
+        try {
+            $order = DB::transaction(function () use ($order, $validated, $discountChanged, $discountType, $discountValue, $cancelTransition) {
+                if ($discountChanged) {
+                    $order = $this->orderService->changeOrderDiscount($order, $discountType, $discountValue);
+                }
 
-        if ($validated !== []) {
-            $order->update($validated);
-        }
+                if ($validated !== []) {
+                    // The model's transition backstop (a concurrent status
+                    // change) throws InvalidStateException.
+                    $order->update($validated);
+                }
 
-        if ($cancelTransition) {
-            try {
-                $order = $this->orderService->cancel($order);
-            } catch (BusinessRuleException $e) {
-                return response()->json([
-                    'message' => $e->getMessage(),
-                    'error' => 'invalid_state_transition',
-                ], 422);
-            }
+                if ($cancelTransition) {
+                    $order = $this->orderService->cancel($order);
+                }
+
+                return $order;
+            });
+        } catch (InvalidStateException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'error' => $e->errorCode,
+            ], 422);
+        } catch (BusinessRuleException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'error' => 'invalid_state_transition',
+            ], 422);
         }
 
         $order->load('items');
@@ -366,6 +397,27 @@ class OrderController extends Controller
     }
 
     /**
+     * Correct an order marked shipped by mistake back to processing.
+     *
+     * Admins only. Refused (422 `invalid_state_transition`) unless the order
+     * is shipped, none of its shipments has left the warehouse and it has no
+     * returns. Clears `shipped_at`; stock is untouched.
+     */
+    public function revertShipment(Request $request, Order $order): JsonResponse
+    {
+        try {
+            $order = $this->orderService->revertMistakenShipment($order, $request->user());
+        } catch (InvalidStateException $e) {
+            return response()->json(['message' => $e->getMessage(), 'error' => $e->errorCode], 422);
+        }
+
+        return response()->json([
+            'message' => 'Order moved back to processing',
+            'data' => new OrderResource($order->load('items')),
+        ]);
+    }
+
+    /**
      * Email the order's invoice to the customer.
      *
      * Queues an email with the invoice PDF attached to the customer (or `to`,
@@ -393,5 +445,20 @@ class OrderController extends Controller
             'message' => 'Invoice emailed',
             'data' => new OrderResource($order),
         ]);
+    }
+
+    /**
+     * A Y-m-d date filter value, or null when it is missing or not a date,
+     * so a malformed filter is ignored instead of reaching the database.
+     */
+    private function dateFilter(mixed $value): ?string
+    {
+        if (! is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
+            return null;
+        }
+
+        [$year, $month, $day] = array_map('intval', explode('-', $value));
+
+        return checkdate($month, $day, $year) ? $value : null;
     }
 }

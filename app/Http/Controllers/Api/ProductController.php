@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\HandlesApiResponses;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Product\StoreProductRequest;
 use App\Http\Requests\Api\Product\UpdateProductRequest;
 use App\Http\Resources\ProductResource;
 use App\Models\Inventory\Product;
 use App\Services\ProductService;
+use App\Services\StockReservationService;
+use App\Support\ListSortColumns;
 use App\Support\ProductSearch;
+use App\Support\Search;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +25,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  */
 class ProductController extends Controller
 {
+    use HandlesApiResponses;
+
     public function __construct(protected ProductService $productService) {}
 
     /**
@@ -48,9 +54,7 @@ class ProductController extends Controller
             })
             ->when($request->input('search'), function ($query, $search) {
                 $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('sku', 'like', "%{$search}%")
-                        ->orWhere('barcode', 'like', "%{$search}%");
+                    Search::apply($q, ['name', 'sku', 'barcode'], $search);
 
                     ProductSearch::applyPluginFilter($q, (string) $search);
                 });
@@ -69,13 +73,16 @@ class ProductController extends Controller
             });
 
         // Sorting (allowlist to prevent SQL injection)
-        $allowedSortColumns = ['created_at', 'updated_at', 'name', 'sku', 'price', 'stock', 'status', 'is_active'];
+        $allowedSortColumns = ListSortColumns::PRODUCTS;
         $sortBy = in_array($request->input('sort_by'), $allowedSortColumns) ? $request->input('sort_by') : 'created_at';
-        $sortDir = ($request->input('sort_dir') === 'asc') ? 'asc' : 'desc';
+        $sortDir = strtolower((string) $request->input('sort_dir')) === 'asc' ? 'asc' : 'desc';
         $query->orderBy($sortBy, $sortDir);
 
-        $perPage = min($request->input('per_page', 15), 100);
+        $perPage = $this->perPage($request);
         $products = $query->paginate($perPage);
+
+        // reserved_stock / available_stock for the page in one query.
+        app(StockReservationService::class)->preloadReserved($products->getCollection());
 
         return ProductResource::collection($products);
     }

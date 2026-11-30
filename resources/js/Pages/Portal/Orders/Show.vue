@@ -1,4 +1,5 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import PortalLayout from '@/Layouts/PortalLayout.vue';
 import PortalStatusBadge from '@/Components/Portal/PortalStatusBadge.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
@@ -9,7 +10,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Badge from '@/Components/ui/Badge.vue';
-import { ArrowLeft, CheckCircle2, Circle, ExternalLink, FileDown, RotateCcw, Truck } from 'lucide-vue-next';
+import { ArrowLeft, CheckCircle2, Circle, ExternalLink, FileDown, RotateCcw, Truck } from '@lucide/vue';
 
 const props = defineProps({
     order: { type: Object, required: true },
@@ -49,7 +50,7 @@ const progress = computed(() => [
     { key: 'delivered', label: t('portal.order.delivered'), date: props.order.delivered_at, done: props.order.status === 'delivered' || !!props.order.delivered_at },
 ]);
 
-const thClass = 'px-3 sm:px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary';
+const thClass = 'px-3 sm:px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary';
 </script>
 
 <template>
@@ -93,19 +94,19 @@ const thClass = 'px-3 sm:px-4 py-2.5 text-left text-xs font-medium tracking-tigh
                 <Card :padded="false">
                     <div class="px-5 pt-5"><h2 class="text-sm font-semibold text-text-primary">{{ t('portal.order.lines') }}</h2></div>
                     <div class="p-5">
-                        <div class="w-full overflow-x-auto rounded-lg border border-border-subtle">
-                            <table class="min-w-full text-sm">
+                        <TableViewport class="w-full overflow-x-auto rounded-lg border border-border-subtle">
+                            <table class="w-full min-w-[32rem] text-sm">
                                 <thead>
                                     <tr class="border-b border-border-subtle">
                                         <th :class="thClass">{{ t('portal.order.product') }}</th>
-                                        <th :class="[thClass, 'text-right']">{{ t('portal.order.quantity') }}</th>
-                                        <th :class="[thClass, 'hidden text-right sm:table-cell']">{{ t('portal.order.unitPrice') }}</th>
-                                        <th :class="[thClass, 'text-right']">{{ t('portal.order.lineTotal') }}</th>
+                                        <th :class="[thClass, 'text-end']">{{ t('portal.order.quantity') }}</th>
+                                        <th :class="[thClass, 'hidden text-end sm:table-cell']">{{ t('portal.order.unitPrice') }}</th>
+                                        <th :class="[thClass, 'text-end']">{{ t('portal.order.lineTotal') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <tr v-for="item in order.items" :key="item.id" class="border-b border-border-subtle last:border-b-0">
-                                        <td class="px-3 py-3 sm:px-4">
+                                        <td class="cell-wrap px-3 py-3 sm:px-4">
                                             <div class="font-medium text-text-primary">{{ item.product_name }}</div>
                                             <div v-if="item.variant_title" class="text-xs text-text-secondary">{{ item.variant_title }}</div>
                                             <div class="text-xs tabular-nums text-text-secondary sm:hidden">{{ t('portal.order.unitPrice') }}: <span class="whitespace-nowrap">{{ money(item.unit_price) }}</span></div>
@@ -115,15 +116,15 @@ const thClass = 'px-3 sm:px-4 py-2.5 text-left text-xs font-medium tracking-tigh
                                                 <span v-if="item.returned_quantity > 0"> · {{ t('portal.order.returned', { count: item.returned_quantity }) }}</span>
                                             </div>
                                         </td>
-                                        <td class="px-3 py-3 sm:px-4 text-right tabular-nums text-text-secondary">{{ item.quantity }}</td>
-                                        <td class="hidden px-3 py-3 sm:px-4 text-right tabular-nums text-text-secondary sm:table-cell">{{ money(item.unit_price) }}</td>
-                                        <td class="whitespace-nowrap px-3 py-3 sm:px-4 text-right font-medium tabular-nums text-text-primary">{{ money(item.total) }}</td>
+                                        <td class="px-3 py-3 sm:px-4 text-end tabular-nums text-text-secondary">{{ item.quantity }}</td>
+                                        <td class="hidden px-3 py-3 sm:px-4 text-end tabular-nums text-text-secondary sm:table-cell">{{ money(item.unit_price) }}</td>
+                                        <td class="whitespace-nowrap px-3 py-3 sm:px-4 text-end font-medium tabular-nums text-text-primary">{{ money(item.total) }}</td>
                                     </tr>
                                 </tbody>
                             </table>
-                        </div>
+                        </TableViewport>
 
-                        <dl class="ml-auto mt-4 w-full max-w-xs space-y-1.5 text-sm">
+                        <dl class="ms-auto mt-4 w-full max-w-xs space-y-1.5 text-sm">
                             <div class="flex justify-between text-text-secondary">
                                 <dt>{{ t('portal.order.subtotal') }}</dt>
                                 <dd class="tabular-nums">{{ money(order.subtotal) }}</dd>
@@ -191,7 +192,7 @@ const thClass = 'px-3 sm:px-4 py-2.5 text-left text-xs font-medium tracking-tigh
                                     </a>
                                 </div>
                             </div>
-                            <ul v-if="shipment.items.length" class="ml-6 space-y-0.5 text-xs text-text-secondary">
+                            <ul v-if="shipment.items.length" class="ms-6 space-y-0.5 text-xs text-text-secondary">
                                 <li v-for="(line, lineIndex) in shipment.items" :key="lineIndex">
                                     {{ line.quantity }} x {{ line.product_name }}<template v-if="line.variant_title"> ({{ line.variant_title }})</template> <span class="text-text-tertiary">({{ line.sku }})</span>
                                 </li>

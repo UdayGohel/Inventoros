@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\GraphQL\Mutations\ApproveReturnOrderMutation;
 use App\GraphQL\Mutations\CompleteStockTransferMutation;
+use App\GraphQL\Mutations\TransitionStockTransferMutation;
 use App\GraphQL\Mutations\CreateCustomerMutation;
 use App\GraphQL\Mutations\CreateOrderMutation;
 use App\GraphQL\Mutations\CreateProductMutation;
@@ -130,6 +131,10 @@ return [
     // Used when the route is used without specifying a schema
     'default_schema' => 'default',
 
+    // Charge one operation to each rate/complexity budget. The package's
+    // default permits arbitrary batches behind a single route-limiter hit.
+    'batching' => ['enable' => false],
+
     'schemas' => [
         'default' => [
             'query' => [
@@ -174,6 +179,7 @@ return [
                 'receiveReturnOrder' => ReceiveReturnOrderMutation::class,
                 'createStockTransfer' => CreateStockTransferMutation::class,
                 'completeStockTransfer' => CompleteStockTransferMutation::class,
+                'transitionStockTransfer' => TransitionStockTransferMutation::class,
                 'createPurchaseOrder' => CreatePurchaseOrderMutation::class,
                 'updatePurchaseOrder' => UpdatePurchaseOrderMutation::class,
                 'receivePurchaseOrder' => ReceivePurchaseOrderMutation::class,
@@ -258,6 +264,9 @@ return [
         'query_max_complexity' => 200,
         'query_max_depth' => 10,
         'disable_introspection' => env('APP_ENV') === 'production',
+        // Most root fields (aliased writes) one mutation operation may carry;
+        // each HTTP request counts once against the API rate limiter.
+        'mutation_max_root_fields' => (int) env('GRAPHQL_MUTATION_MAX_ROOT_FIELDS', 10),
     ],
 
     /*
@@ -337,6 +346,11 @@ return [
         // AutomaticPersistedQueriesMiddleware listed even if APQ is disabled, as the
         // temporary parsed request data is also used by the GraphQLUploadMiddleware
         \Rebing\GraphQL\Support\ExecutionMiddleware\AutomaticPersistedQueriesMiddleware::class,
+        // GET is enabled for the default schema, so reject mutations sent over
+        // GET (they would leak arguments into URLs and logs). Must follow APQ.
+        \Rebing\GraphQL\Support\ExecutionMiddleware\ReadOnlyOperationMiddleware::class,
+        \App\GraphQL\Middleware\EnforceListResourceLimits::class,
+        \App\GraphQL\Middleware\EnforceMutationRootFieldLimit::class,
         \Rebing\GraphQL\Support\ExecutionMiddleware\AddAuthUserContextValueMiddleware::class,
     ],
 ];

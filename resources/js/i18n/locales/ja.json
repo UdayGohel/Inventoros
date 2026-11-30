@@ -1,4 +1,85 @@
 {
+  "receivingDestination": {
+    "label": "入庫先の棚",
+    "existing": "既存の入庫先を使用",
+    "hint": "変更は今回の入庫にのみ適用されます。",
+    "empty": "利用可能な入庫先の棚がありません。"
+  },
+  "fulfillment": {
+    "pickList": "ピッキングリスト",
+    "packingSlip": "納品書"
+  },
+  "auditPaging": {
+    "perPage": "ページあたりの行数",
+    "search": "商品・SKU・バーコードで検索",
+    "all": "すべての行",
+    "pending": "未カウント",
+    "counted": "カウント済み",
+    "variance": "差異あり",
+    "review": "確認が必要",
+    "results": "{total} 件中 {from}-{to}",
+    "ambiguous": "複数の棚卸行が一致します。保管場所を選択するか、該当する行に数量を入力してください。"
+  },
+  "auditReview": {
+    "required": "差異の承認を必須にする",
+    "hint": "棚卸を完了する前に差異の確認が必要です。",
+    "pending": "確認待ち",
+    "approved": "承認済み",
+    "recount_requested": "再カウント依頼済み",
+    "not_required": "確認不要",
+    "approve": "カウントを承認",
+    "requestRecount": "再カウントを依頼",
+    "notes": "確認メモ",
+    "remaining": "確認または再カウントが必要: {count}。",
+    "errors": {
+      "state": "現在の状態ではこのカウントを確認できません。",
+      "stale": "カウントが変更されました。更新して最新の値を確認してください。",
+      "decided": "このカウントは確認済みです。",
+      "self": "別の管理者があなたのカウントを承認する必要があります。",
+      "failed": "確認を保存できませんでした。更新して再試行してください。"
+    }
+  },
+  "stockReset": {
+    "title": "在庫をゼロにリセット",
+    "hint": "組織全体の在庫を無効・削除済み商品も含めてゼロにします。商品、注文、履歴は保持されます。利用可能なシリアルは償却され、ロット残高はゼロになります。",
+    "products": "在庫のある商品",
+    "variants": "在庫のあるバリエーション",
+    "locations": "保管場所の残高",
+    "serials": "利用可能なシリアル",
+    "batches": "ロット残高",
+    "blocked": "リセット前に移動、棚卸、製造を完了またはキャンセルし、予約を解除してください。",
+    "reason": "理由",
+    "password": "現在のパスワード",
+    "confirm": "確認のため {phrase} と入力",
+    "writtenOff": "償却済み",
+    "refresh": "プレビューを更新",
+    "pending": "待機中",
+    "running": "在庫をリセット中",
+    "completed": "在庫リセット完了",
+    "failed": "在庫リセット失敗",
+    "viewRun": "現在の処理を表示",
+    "runId": "処理番号",
+    "queuedHint": "在庫リセットは待機中です。このページは自動的に更新されます。",
+    "countsHint": "承認したプレビューの対象レコードです。",
+    "completedHint": "在庫をゼロにリセットしました。商品台帳と取引履歴は保持されました。",
+    "failedHint": "処理が完了しませんでした。新しいプレビューを確認してから再試行してください。",
+    "limitHint": "対象在庫レコードの上限は {limit} 件です。大規模な保守ではサーバー管理者が上限を調整できます。",
+    "integrityHint": "在庫レコードの組織の所有関係に不整合があります。リセット前に修正してください。",
+    "reservedSerials": "予約済みシリアル番号",
+    "errors": {
+      "changed": "プレビュー後に在庫が変わりました。新しいプレビューを確認してください。",
+      "pending": "別のリセットが待機中または実行中です。",
+      "expired": "プレビューは期限切れか使用済みです。新しいプレビューを確認してください。",
+      "limit": "このリセットは設定されたレコード上限を超えています。",
+      "blocked": "リセット前に移動、棚卸、製造を完了またはキャンセルし、予約を解除してください。",
+      "integrity": "在庫レコードの組織の所有関係に不整合があります。リセット前に修正してください。",
+      "failed": "処理が完了しませんでした。新しいプレビューを確認してから再試行してください。"
+    }
+  },
+  "inventoryCleanup": {
+    "perPage": "ページあたりの商品数",
+    "selectionHint": "ページを切り替えても選択は維持されます。"
+  },
   "auditLabels": {
     "notCounted": "未カウント",
     "never": "なし"
@@ -32,6 +113,13 @@
     "showing": "{total}件中 {from}〜{to}件を表示"
   },
   "stockAudits": {
+    "history": {
+      "title": "棚卸カウント履歴",
+      "hint": "保存した各カウントが保持されます。履歴を有効にする前のカウントは、最後の値のみ確認できます。",
+      "snapshot": "以前の最終カウント",
+      "view": "カウント履歴を表示",
+      "empty": "保存されたカウントはありません。"
+    },
     "completeConfirm": "この棚卸を完了しますか？差異があるものには在庫調整が作成されます。",
     "completeUncountedConfirm": "{total}件中{uncounted}件が未カウントです。それでも棚卸を完了しますか？未カウントの品目は現在の在庫のままで、カウント済みの品目だけが調整されます。",
     "backToList": "一覧に戻る",
@@ -128,9 +216,37 @@
       "deleteConfirm": "この棚卸しを削除してもよろしいですか？この操作は元に戻せません。",
       "updateCountFailed": "カウントの更新に失敗しました",
       "saveCountError": "カウントの保存中にエラーが発生しました"
+    },
+    "drafts": {
+      "title": "棚卸しの下書き（{count}）",
+      "hint": "下書きは送信または破棄するまでこのタブに保存されます。オフライン中はタブを開いたままにしてください。",
+      "offline": "オフラインです。ここで数量を入力し、接続後に送信してください。",
+      "savedLocally": "サーバーによる確認が取れていません。下書きはこのタブに保存されています。",
+      "serverRejected": "サーバーがこの数量を受け付けませんでした。下書きは保持されています。更新して権限と棚卸しの状態を確認してから再試行してください。",
+      "storageUnavailable": "このブラウザーでは更新後に下書きを保持できません。送信するまでページを開いたままにしてください。",
+      "send": "保存した数量を送信",
+      "discardAll": "すべての下書きを破棄",
+      "discard": "下書きを破棄",
+      "discardConfirm": "この未送信の数量を破棄しますか？",
+      "discardAllConfirm": "この棚卸しの未送信の数量をすべて破棄しますか？",
+      "review": "下書きを確認",
+      "localCount": "下書き：{count}",
+      "conflict": "この数量はサーバーで変更されました。下書きを保存する前に現在の数量を確認してください。",
+      "latest": "現在の保存済み数量：{count}。メモ：{notes}",
+      "reviewConfirm": "保存済み数量は{count}です。メモ：{notes}。確認したうえで、この下書きに置き換えますか？",
+      "reviewLatest": "保存済みの数量を確認しました",
+      "invalidCount": "0～2147483647の整数を入力し、メモは500文字未満にしてください。",
+      "completeHint": "棚卸しを完了する前にすべての下書きを送信または破棄してください。",
+      "keepDraft": "閉じて下書きを保持",
+      "queuedScans": "スキャン待機数：{count}"
     }
   },
   "common": {
+    "sortBy": "並べ替え",
+    "sortDirection": "順序",
+    "ascending": "昇順",
+    "descending": "降順",
+    "pagination": "ページ送り",
     "save": "保存",
     "saveChanges": "変更を保存",
     "saving": "保存中...",
@@ -213,7 +329,13 @@
     "add": "追加",
     "export": "エクスポート",
     "new": "新規",
-    "editWithName": "編集: {name}"
+    "editWithName": "編集: {name}",
+    "filters": "フィルター",
+    "expandTable": "テーブルを全画面表示",
+    "selectAll": "すべて選択",
+    "moveUp": "上に移動",
+    "moveDown": "下に移動",
+    "close": "閉じる"
   },
   "nav": {
     "dashboard": "ダッシュボード",
@@ -237,6 +359,7 @@
     "webhooks": "Webhook",
     "warehouses": "倉庫",
     "workOrders": "作業指示",
+    "reservations": "引当",
     "account": "アカウント",
     "profile": "プロフィール",
     "logOut": "ログアウト",
@@ -271,7 +394,11 @@
       "navigate": "移動",
       "open": "開く",
       "close": "閉じる"
-    }
+    },
+    "sectionSwitcher": "セクション",
+    "accountMenu": "アカウントメニュー",
+    "collapseSidebar": "サイドバーを折りたたむ",
+    "expandSidebar": "サイドバーを展開"
   },
   "dashboard": {
     "atSellingPrice": "販売価格ベース",
@@ -345,9 +472,37 @@
       "title": "ダッシュボードをカスタマイズ",
       "help": "ウィジェットを切り替えて、ダッシュボードでの表示・非表示を設定します。",
       "savePreferences": "設定を保存"
+    },
+    "design": {
+      "overview": "ワークスペース概要",
+      "replenishment": "在庫補充",
+      "reviewStock": "在庫を確認",
+      "minimum": "最低在庫",
+      "stockLevel": "現在庫 {stock}、最低在庫 {minimum}",
+      "shortfall": "最低在庫まで {count} 不足",
+      "financialWatch": "財務状況",
+      "share": "構成比",
+      "allOutstanding": "未収金合計",
+      "monthToDate": "今月累計",
+      "atCost": "原価ベース",
+      "reviewSystem": "システムを確認",
+      "saveError": "設定を保存できませんでした。再度お試しください。",
+      "shortfallHelp": "不足数は最低在庫との差です。購入前に仕入先と発注設定を確認してください。",
+      "viewProduct": "製品を表示",
+      "stockMovement": "在庫の動き",
+      "last30Days": "過去30日間",
+      "unitsIn": "入庫",
+      "unitsOut": "出庫",
+      "movementSummary": "過去30日間の入庫 {in} 個、出庫 {out} 個",
+      "noMovement": "過去30日間に在庫の動きはありません。",
+      "vsLastMonth": "先月の同じ期間比 {change}"
     }
   },
   "products": {
+    "kit": {
+      "canMake": "{count} 個作成可能",
+      "notSellable": "販売できません"
+    },
     "title": "在庫",
     "addProduct": "商品を追加",
     "searchProducts": "商品を検索",
@@ -401,6 +556,7 @@
       "title": "商品を編集",
       "backToInventory": "在庫に戻る",
       "updateProduct": "商品を更新",
+      "saveAndView": "保存して表示",
       "stockReadOnlyHint": "在庫は在庫調整によって変更されるため、すべての変更が記録されます。",
       "adjustStockLink": "在庫を調整",
       "variantStockReadOnlyHint": "保存済みバリエーションの在庫は在庫調整で変更してください。"
@@ -435,6 +591,10 @@
       "variantCount": "{count}件のバリエーション",
       "variantStockTracked": "在庫はバリエーションごとに管理されています。バリエーション在庫合計",
       "stockInfo": "在庫情報",
+      "reservedStock": "引当済み",
+      "availableStock": "引当可能",
+      "reservationsHint": "引当済みの数量は約束済みのため、他の誰も販売、移動、廃棄できません。",
+      "viewReservations": "引当を表示",
       "currentStock": "現在の在庫",
       "minStock": "最小在庫",
       "maxStock": "最大在庫",
@@ -509,6 +669,10 @@
       "reorderPointHint": "自動発注のきっかけとなる在庫数",
       "reorderQuantity": "発注数量",
       "reorderQuantityHint": "在庫が発注点に達したときに発注する数量",
+      "allowBackorder": "入荷待ち注文を許可",
+      "allowBackorderHint": "在庫切れのときもこの商品の注文を受け付け、在庫が入荷したら引き当てます。",
+      "releaseDate": "発売日",
+      "releaseDateHint": "まだ発売されていない商品に設定します。この日までは、バックオーダーが有効な場合に在庫なしで注文でき、この商品を含む注文は出荷できません。",
       "leaveEmptyToDisable": "空欄の場合は無効",
       "inventoryTracking": "在庫追跡",
       "inventoryTrackingHint": "この商品の個々の単位を追跡する方法を選択してください。",
@@ -537,6 +701,7 @@
     }
   },
   "orders": {
+    "channelOrderNumber": "販売チャネルの注文番号",
     "itemsCol": "明細",
     "sources": {
       "manual": "手動",
@@ -608,6 +773,7 @@
       "addAtLeastOneProduct": "注文に商品を1つ以上追加してください。"
     },
     "show": {
+      "kitContains": "内容",
       "orderNumber": "注文 #{number}",
       "createdOn": "{date}に作成",
       "editOrder": "注文を編集",
@@ -703,6 +869,7 @@
       "addItems": "商品を追加",
       "selectProduct": "商品を選択",
       "unitCost": "単価",
+      "netCostHint": "単価は税抜きです。新しい明細には商品の税率が入ります。",
       "supplierSku": "仕入先SKU",
       "orderItems": "発注商品（{count}件）",
       "createPo": "発注を作成",
@@ -724,6 +891,9 @@
       "ordered": "発注数",
       "received": "入荷数",
       "sendToSupplier": "仕入先に送信",
+      "markSent": "送信済みにする",
+      "confirmMarkSent": "仕入先にメールを送らずに {number} を送信済みにしますか？仕入先のウェブサイトなど、別の方法で発注した場合に使います。",
+      "markSentHint": "別の方法で発注しましたか？送信済みにすると入荷処理を始められます。",
       "editPo": "発注を編集",
       "cancelOrder": "発注をキャンセル",
       "deleteOrder": "発注を削除",
@@ -736,6 +906,8 @@
       "cannotUndo": "この操作は元に戻せません。"
     },
     "receive": {
+      "fillAll": "残りの数量をすべて入力",
+      "fillRemaining": "残りの数量を入力",
       "title": "商品入荷 - {poNumber}",
       "orderTotal": "発注合計: {total}",
       "itemsToReceive": "入荷する商品",
@@ -780,7 +952,19 @@
     "source": "ソース",
     "sourceLink": "仕入先の紐付け",
     "sourcePurchaseOrder": "発注 {number}",
-    "recordedBy": "記録者"
+    "recordedBy": "記録者",
+    "costCurrency": "原価の通貨",
+    "supplierCurrencyDiffers": "この仕入先は現在 {currency} で請求しています。",
+    "approximately": "≈ {amount}",
+    "rateOf": "{date} のレート",
+    "staleRateOf": "{date} の古いレート",
+    "fallbackRateOf": "{date} の代替レート",
+    "noRate": "{currency} のレートが保存されていません",
+    "rateTitle": "1 {from} = {rate} {to}",
+    "currencyNotRecorded": "通貨は記録されていません",
+    "supplierCharged": "仕入先の価格: {amount}",
+    "convertedNote": "≈ の付いた金額は、組織に保存された為替レートで {currency} に換算した参考値です。",
+    "convertedHistoryNote": "≈ の付いた金額は、各原価が記録された日に保存されたレートで {currency} に換算しています。"
   },
   "quickReorder": {
     "createPo": "発注を作成",
@@ -790,7 +974,10 @@
     "suggestedQty": "推奨数量",
     "noSupplier": "仕入先なし",
     "addSupplier": "仕入先を追加",
-    "hint": "優先仕入先ごとに下書き発注を1件作成します。仕入先のない商品はスキップされます。"
+    "hint": "優先仕入先ごとに下書き発注を1件作成します。仕入先のない商品はスキップされます。",
+    "chooseVariants": "バリエーションを選択",
+    "variantHint": "この商品の補充には、発注書でバリエーションのSKUを選択してください。",
+    "createFailed": "発注書の下書きを作成できませんでした。もう一度お試しください。"
   },
   "suppliers": {
     "title": "仕入先",
@@ -1398,6 +1585,7 @@
       "download": "ダウンロード",
       "availableUntil": "{date} までダウンロード可能",
       "statuses": {
+        "prepared": "準備済み",
         "pending": "保留中",
         "processing": "処理中",
         "completed": "完了",
@@ -1434,7 +1622,9 @@
       "normal": "通常",
       "high": "高",
       "urgent": "緊急"
-    }
+    },
+    "loadFailed": "通知を読み込めませんでした。もう一度お試しください。",
+    "actionFailed": "通知を更新できませんでした。もう一度お試しください。"
   },
   "plugins": {
     "title": "プラグイン",
@@ -1495,6 +1685,9 @@
   "settings": {
     "title": "設定",
     "organization": {
+      "logoTitle": "会社のロゴ",
+      "logoHint": "PNG、JPEG、WebP。最大2 MB、2048 × 2048ピクセル。",
+      "logoRemove": "ロゴを削除",
       "title": "組織設定",
       "generalInfo": "一般情報",
       "regionalSettings": "地域設定",
@@ -1737,6 +1930,10 @@
         "customRolesSelected": "{count}件のカスタムロールを選択中 | {count}件のカスタムロールを選択中"
       },
       "show": {
+        "effectivePermissions": "有効な権限",
+        "effectivePermissionsHint": "この組織でのロールの権限です。倉庫へのアクセスとレコードの制限は引き続き適用されます。",
+        "allowed": "許可あり",
+        "notGranted": "許可なし",
         "title": "ユーザー詳細",
         "editUser": "ユーザーを編集",
         "backToUsers": "ユーザーに戻る",
@@ -1755,7 +1952,8 @@
         "deleteUser": "ユーザーを削除",
         "confirmDelete": "{name}を削除してもよろしいですか？",
         "cannotUndo": "この操作は元に戻せません。",
-        "titleWithName": "ユーザー: {name}"
+        "titleWithName": "ユーザー: {name}",
+        "ownAccountHint": "自分のアカウントは削除できません。"
       },
       "subtitle": "組織のユーザーを管理し、ロールと権限を割り当てます。",
       "noUsersTitle": "ユーザーが見つかりません。",
@@ -1855,6 +2053,7 @@
         "payment_voided": "入金を取消",
         "invoice_emailed": "請求書をメール送信",
         "emailed": "メール送信",
+        "marked_sent": "送信済みに変更",
         "auto_reorder": "自動再発注",
         "quick_reorder": "クイック再発注",
         "return_lines_updated": "返品明細を更新",
@@ -2090,6 +2289,10 @@
           "label": "発注を承認",
           "description": "送信前に承認が必要な発注を承認または却下できます"
         },
+        "override_purchase_order_exchange_rate": {
+          "label": "発注書の為替レートの上書き",
+          "description": "発注書の為替レートを手動で入力したり、古いレートを承認したりできます"
+        },
         "view_orders": {
           "label": "注文を表示",
           "description": "注文を表示できます"
@@ -2129,6 +2332,10 @@
         "manage_organization": {
           "label": "組織を管理",
           "description": "組織の詳細を管理できます"
+        },
+        "manage_exchange_rates": {
+          "label": "為替レートの管理",
+          "description": "レート提供元の選択、レートの同期、手動レートの入力ができます"
         },
         "view_plugins": {
           "label": "プラグインを表示",
@@ -2382,10 +2589,13 @@
     "server": {
       "alreadyInstalled": "Inventoros はすでにインストールされています。",
       "connectionSuccessful": "データベースに接続しました。",
-      "connectionFailed": "データベースへの接続に失敗しました: {error}",
+      "connectionFailed": "データベースへの接続に失敗しました。ホスト、ポート、データベース名、ユーザー、パスワードを確認してください。",
       "databaseInstalled": "データベースをインストールしました。",
       "unfinishedInstall": "データベースには、完了しなかった以前のインストールのものと思われるテーブルがすでにあり、その上へのインストールに失敗しました: {error}",
-      "adminCreated": "管理者アカウントを作成しました。"
+      "adminCreated": "管理者アカウントを作成しました。",
+      "locked": "先にセットアップトークンでインストーラーのロックを解除してください。",
+      "invalidToken": "セットアップトークンが正しくありません。",
+      "unlocked": "インストーラーのロックを解除しました。"
     },
     "welcome": {
       "title": "Inventorosへようこそ",
@@ -2402,9 +2612,20 @@
       "step4": "セットアップ完了",
       "step4Desc": "インストールを完了してInventorosの使用を開始",
       "beforeBegin": "開始する前に",
-      "beforeBeginDesc": "PHP 8.2以上、MySQL/PostgreSQL、および必要なPHP拡張機能がインストールされていることを確認してください。",
+      "beforeBeginDesc": "PHP 8.4.1以上、MySQL/PostgreSQL、および必要なPHP拡張機能がインストールされていることを確認してください。",
       "startInstallation": "インストールを開始",
-      "license": "MITライセンスのオープンソース"
+      "license": "AGPL-3.0ライセンスのオープンソース",
+      "unlockTitle": "インストーラーのロックを解除",
+      "unlockDesc": "続行するにはセットアップトークンを入力してください。サーバーにアクセスできる人だけがインストールを完了できるようにするためのものです。",
+      "tokenEnv": "インストールスクリプトまたは Docker でインストールした場合: .env ファイルの INVENTOROS_SETUP_TOKEN です。",
+      "tokenFile": "それ以外 (cPanel や手動インストール) の場合: サーバー上の Inventoros フォルダー内の storage/app/private/setup-token ファイルにあります。",
+      "tokenLabel": "セットアップトークン",
+      "unlock": "ロック解除",
+      "unlocking": "ロックを解除しています...",
+      "tooManyAttempts": "試行回数が多すぎます。1 分待ってから再度お試しください。",
+      "unlockFailed": "インストーラーのロックを解除できませんでした: {error}",
+      "tokenUnavailableTitle": "セットアップトークンがありません",
+      "tokenUnavailable": "INVENTOROS_SETUP_TOKEN が設定されておらず、インストーラーは storage/app/private/setup-token を書き込めませんでした。.env ファイルに INVENTOROS_SETUP_TOKEN を設定するか、storage/app/private を書き込み可能にしてから、このページを再読み込みしてください。"
     },
     "requirements": {
       "title": "システム要件",
@@ -2529,6 +2750,8 @@
       "sku": "SKU",
       "price": "価格",
       "stock": "在庫",
+      "reserved": "引当済み",
+      "available": "引当可能",
       "noVariants": "バリエーションが見つかりません",
       "totalVariants": "バリエーション合計",
       "totalStock": "在庫合計"
@@ -2632,12 +2855,16 @@
       "emptyHint": "「ロットを追加」をクリックして最初のロットを記録してください。"
     },
     "languageSwitcher": {
-      "ariaLabel": "言語: {name}"
+      "ariaLabel": "言語: {name}",
+      "loadError": "この言語を読み込めませんでした。もう一度お試しください。"
     },
     "organizationSwitcher": {
       "ariaLabel": "組織: {name}",
       "listLabel": "組織",
       "heading": "組織を切り替え"
+    },
+    "emptyState": {
+      "filteredHint": "別の条件で検索するか、フィルターを解除してください。"
     },
     "dataTable": {
       "noData": "データがありません。"
@@ -2669,6 +2896,22 @@
       "empty": "記録されたシリアル番号はまだありません。",
       "emptyHint": "「シリアルを追加」をクリックして最初のシリアル番号を登録してください。",
       "noMatches": "選択したフィルターに一致するシリアルはありません。"
+    },
+    "productPicker": {
+      "search": "製品名、SKU、バーコードで検索",
+      "clear": "製品をクリア",
+      "chooseVariant": "バリエーションを選択",
+      "onHand": "在庫 · 全拠点",
+      "atSource": "出荷元で利用可能",
+      "chooseSource": "出荷元を選択して在庫を確認",
+      "loadingSource": "出荷元の在庫を確認中…",
+      "sourceError": "出荷元の在庫を読み込めませんでした",
+      "refine": "{total}件中{shown}件を表示。検索を絞り込んでください。",
+      "results": "{count}件の製品"
+    },
+    "formFeedback": {
+      "title": "次の項目を確認してください",
+      "hint": "入力内容は保持されています。以下の問題を修正して、もう一度お試しください。"
     }
   },
   "warehouses": {
@@ -2927,6 +3170,17 @@
       "batchNumber": "ロット番号",
       "batchNumberHint": "空欄の場合は自動で生成されます。同じ番号のこの製品の既存ロットがあれば、そこに追加されます。",
       "expiryDate": "有効期限"
+    },
+    "setup": {
+      "title": "まず組立製品を設定してください",
+      "description": "作業指示には部品表のある有効な組立製品が必要です。製品を作成し、部品と数量を追加してください。",
+      "createAssembly": "組立製品を作成",
+      "requestSetup": "製品管理者に組立製品と部品の設定を依頼してください。",
+      "chooseAssembly": "組立製品を選び、下書き作成前に必要な材料を確認してください。",
+      "reviewHint": "作業指示を作成する前に、この製品の部品表を確認してください。",
+      "reviewComponents": "部品表を確認",
+      "draftHint": "下書きを作成します。在庫は生産開始時に再確認されます。",
+      "productHint": "保存後に製品を開き、部品表で部品を追加してください。"
     }
   },
   "reportBuilder": {
@@ -2970,7 +3224,10 @@
       "name": "レポート名",
       "description": "説明",
       "chartType": "グラフの種類",
-      "chartField": "グラフの項目"
+      "chartField": "グラフの項目",
+      "operator": "演算子",
+      "sortField": "並べ替えの項目",
+      "sortDirection": "並べ替えの順序"
     },
     "placeholders": {
       "name": "レポート名を入力...",
@@ -3224,6 +3481,27 @@
     "verifiedOne": "{name}: {expected}中 {scanned}",
     "overScanned": "{name}: {scanned}件スキャン済み、予定は{expected}件のみ",
     "notOnTransfer": "{name}はこの移動に含まれていません。"
+  },
+  "backorders": {
+    "settings": {
+      "tab": "入荷待ち",
+      "title": "入荷待ち",
+      "description": "在庫切れ商品の注文を受け付け、在庫が入荷するまで出荷を保留します。",
+      "enabled": "入荷待ち注文を許可",
+      "enabledHelp": "オンにすると、許可した商品を利用可能な在庫を超えて注文できます。",
+      "defaultAllow": "新しい商品で既定で有効にする",
+      "defaultAllowHelp": "新しい商品は入荷待ちが許可された状態で作成されます。商品ごとに変更できます。"
+    },
+    "filterLabel": "入荷待ち",
+    "filterAll": "すべての注文",
+    "filterOnly": "入荷待ちのみ",
+    "show": {
+      "heldBanner": "この注文には入荷待ちの品目があり、在庫が入荷するまで出荷が保留されます。",
+      "fulfillAction": "入荷待ちを引き当てる",
+      "lineSplit": "{fulfilled} 件引当済み、{backordered} 件入荷待ち",
+      "preorderBanner": "この注文には予約商品が含まれているため、{date} より前に出荷できません。",
+      "preorderLine": "予約商品、{date} 発売"
+    }
   },
   "approvals": {
     "title": "承認",
@@ -3722,6 +4000,42 @@
     "licensedUnder": "{license}のもとでライセンスされています",
     "sourceCode": "ソースコード"
   },
+  "reservations": {
+    "title": "在庫引当",
+    "subtitle": "注文、プラグイン、予約のために確保された手持ち在庫です。販売や移動には使えません。",
+    "searchPlaceholder": "参照で検索",
+    "owner": "所有者",
+    "allOwners": "すべての所有者",
+    "filter": "絞り込み",
+    "product": "商品",
+    "quantity": "引当数",
+    "heldIn": "引当場所",
+    "productTotal": "商品全体",
+    "serial": "シリアル {number}",
+    "batch": "ロット {number}",
+    "reference": "参照",
+    "expires": "有効期限",
+    "noExpiry": "期限なし",
+    "release": "解除",
+    "confirmRelease": "{owner} の引当 {reference} を解除しますか？数量は再び引当可能になります。",
+    "empty": "該当する引当はありません。",
+    "forProduct": "{product} の引当",
+    "allProducts": "すべての商品",
+    "showing": "{total} 件中 {from} から {to} を表示",
+    "statuses": {
+      "active": "有効",
+      "expired": "期限切れ",
+      "consumed": "消化済み",
+      "released": "解除済み",
+      "all": "すべて"
+    },
+    "reasons": {
+      "released": "所有者が解除",
+      "admin": "管理者が解除",
+      "expired": "期限切れ",
+      "uninstalled": "プラグインをアンインストール"
+    }
+  },
   "stockTransfers": {
     "title": "在庫移動",
     "subtitle": "ロケーション間で在庫を移動します。",
@@ -3735,7 +4049,8 @@
       "pending": "保留中",
       "in_transit": "輸送中",
       "completed": "完了",
-      "cancelled": "キャンセル済み"
+      "cancelled": "キャンセル済み",
+      "prepared": "準備済み"
     },
     "create": {
       "title": "在庫移動を作成",
@@ -3759,7 +4074,8 @@
       "from": "移動元",
       "to": "移動先",
       "items": "商品",
-      "empty": "在庫移動が見つかりません。最初の移動を作成して、ロケーション間で在庫を移動しましょう。",
+      "empty": "在庫移動はまだありません",
+      "emptyHint": "在庫移動を作成して、拠点間で在庫を移動してください。",
       "itemCount": "{count}件 | {count}件",
       "showingTransfers": "{total}件中 {from}〜{to}件の移動を表示"
     },
@@ -3774,12 +4090,243 @@
       "cancelTransfer": "移動をキャンセル",
       "completeHint": "移動を完了すると、移動元ロケーションから在庫が差し引かれ、移動先ロケーションに追加されます。",
       "confirmComplete": "この移動を完了してもよろしいですか？在庫数が調整されます。",
-      "confirmCancel": "この移動をキャンセルしてもよろしいですか？"
+      "confirmCancel": "この移動をキャンセルしてもよろしいですか？",
+      "prepareTransfer": "在庫を準備",
+      "shipTransfer": "移動を出荷",
+      "receiveTransfer": "移動を入荷"
     }
   },
   "tax": {
     "amount": "税額",
     "rate": "税率",
-    "rateHint": "任意: 税率を入力すると、割引後の小計から税額を計算します。保存されるのは税額のみです。"
+    "rateHint": "任意: 税率を入力すると、割引後の小計から税額を計算します。保存されるのは税額のみです。",
+    "productRate": "税率 (%)",
+    "productRateHint": "この商品の販売時の税率です（例: 消費税10%なら10）。販売価格は税抜きのままです。新しい注文明細はこの税率から始まります。",
+    "grossPrice": "税込販売価格",
+    "grossPriceHint": "税込価格を入力すると、税抜販売価格を計算します。",
+    "grossNeedsRate": "税込価格を入力するには税率を設定してください。",
+    "grossWithRate": "{amount}（税率{rate}込み）",
+    "lineRate": "税率 %",
+    "lineTax": "税額",
+    "net": "税抜",
+    "gross": "税込",
+    "enteredAmount": "入力された金額",
+    "fromLineRates": "税額は明細の税率から計算されます。注文全体の税額を入力するには、明細の税率を消去してください。",
+    "fromLineRatesPo": "税額は明細の税率から計算されます。発注全体の税額を入力するには、明細の税率を消去してください。",
+    "byRate": "{amount}に対する税 {rate}",
+    "otherTax": "その他の税",
+    "afterOrderDiscount": "明細の税額は、注文割引を明細に配分したあとで計算されます。"
+  },
+  "warehouseStock": {
+    "onHand": "手持在庫",
+    "title": "倉庫別在庫",
+    "includeZero": "在庫ゼロを含める"
+  },
+  "storage": {
+    "title": "ファイルストレージ",
+    "description": "アップロードファイルのローカル・外部ストレージ。",
+    "configure": "INVENTOROS_UPLOADS_DISK と AWS 認証情報を .env または config/filesystems.php で設定し、設定キャッシュを更新してキューワーカーを再起動してください。",
+    "existingFiles": "既存ファイルは記録されたディスクを使用します。ストレージ変更時は古いディスク定義を残してください。",
+    "probe": "接続テストは小さな非公開の一時ファイルを書き込み、読み取り、削除します。",
+    "driver": "ドライバー",
+    "notConfigured": "未設定",
+    "usedFor": "用途",
+    "bucket": "バケット",
+    "region": "リージョン",
+    "connected": "接続を確認しました。書き込み・読み取り・削除に成功しました。",
+    "failed": "{step}で接続に失敗しました。サーバー設定と権限を確認してください。",
+    "unchecked": "最近の接続テストはありません。",
+    "checkedAt": "確認日時: {time}",
+    "cleanupFailed": "テストファイルを削除できませんでした。権限を修正後、connection-checks プレフィックスを確認してください。",
+    "requestFailed": "テストを実行できませんでした。しばらくしてから再試行してください。",
+    "checking": "確認中…",
+    "check": "接続を確認",
+    "purposes": {
+      "products": "商品画像",
+      "logos": "組織ロゴ",
+      "labels": "配送ラベル",
+      "imports": "キュー内のインポート",
+      "exports": "生成されたエクスポート"
+    },
+    "steps": {
+      "connect": "接続",
+      "write": "書き込み",
+      "read": "読み取り",
+      "delete": "削除"
+    }
+  },
+  "batchExpiryReport": {
+    "title": "ロットの有効期限",
+    "description": "期限切れのロットを確認し、期限が近いロットに備えます。",
+    "scope": "アーカイブ済み商品を含む組織全体のロット残数です。ロットは倉庫に割り当てられていません。期限が設定され、残数があるロットのみ表示します。",
+    "asOf": "組織の暦日による{date}時点の情報です。本日期限のロットは本日末まで有効です。",
+    "search": "商品・SKU・ロット",
+    "window": "期限の範囲",
+    "export": "CSVを出力",
+    "product": "商品",
+    "batch": "ロット",
+    "units": "残数",
+    "expiry": "有効期限",
+    "status": "状態",
+    "archived": "アーカイブ済み商品",
+    "expiredUnits": "期限切れ数量",
+    "notExpiredUnits": "有効な数量",
+    "lotCount": "該当ロット数：{count}",
+    "exportLimit": "CSVには現在の並び順で先頭{count}ロットを出力します。フィルターで件数を絞り込んでください。",
+    "empty": "条件に一致する期限付きの残存ロットはありません。",
+    "windows": {
+      "7": "期限切れ＋今後7日間",
+      "30": "期限切れ＋今後30日間",
+      "90": "期限切れ＋今後90日間",
+      "expired": "期限切れのみ",
+      "all": "すべての期限"
+    },
+    "statuses": {
+      "expired": "期限切れ",
+      "today": "本日期限",
+      "upcoming": "期限前"
+    }
+  },
+  "variantReplenishment": {
+    "title": "バリエーション補充",
+    "description": "倉庫ごとの目標在庫を設定し、バリエーション別の発注下書きを作成します。",
+    "add": "補充ルールを追加",
+    "variant": "バリエーション",
+    "point": "発注点",
+    "target": "目標在庫",
+    "multiple": "発注単位（任意）",
+    "minimum": "最小発注数量",
+    "on_hand": "現在庫",
+    "incoming": "入荷予定",
+    "position": "在庫ポジション",
+    "suggested_quantity": "推奨発注数",
+    "receiveAt": "入荷先：{warehouse} / {location}",
+    "automatic": "毎日自動で下書きを作成",
+    "manual": "手動の下書きのみ",
+    "unavailable": "バリエーション、仕入先、通貨、入荷先を確認してください。",
+    "draft": "発注下書きを作成",
+    "confirmDelete": "このルールを削除しますか？既存の発注は保持されます。",
+    "searchVariant": "バリエーションを検索",
+    "searchLocation": "保管場所を検索",
+    "searchSupplier": "仕入先を検索",
+    "loadOptions": "候補を検索",
+    "optionsError": "候補を読み込めませんでした。もう一度お試しください。"
+  },
+  "exchangeRates": {
+    "rate": "レート",
+    "provider": "レート提供元",
+    "effectiveDate": "適用日",
+    "retrievedAt": "取得日時",
+    "noRateYet": "レートなし",
+    "fallback": "予備",
+    "stale": "古いレート",
+    "staleDays": "{count}日前",
+    "enteredBy": "入力者: {name}",
+    "source": {
+      "manual": "手動入力",
+      "confirmed": "手動で確認済み"
+    },
+    "errors": {
+      "provider_unavailable": "為替レート提供元 {provider} は利用できません。",
+      "fetch_failed": "{provider} に接続できませんでした。",
+      "unsupported": "{provider} はこの通貨のレートを提供していません。",
+      "no_rate": "この通貨の為替レートはまだ保存されていません。"
+    },
+    "po": {
+      "title": "為替レート",
+      "help": "金額は {from} です。このレートで {to} に換算されます。",
+      "loading": "為替レートを検索しています...",
+      "keptRate": "この下書きに設定したレートは、変更するまで保持されます。",
+      "rateSource": "{provider}、{date} のレート",
+      "fallbackNotice": "既定の提供元を利用できないため、このレートは予備の提供元 {provider} のものです。",
+      "staleNotice": "このレートは {count} 日前のもので、上限の {days} 日を超えています。承認した場合のみ使用されます。",
+      "savedWithout": "発注書はレートなしでも保存できます。",
+      "lookupFailed": "為替レートを取得できませんでした。",
+      "noRate": "利用できる為替レートがありません。",
+      "manualLabel": "レート: 1 {from} あたりの {to}",
+      "convertedTotal": "{currency} での合計:",
+      "totalIn": "{currency} での合計",
+      "useStale": "このレートを使用",
+      "enterManually": "レートを手動で入力",
+      "useProviderRate": "提供元のレートを使用"
+    },
+    "show": {
+      "enteredBy": "{name} が手動入力",
+      "confirmedBy": "{provider} のレート、{name} が確認",
+      "fromFallback": "{provider}(予備の提供元)",
+      "locked": "確定済み",
+      "draftRate": "下書き",
+      "providerGone": "この提供元は利用できなくなりました。記録済みのレートは保持されます。",
+      "lockedHelp": "発注書の送信時に確定しました ({date})。その後のレート更新では変わりません。",
+      "draftHelp": "発注書が下書きの間はレートが変わることがあります。送信時に確定します。",
+      "notRecorded": "この発注書には {from} から {to} への為替レートが記録されていません。入荷したコストは {from} で記録されます。",
+      "recordHelp": "レートは記録するとすぐに確定します。",
+      "record": "レートを記録"
+    },
+    "receive": {
+      "convertedAt": "入荷したコストは 1 {from} = {rate} {to} で計上されます。",
+      "noRate": "為替レートが記録されていません。入荷したコストは {currency} で記録されます。"
+    },
+    "settings": {
+      "title": "為替レート",
+      "description": "仕入先の通貨で発行する発注書のレート。{currency} に換算されます。",
+      "hubDescription": "他の通貨の発注書に使う提供元、同期、手動レート",
+      "providerMissing": "選択した提供元「{provider}」を利用できないため、発注書に新しいレートが付きません。プラグインが無効になっている可能性があります。別の提供元を選択してください。",
+      "fallbackMissing": "予備の提供元「{provider}」を利用できません。別の提供元を選ぶか、なしにしてください。",
+      "provider": "レート提供元",
+      "providerHelp": "レートの取得元です。Inventoros が自動で別の提供元に切り替えることはありません。",
+      "defaultProvider": "既定の提供元",
+      "fromPlugin": "プラグイン: {plugin}",
+      "capability": {
+        "automatic": "自動取得",
+        "manual": "手動入力",
+        "historical": "過去のレート",
+        "shareable": "公開データ"
+      },
+      "fallbackProvider": "予備の提供元",
+      "noFallback": "なし",
+      "fallbackHelp": "既定の提供元が失敗した場合にのみ使用され、常に予備として表示されます。",
+      "providerSettings": "{provider} の設定",
+      "secretSaved": "保存済み。変更しない場合は空欄のままにしてください。",
+      "staleAfter": "レートを古いとみなす日数",
+      "staleAfterHelp": "これより古いレートは古いレートとして表示され、誰かが承認した場合にのみ発注書で使用されます。",
+      "sync": "通貨と同期",
+      "syncHelp": "有効な仕入先が使う各通貨と、ここで追加した通貨のレートを保持します。",
+      "refreshNow": "今すぐ更新",
+      "syncEnabled": "レートを自動で同期する",
+      "frequency": "頻度",
+      "frequencies": {
+        "hourly": "1時間ごと",
+        "every_six_hours": "6時間ごと",
+        "daily": "毎日",
+        "weekly": "毎週"
+      },
+      "currencies": "通貨",
+      "currenciesHelp": "{currency} に対するレートを保持する外貨。",
+      "fromSuppliers": "仕入先",
+      "providerCurrenciesUnknown": "現在、提供元の通貨一覧を読み込めませんでした。",
+      "unsupportedDimmed": "淡色表示の通貨は、選択した提供元では提供されていません。",
+      "lastStatus": "前回の同期",
+      "syncStatus": {
+        "success": "成功",
+        "partial": "一部成功",
+        "failed": "失敗",
+        "never": "未実行"
+      },
+      "lastSuccess": "前回の成功",
+      "lastAttempt": "前回の試行",
+      "nextAttempt": "次回の試行",
+      "lastError": "前回のエラー",
+      "save": "設定を保存",
+      "currentRates": "現在のレート",
+      "currentRatesHelp": "各通貨の最新の保存済みレート ({currency})。{days} 日より古いレートは古いレートとして表示されます。",
+      "noTrackedCurrencies": "外貨はまだありません。別の通貨を使う仕入先を追加するか、上で通貨を選択してください。",
+      "manualRates": "手動レート",
+      "manualRatesHelp": "手動レートが既定または予備の提供元のときに使用されます。発注書は発行時のレートを保持します。",
+      "rateIn": "1 {currency} あたりの {organizationCurrency}",
+      "addRate": "レートを追加",
+      "noManualRates": "手動レートは入力されていません。",
+      "confirmDeleteRate": "{date} の {currency} レートを削除しますか?使用した発注書のレートは変わりません。"
+    }
   }
 }

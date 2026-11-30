@@ -6,8 +6,249 @@ Full release notes, with the pull request behind each change, are on [GitHub Rel
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-11-24
+
+No migrations. See the [2.8.0 release notes](docs/releases/2.8.0.md).
+
+### Changed
+
+- **Two-level sidebar (#479).** The single long menu becomes a navy rail with one icon per section (Workspace, Catalog, Stock, Insights, Plugins; Admin at its foot) and a panel listing only the selected section's pages. The panel follows the current page, and picking a rail icon swaps it without leaving the page. Hovering or focusing an icon shows its name; arrow keys move between icons.
+- **Responsive menu.** From 1280px the rail and panel are docked (240px), and the panel can be collapsed to the rail, remembered per browser. From 768 to 1279px only the 56px rail is docked, giving pages 176px more room, and a section opens over the page. Phones get one drawer with both.
+- **Account menu.** Your initials at the foot of the rail open your account link and Log Out, which used to sit at the bottom of the sidebar.
+- **Approvals dot.** With requests waiting and the Workspace panel closed, the Workspace icon shows a dot and its name says how many are waiting.
+- **Stock by warehouse and Receive** switch to their card layout below 64rem of page width (was 52rem), so tablets keep cards with the wider page.
+
+## [2.7.1] - 2026-11-24
+
+A fix release for 2.7.0. No migrations. See the [2.7.1 release notes](docs/releases/2.7.1.md).
+
+### Fixed
+
+- **"/" over dialogs.** Pressing "/" while a dialog is open no longer opens global search behind it (#477).
+- **Product photos load once.** Photo URLs carry a version, so browsers now cache each photo privately instead of downloading it on every page (#477).
+- **Focus rings in the top bar.** Breadcrumb links no longer have their keyboard focus ring clipped (#477).
+- **Table text.** Field errors and notes inside table rows wrap instead of running out of the cell, and product names, stock audit and warehouse descriptions get their width back, truncating with the full text on hover (#477).
+- **Breadcrumbs at laptop widths.** Between 1024 and 1279px only the shared "Workspace" crumb is hidden, never a page's own first crumb (#477).
+- **Icons.** The last generic icons in empty states (Returns, Work Orders, Users, Roles, Plugins) use the Inventoros set, and an icon with a label is no longer hidden from screen readers (#477).
+
+## [2.7.0] - 2026-11-24
+
+This release adds one migration, which is additive. See the [2.7.0 release notes](docs/releases/2.7.0.md).
+
 ### Added
 
+- **Sellable kits (#472).** A kit (a product with a component list) can be sold on an order as one priced line, while stock comes out of its components. What each line took is recorded, so cancelling, rejecting, deleting, editing or returning the order gives back exactly that, even if the kit's components change later. How many kits can be sold is the scarcest component's free stock (on hand less reservations) divided by its quantity per kit, shared with plain lines for the same products on the order. Kits with fractional quantities, variants, or tracked, kit or assembly components are refused with the reason. Pick lists list each kit's contents.
+- **Kits on the order form and product pages.** Kits show how many can be made from their components ("Can make N") in the order product picker, the product list and the product page, which also says why a kit cannot be sold. An order's kit line lists the components it took.
+- **Dashboard redesign (#471).** A lighter layout with Inventory value as the one highlighted figure. Replenishment sits beside a 30-day stock movement chart (units in and out per day from the stock ledger; location transfers, kit assembly and opening balances are left out), shown to users with `manage_stock`. Each low-stock product shows on hand over minimum above a meter whose hatched part is the shortfall. Revenue this month compares month to date with the same days of last month, and only when last month had sales.
+- **Product photos in lists (#471, #473).** The product list, the dashboard's low-stock and recent products show each product's photo, or its initials when it has none.
+- **Search in the top bar (#471, #473).** Search moves from the sidebar to the top bar. Cmd/Ctrl+K opens it anywhere and "/" opens it when focus is not in a field.
+- **Plugin marketplace installs work out of the box.** Inventoros now trusts inventoros.com's package signing key by default, so signed plugins (starting with the official Shopify plugin) install from **Plugins > Marketplace** without setting `INVENTOROS_MARKETPLACE_PUBLIC_KEY`.
+- **Sidebar icons (#475).** A set drawn for Inventoros replaces the generic icons in the sidebar, list headers and empty states; every item has its own.
+- **Save and view on the product edit page.** A "Save and view" button saves the product and opens its page, instead of going back to the inventory list (#461).
+- **`update_product` MCP tool.** AI agents can now edit an existing product's prices, tax rate, names, reorder levels, barcode, category, location, active flag, backorder setting and release date. Only the fields passed change, which suits bulk price updates one product per call. It needs `edit_products`. Stock stays on `adjust_stock`, and variants, options, images and supplier links stay in the web UI and REST API (#462).
+
+### Changed
+
+- **Sizing at laptop and tablet widths (#476).** Order numbers, SKUs, dates, emails and money no longer wrap or break mid-word in tables; a table that cannot fit scrolls sideways inside its panel instead of crushing its columns, and long emails truncate with the full address on hover. Order line items are laid out by the room they have, so the product name and SKU stay readable at 1280px, and order forms and record pages use one column until 1280px. Icon buttons on phones have 44px tap areas.
+- **Colours (#471).** In the light theme, primary actions, links and selection use a deep blue, and every page sits on a soft grey behind white panels. In the dark theme, primary buttons and other filled controls are a solid blue with white text, and the page sits a step below its panels.
+- **Plugins:** filled surfaces (primary buttons, checked controls, the active page) now use the `bg-brand-solid`, `hover:bg-brand-solid-hover` and `text-brand-solid-foreground` classes. Plugin UIs that fill with `bg-brand` still work, but should switch to match core in dark mode (#471).
+- **Plugins:** the dashboard's `stockMovements` prop now covers 30 days, one entry per day (zero-filled), with `in`, `out` and `total` (net). It used to cover 7 days, only days with movement, and every adjustment type (#471).
+- **Reservations:** a kit cannot be reserved; reserve its components instead (#472).
+
+## [2.6.2] - 2026-11-20
+
+This release adds one migration, which is additive. See the [2.6.2 release notes](docs/releases/2.6.2.md).
+
+### Added
+
+- Preorders by release date (#453). Products have an optional release date (`products.release_date`), set on the product form or as `release_date` over the REST API. Until that date the product is a preorder: while the organization's backorder switch is on it can be ordered past stock even without the product's "Allow backorder" toggle, and the shortfall goes on backorder as usual. An order holding a preorder product cannot ship before the latest release date among its lines, even if stock has arrived: creating a shipment and setting the status to shipped or delivered are refused through the web app, REST, GraphQL and MCP, and an order cannot be created as shipped or delivered. The order page shows the date in a banner and on each preorder line, the shipping panel explains the hold, and the edit form disables the shipped and delivered statuses. Products return `release_date` and `is_preorder`; orders and order lines return `preorder_release_date` when their items and products are loaded.
+
+### Changed
+
+- The stock adjustment form uses the searchable product picker (#456, #458), the same one as orders, purchase orders and stock transfers. Products can be found by name, SKU or barcode, including a variant's title, SKU or barcode, and the barcode scan button sits beside it.
+
+### Fixed
+
+Fixes from an audit of 2.6.1 (#457):
+
+- An order created as `cancelled` (web, REST, GraphQL or MCP) no longer takes stock. Cancel and delete skip a cancelled order, so that stock was lost for good.
+- Receiving a return restocks a product deleted since the sale, and completing a stock audit no longer fails when a counted product was deleted.
+- A product import that leaves a column out keeps that field on existing products instead of blanking it, and a status cell with stray spaces is read correctly.
+- A user's permission list includes permissions from a role's permission sets, matching `hasPermission()`. This feeds the navigation, API token abilities and the check that stops someone managing a user who holds more than they do.
+- The barcode scan buttons check real permission names, so they show.
+- REST and GraphQL order updates are atomic, so a refused cancel no longer leaves a discount or other changes saved. Malformed REST order filters are ignored instead of a 500, and GraphQL returns warehouse-access refusals and missing records as client errors.
+- Stock transfer variant ids are checked against the caller's organization.
+- MCP product tools, the low-stock resource and product webhooks add `total_stock` for products sold by variant.
+- The activity log and webhook delivery prunes delete in batches and never overlap.
+- A purchase order total beyond `decimal(12,2)` is a 422 instead of a 500, and a manual exchange rate like `.5` is a validation error instead of a 500.
+- The stock adjustment value threshold is compared in the organization's currency; without a rate the adjustment is held.
+- Resaving an approved draft purchase order's lines unchanged keeps the approval.
+
+## [2.6.1] - 2026-11-19
+
+This release adds three migrations, all additive, and a scheduled command. See the [2.6.1 release notes](docs/releases/2.6.1.md).
+
+### Added
+
+- Backorders (#453, #454). An organization can accept a sales order past available stock and hold it from shipping until the stock arrives (off by default). A master switch under Settings > Organization > Backorders and a per-product "Allow backorder" toggle gate it: a short line is then split into fulfilled and backordered units, the order is held from shipping, and it reconciles oldest order first when stock comes back (purchase-order receiving, stock adjustments, a per-order "Fulfil backorder" action, or the scheduled `inventory:reconcile-backorders` sweep). Cancelling, rejecting or deleting a backordered order restocks only the units that left; editing recomputes the split. The web app, REST, GraphQL and MCP all follow the same rule through the shared order service, and an order on backorder cannot be set to shipped or delivered by any of them. The REST product endpoints accept and return `allow_backorder`, order webhooks include `backordered_at` and each line's `quantity_fulfilled` and `quantity_backordered`, and pick lists show only the units in stock.
+
+## [2.6.0] - 2026-11-18
+
+Before upgrading, read the Upgrade section of the [2.6.0 release notes](docs/releases/2.6.0.md) and [UPGRADE.md](UPGRADE.md#upgrading-from-v250-to-v260). This release adds migrations, and several security fixes change behaviour: two-factor codes work only once, some account changes ask for the current password, order statuses only move forward, password resets revoke API tokens and `GET /api/v1/reports` is paginated.
+
+### Added
+
+- Exchange rates for purchase orders in a supplier's currency (#420, #424). A purchase order in another currency stores the rate for its order date (rate, currencies, provider, effective date, retrieval time, whether it was entered or confirmed by hand and by whom) and its totals in the organization's currency. The rate can change while the order is a draft and locks when it is sent; later rate updates never change it. Receiving books costs in the organization's currency at the locked rate, the approval threshold is compared in the organization's currency, and the PDF, REST, GraphQL, MCP and the report builder show both currencies.
+- Settings > Exchange rates: choose the provider (Frankfurter, the ECB reference rates, by default; or manual rates), an optional fallback provider, the stale limit, the currencies to keep, automatic synchronization and its frequency, refresh now, sync status and errors, and manual rates. New permissions `manage_exchange_rates` and `override_purchase_order_exchange_rate`; a migration grants both to the system Administrator role and `override_purchase_order_exchange_rate` to the Purchasing Agent permission set. Custom roles and sets are left to their owners.
+- `exchange-rates:sync`, scheduled hourly: one request per provider and foreign currency for every organization that is due, with back-off on rate limits and outages.
+- Plugins can add exchange rate providers with `register_exchange_rate_provider()`.
+- Product tax rates and per-line tax on sales orders (#416, #425). Products have a tax rate (`products.tax_rate`) and the product form a "Selling price incl. tax" field; the selling price stays net. The order create and edit forms have a tax rate per line (`order_items.tax_rate`), pre-filled from the product, and show each line's net, tax and gross. The server computes the line taxes: an order discount is shared across the lines before tax, tax is rounded once per rate, and the order tax is the sum of the line taxes. A non-zero order-level tax is refused once any line has a rate. The order page and invoice PDF show net, tax and gross per line and the tax per rate. REST, GraphQL and MCP accept `tax_rate` per line and return `tax_rate`, `net_amount` and `tax_breakdown`; the product export adds `Tax Rate` and `Price Incl. Tax` columns and the import reads `tax_rate`. Orders without line rates, and API clients that send only tax amounts, get the same totals as before.
+- Per-line tax on purchase orders (#416, #426). The purchase order form has a tax rate per line, pre-filled from the product's tax rate, and shows each line's net, tax and gross, the tax per rate and the totals in the organization's currency. The server computes the line taxes with the same rules as sales orders; the PO-level tax amount stays for purchase orders without line rates. The purchase order page, PDF and supplier email show the tax per rate; REST, GraphQL and MCP accept and return `tax_rate` per line and `tax_breakdown` per order. Unit costs stay net, so receiving records net costs.
+- Mark as Sent for draft purchase orders (#417, #423): moves the order to sent so it can be received, without emailing anyone, for orders placed by phone or on the supplier's website. The same checks as Send to Supplier apply (at least one line, approval when the organization's rules require it). Available on the purchase order page, as `POST /api/v1/purchase-orders/{id}/mark-sent` and as the MCP tool `mark_purchase_order_sent`, with the `edit_purchase_orders` permission.
+- Supplier costs keep their own currency (#429, #438). The new `product_supplier.cost_currency` column records the currency of each supplier cost, and the product form has a currency selector next to each cost, defaulting to the supplier's currency. Changing a supplier's currency no longer re-denominates costs already entered for it. The product page shows supplier costs and price history in their own currency, with the amount in the organization's currency underneath at a stored rate and its date; viewing a product never calls the rate provider. REST, GraphQL and MCP return `cost_currency`; the product export adds a `Supplier Cost Currency` column and the import reads `supplier_cost_currency`.
+- Install with Composer: `composer create-project inventoros/inventoros` (#427). The package is renamed from `laravel/laravel` to `inventoros/inventoros`, and after the download Composer copies `.env`, generates `APP_KEY` and prints the remaining steps (build the frontend, then finish in the web installer) instead of creating and migrating a SQLite database. Release source archives no longer include the test suites, browser test fixtures or screenshot tooling.
+- `php artisan update:clean-temp` removes the updater's temporary files from `storage/app/temp` (`--dry-run` lists them, `--older-than=HOURS` keeps newer ones). It refuses to run during an update (#419, #422).
+- `php artisan inventoros:2fa-unlock {email}` clears a user's two-factor lockout (#371).
+- `php artisan inventoros:check-smtp-hosts` lists organizations whose saved SMTP host is no longer allowed (#369).
+- `POST /api/v1/orders/{order}/revert-shipment` lets an administrator move an order marked shipped by mistake back to processing, as long as no shipment has left the warehouse and the order has no returns (#353).
+
+### Changed
+
+- With purchase order approvals on and a threshold set, a purchase order in another currency needs approval when it has no exchange rate recorded, since its total cannot be compared with the threshold, or when its rate was entered by hand (#424, #447).
+- Supplier price history entries from received purchase orders record the currency of the cost (and, for converted costs, the supplier's price and the rate). Entries for foreign-currency orders without a recorded rate are labelled with the order's currency instead of being shown as the product's currency.
+- A new purchase order line, and a quick reorder draft, only takes the supplier cost or the product's price when it is in the purchase order's currency; otherwise the line starts at 0 instead of a figure in the wrong currency (#438).
+- A supplier without a currency always bills in its organization's currency (#441): clearing a supplier's currency on edit now falls back to it too, and the `suppliers.currency` column no longer defaults to USD (a write that bypasses the app now fails instead of storing dollars). Suppliers with a blank currency are set to their organization's currency. Suppliers already stored as USD are not changed, since an explicit USD cannot be told apart from the old default.
+- The New Product form starts on the organization's currency instead of the install default (#418, #421).
+- Search ignores apostrophes and quotes, straight or curly, in both the search and the stored text (#430, #435, #440): "Players Handbook", "Player's Handbook" and "Player’s Handbook" all find each other, and "its" finds "it's". Every other character, including `%`, `_`, `\`, hyphens, slashes and dots, is matched literally. On PostgreSQL a migration adds trigram indexes on the quote-free form of the searched product, order, customer, supplier and purchase order columns, so searches stay index-backed.
+- Sales orders, purchase orders and stock transfers pick products with one searchable picker, on the create and the edit pages (#413, #443, #444). It searches product and variant names, SKUs and barcodes and works with the keyboard. Stock transfers show the stock available at the chosen source location instead of the organization-wide total.
+- Interface: product forms group related fields and keep Save reachable while scrolling (#398); long order, purchase order, transfer and audit forms do the same and link a validation summary to the fields (#414); the dashboard replenishment panel shows minimum-stock rulers and Review stock is a clearer decision sheet (#401, #402); report cards have their own pictograms (#403); empty lists tell "nothing yet" from "no matches" and offer Clear filters (#404); settings, import/export, approvals and plugin pages use accessible section tabs (#405); receiving and warehouse stock are usable on phones (#406, #410); work order creation explains how to set up an assembly (#411); translated labels damaged by an encoding step are restored (#415).
+- The MCP server runs on `laravel/mcp` 1.2 and speaks MCP protocol revision 2026-07-28 (`server/discover`, protocol metadata and `Mcp-Method`/`Mcp-Name` headers on every request, no sessions) (#436). Clients that open with `initialize` on 2025-11-25, 2025-06-18 or 2025-03-26 keep working. Requests with a browser `Origin` other than `APP_URL` or localhost are refused, and malformed requests get JSON-RPC errors instead of HTTP 500.
+- GraphQL runs on `rebing/graphql-laravel` 10.2; the schema is unchanged (#437).
+- The frontend is built with Vite 8 and `laravel-vite-plugin` 3 (#434). The default browser targets rise to Chrome and Edge 111, Firefox 114 and Safari 16.4. Building from source still needs Node.js 20.19+ or 22.12+.
+- Dependency refresh within the existing constraints, including Laravel 13.43, Sanctum 4.5 and Inertia 3.7 (#432). Development only: PHPUnit 13 (#439) and concurrently 10 (#433).
+
+### Security
+
+- Two-factor sessions are bound to the user who passed the challenge, and every staff sign-in clears the marker, so a session that passed two-factor for one account no longer lets another account skip it (#354). The session id is renewed after the challenge, a recovery code, and enabling two-factor (#412). Sessions verified before the upgrade are asked for a code once more.
+- Two-factor codes can be used only once: a second sign-in with the same code is refused with "This code was already used; wait for the next one." (#371). After 5 wrong codes in 15 minutes an account's authenticator codes are locked for the rest of that window (the API answers 429); a valid recovery code still works and lifts the lock. The new `users.two_factor_last_used_timestep` column stores the last accepted code's timestep. The lockout uses the default cache store, so several app servers need a shared cache.
+- Changing your email, enabling two-factor and creating an API token in Settings ask for your current password (disabling two-factor already did) (#391). A changed email is stored lowercase and marked unverified.
+- An emailed password reset, or an administrator setting another user's password, revokes that user's API tokens. Changing your own password while signed in does not (#387).
+- The forgot-password page gives the same answer for every email, and the API login takes the same time for unknown emails, so neither reveals whether a staff account exists (#386).
+- A sole administrator can no longer delete their own account from the profile page (#412).
+- The web installer asks for a one-time setup token before any step after the welcome page (#385): `INVENTOROS_SETUP_TOKEN` in `.env` (generated by the Linux installer and the Coolify template), or a random token written to `storage/app/private/setup-token` on the first visit and deleted when setup completes. Installer requests are rate limited, the connection test no longer returns the database driver's error, and database hosts and names containing DSN separators are rejected. Installed instances are unaffected.
+- Seeders that create accounts with published passwords (E2E, screenshot and demo data) refuse any environment other than `local` and `testing` (#357).
+- A personal access token's abilities also limit role assignment, user management, permission sets and report data sources, not only the route it calls (#360). Managing administrators or managers needs a full-access token; see UPGRADE.md.
+- Delegated role managers cannot delete a role that grants permissions they do not hold (#389). Built-in roles are recognised only as system roles, never by an organization role that happens to share the slug, and new role slugs are unique across organizations instead of failing with a server error (#392).
+- Global search returns only the groups (products, orders, customers, suppliers, purchase orders) the user may view (#352). The settings page and role list no longer send the organization's member list; the role list now shows the correct member counts (#358).
+- Payment fields are left out of pages for users without `view_payments`, and their invoice download leaves out the payment section (#373). The order form's customer lookup needs `create_orders`, `edit_orders` or `view_customers`, and the product and order exports also need `view_products` and `view_orders` (#377).
+- The product import needs `create_products` or `edit_products` as well as `import_data`, checks them per row, and applies `manage_stock`, stock adjustment approvals and warehouse assignments to stock changes; a refused stock change is skipped with a row warning and the rest of the row is imported (#383, #397). XLSX uploads are refused when they would inflate beyond 1000 entries, 256 MiB or a 100:1 ratio (`IMPORT_XLSX_*`) (#376).
+- SKU generation and GraphQL id validation only see the caller's organization (#378, #390). GraphQL list sorting is limited to the same columns as REST, REST accepts `sort_dir` in any case, and `id` is sortable on both (#364).
+- GraphQL mutations sent with `GET` are refused (`GET supports only query operation`) instead of running, so their arguments no longer end up in URLs, server logs or caches. Queries over `GET` and everything over `POST` work as before. A mutation request may hold at most 10 root fields (`GRAPHQL_MUTATION_MAX_ROOT_FIELDS`), and orders at most 500 lines on REST and GraphQL (#374).
+- A zero, negative or non-numeric page size on REST lists and MCP list tools gives the default page instead of an unbounded list (#356). Purchase order lines are capped at 500 on REST and the MCP `receive_purchase_order` tool, and `GET /api/v1/reports` is paginated (#393).
+- Warehouse assignments now apply to work orders (#359), completing an undispatched transfer (needs source access) (#361), stock reservations (#363), cycle count schedules (#367), approving or rejecting an order from the order page or REST (#368), and product opening stock and location moves (#370). A restricted user can no longer remove their own last warehouse assignment, or a colleague's, by editing assignments or deleting the warehouse, while unassigned users see every warehouse (#366, #395).
+- Order statuses only move forward on every surface (#353): a cancelled or delivered order cannot change status, and a shipped order can only become delivered. Goods that come back go through a return. A shipped or delivered order can no longer be cancelled or have its lines changed.
+- With order approval on, editing the terms of an approved order with no shipment yet sends it back for approval (#355), and the user who made the change cannot decide it (`orders.approval_requested_by`) unless administrators may self-approve (#388). With stock adjustment approvals on, every stock audit requires variance review (#351), and a new variant's opening stock needs `manage_stock` and follows the approval rules (#375).
+- Voiding a refund that would leave an order paid more than its total needs Allow overpayment (#372). Cancelling, editing and sending a purchase order re-check its state under a row lock, so overlapping requests cannot cancel a received order or send one that needs approval (#362, #365).
+- Organizations other than the administrator organization can only use SMTP hosts with public addresses, or hosts listed in `INVENTOROS_SMTP_ALLOWED_HOSTS` (#369). The test email shows transport errors to the administrator organization only, and is limited to 6 a minute.
+- Webhook deliveries also carry `X-Webhook-Timestamp` and `X-Webhook-Signature-V2`, an HMAC-SHA256 of `{timestamp}.{body}`, so receivers can refuse replays; `X-Webhook-Signature` is unchanged (#412). Send test delivers only to the webhook being tested (#380). Webhook URLs with a trailing-dot hostname or a NAT64 address embedding a private IPv4 address are refused (#382). Carrier label downloads are limited to public hosts, no redirects and 10 MiB, and carrier label and tracking URLs must be http(s) (#381). Supplier websites must be http(s) links (#412).
+- MCP tools email invoices only to the order's customer, its contacts or users of the organization, and purchase orders only to the supplier; a customer email typed into an order created through MCP does not count (#384, #449). Free text that other people can edit is returned to MCP clients inside `<untrusted-data>` tags.
+- The in-app updater refuses a release that is not newer than the installed version (#379), checks download URLs after parsing them (#412), and writes backups and database dumps readable by their owner only (#412).
+- The production Docker image keeps application code owned by root, so the web process cannot change it; the development Compose stack publishes Mailpit, PostgreSQL and Redis on 127.0.0.1 only (`DEV_SERVICES_BIND`) (#409).
+- Exchange rate lookups for the purchase order form are limited to supported currencies and to dates from 1999-01-04 (`EXCHANGE_RATES_EARLIEST_DATE`) up to today, and throttled to 60 a minute per user. On every surface (form, REST, GraphQL, MCP, sync) an unsupported code, a code the provider does not list, or a date before the floor is never sent to the provider, and a request the provider has refused is not repeated for a day.
+- The purchase order form no longer receives the provider's error message, only a generic one. Provider error messages are redacted (URL user info, query strings, and values that look like keys or tokens) before they are logged, stored as the last sync error or shown on Settings > Exchange rates.
+- A plugin exchange rate provider that declares itself shareable but has settings (such as a base URL or an API key) is treated as not shareable: its rates are stored per organization, so one organization's settings can no longer supply rates to the others.
+
+### Fixed
+
+- Stock audits measure each line against the stock on hand when it is counted, not when the audit started, so stock that moved during a long count is no longer booked twice (#408). Completion is refused with `stock_moved_since_count` instead of taking stock below zero; recounting the line clears it.
+- The updater removes its download and extracted files on every exit, including failed and rolled-back updates, and leftovers older than a day are swept when an update or backup starts and nightly (#419, #422). Backups leave out `storage/app/temp` and the framework cache, session and compiled view folders, so they no longer grow with every failed update.
+- Restoring a backup takes the update lock, so `php artisan update:clean-temp`, an update or another restore cannot run during it. The temp sweep also keeps any restore folder started in the last six hours, even after an update lock has expired under a long restore.
+- An exchange rate provider that throws anything other than `ExchangeRateException` (plugins can supply providers) no longer stops the sync for every organization or returns an error page on the purchase order form. The failure is logged and recorded for that provider and organization like an outage, retried with back-off, and the form shows no rate; drafts still save without one.
+- A numeric search term sent as a JSON number to the REST API or an MCP list tool no longer fails with a server error (#448).
+- The order edit form no longer counts imported line taxes twice when the order is saved (#425).
+- Saved report exports no longer fail when the report name contains a slash (#394).
+- The in-app updater checks that it can write the application files and the web root before it enables maintenance mode, and stops with a message when it cannot. Inside the Docker image, where the code is owned by root, an update used to fail halfway, fail to roll back for the same reason and leave the site in maintenance mode (#451).
+
+## [2.5.0] - 2026-11-13
+
+### Added
+
+- Printable order pick lists and price-free packing slips per shipment, including manual and partial shipments, available in the free core.
+- Optional receiving-bin selection for each purchase-order receipt line across the web form, REST, GraphQL and MCP. Partial receipts retain their planned destinations and enforce active-bin and warehouse access checks.
+
+### Fixed
+
+- Purchase-order receiving rejects unavailable products or variants and rolls back the delivery instead of reporting skipped lines as successfully received.
+- The Linux installer runs on Bash 3.2 and later instead of requiring Bash 4, so macOS users reach its Docker Desktop guidance, and no longer stops on systems whose `hostname` lacks `-I`.
+- The interface font loads in every region: Figtree is bundled with the app instead of fetched from Bunny Fonts, whose stylesheet now points some regions at a CDN the Content Security Policy blocks.
+
+### Security
+
+- Existing shipment rate requests, label purchases, dispatch, cancellations and web label downloads enforce ship-from warehouse assignments before carrier calls or changes.
+- Pages make no third-party font or stylesheet requests; the Content Security Policy allows fonts and styles only from the application's own origin.
+
+### Changed
+
+- The README is rebuilt around screenshots, a feature grid and the one-command install, with long-form content moved to `docs/`. Release screenshots are captured with a demo company instead of the E2E fixtures.
+
+## [2.4.0] - 2026-11-08
+
+### Added
+
+- A one-command Linux installer that provisions the Docker stack, generates secrets, supports HTTPS and upgrades, and waits for a healthy application. The installer is attached to each release.
+- Coolify and cloud-init deployment templates, with Linux and cloud installation documentation.
+
+### Security
+
+- Production Docker and cPanel packages exclude development demo seeders. Both demo entry points refuse production execution, including forced seeding, before changing installation state or creating accounts.
+- Installation checks fail closed during database outages. Completed new installations retain an environment marker that keeps setup closed when the database is unavailable.
+- Password-reset and invitation emails use the configured `APP_URL`, including signed customer portal links and subdirectory installations.
+- Sales creation, edits and restocking enforce warehouse assignments across browser, REST, GraphQL and MCP requests. Ambiguous tracked stock movements and reversals require unrestricted staff.
+- Shared system roles are read-only. Delegated role managers cannot grant permissions beyond their own; permission-set assignments and role member lists are scoped to the active organization.
+- GraphQL prevents negative limits from removing query caps, disables operation batching, bounds object collections to 100 records and enforces a separate 50,000-node response budget.
+- Webhook delivery stops responses exceeding 1 MiB of decoded data and retains at most 5,000 bytes of diagnostic body text.
+- Reconciled all 58 stale GitHub dependency alerts against the committed lockfile: patched or removed dependencies account for every alert, and both all-dependency audits are clean. GitHub dependency graph scanning must be enabled to refresh its inventory.
+
+### Changed
+
+- `LICENSE` contains the unmodified AGPL-3.0 text for automatic license detection; attribution and additional notices are retained in `NOTICE`.
+- Corrected the web installer's PHP requirement and license copy in all supported languages.
+
+## [2.3.0] - 2026-11-05
+
+### Added
+
+- Hungarian Forint (HUF) and Russian Ruble (RUB) currencies.
+
+### Fixed
+
+- Generated product and variant SKUs retain non-ASCII prefixes consistently.
+- A minimum stock of zero no longer produces low-stock warnings at zero stock.
+
+### Security
+
+- Updated Symfony dependencies for published advisories. Full changes since 2.1.0 are recorded in the [2.3.0 release notes](docs/releases/2.3.0.md).
+
+## [2.1.0] - 2026-11-03
+
+### Added
+
+- Optional supervisor review of stock-audit variances, revision-bound approvals, recount requests and immutable review evidence. A new count invalidates the previous decision; completing an audit checks all outstanding reviews.
+- Paginated large-audit counting with whole-audit barcode lookup, progress totals and off-page offline draft synchronization. Completion streams lines in bounded batches while retaining the transaction, review gates and stock ledger.
+- Explicit variant replenishment targets per warehouse, with supplier-currency costs, minimum quantities and pack multiples. Manual or opt-in daily planning creates draft POs, counts existing inbound stock and retains the selected receiving destination.
+- Immutable accepted-count and recount history, including original quantities, notes, actors and count sequences; mobile history shows count quantities and variances directly.
+- An administrator stock-reset preview with password, reason and typed confirmation, a dedicated durable queue and result page. The worker rechecks authorization and the approved stock snapshot before an atomic, audited write-off; catalog and transaction history are retained.
+- Configurable country tax billing profiles and retained invoice PDFs, including an India domestic GST profile and variant size-matrix grouping. Tax configuration and invoice issuing have separate organization permissions.
+
+- External file storage for uploads, including S3-compatible services, with configuration examples and an installation-admin connection check that verifies writing, reading and deleting a temporary private object. Existing files retain their original storage disks.
+
+- Stock by warehouse screen with sortable product/variant SKU and location balances, reserved and available quantities, incoming transfers, search, warehouse filters and CSV export. The same warehouse-scoped query backs REST stock-balances and MCP list_stock_balances.
+- Prepared warehouse transfers reserve source-bin stock, shipping removes it from on-hand, and receiving credits the destination. Transfer lines can name variants. Web, REST, GraphQL and MCP transitions share the same checks; existing in-transit transfers retain their original completion behavior.
+- Stock audits count individual variant SKUs. Select a whole warehouse to count each location separately, including variants held away from their parent product's primary location; discrepancies adjust only the counted bins. Scheduled warehouse cycle counts use the same scope.
+- Variant stock per location and warehouse: opening balances, adjustments, sales, receipts, returns and production keep variant bins in step with variant totals. Product pages show variant location balances; warehouse thresholds use active variant balances.
+- Stock reservations (available to promise). Plugins and core can hold on-hand stock against a product total, a location bin, a variant, a serial or part of a batch (`StockReservationService`), and every path that takes stock out (orders on every surface, order edits, adjustments, bin moves, transfers, serial and batch allocation, work orders, approvals, inter-company transfers) now checks against on hand less active holds. Recounts and damage or loss write-offs are never refused; when one leaves fewer units than are held, `reservation_shortfall` fires. Products show on hand, reserved and available, the REST, GraphQL and MCP product payloads carry `reserved_stock` and `available_stock`, and a Reservations page lists holds and lets a stock manager release one. Expired holds are released every five minutes, and a plugin's holds are released when it is uninstalled. With no holds nothing changes.
+- Organization settings support a company logo in the desktop and mobile workspace header. Inventoros branding remains in the footer. PNG, JPEG and WebP uploads are limited to 2 MB and 2048 × 2048 pixels.
+- User details show searchable effective permission grants from the user's base and custom roles, including plugin permissions.
 - `TRUSTED_PROXIES` names the reverse proxies (nginx, Traefik, Caddy, a load balancer) whose `X-Forwarded-*` headers are believed, so the app builds https URLs and Secure cookies behind a TLS-terminating proxy. No proxy is trusted unless configured; the Docker image and compose files default to `private_ranges`.
 - Order and purchase order forms have an optional tax rate (%) beside the tax amount, which fills the amount in from the subtotal after discounts. Only the amount is saved, as before.
 - Queued exports now expire after `EXPORT_RETENTION_DAYS` (default 7): the download link says the export has expired, and a nightly `exports:prune` deletes the file and its record.
@@ -17,13 +258,25 @@ Full release notes, with the pull request behind each change, are on [GitHub Rel
 
 ### Changed
 
+- Operational tables fill the available workspace, with fixed controls and pagination while only table content scrolls. A shared full-table view works across all application tables; legal links sit on one line beneath the table controls.
+- Refined dashboard hierarchy, navigation, typography, spacing and light/dark surfaces, preserving the Inventoros identity. Dialog focus, keyboard navigation, responsive forms, permission recovery and error feedback are consistent across the application.
+- All 14 supported UI languages cover core and bundled plugin interfaces, with reactive language switching, Arabic direction, regional date/number formatting and translated tax validation. Other languages load on demand instead of being downloaded at startup, reducing compressed initial application JavaScript by about 73%.
+- Measured list-query index improvements and redundant-index cleanup support both MySQL and PostgreSQL. Tenant, warehouse, relationship and ordering access paths are covered by query-plan and database regression checks.
 - Creating and starting a stock audit takes a fixed number of queries however many products it covers. The lines are seeded with one `INSERT ... SELECT` and re-snapshotted on start with one `UPDATE`, instead of a save per product; a 20,000-product count went from about 20,000 queries and 7 to 10 seconds per step to under 10 queries and well under a second (SQLite benchmark). Snapshot values and the start lock are unchanged. Scheduled cycle counts use the same path. Benchmark: `php artisan test --group=performance`.
 - Members added from other organizations now receive the organization's notifications (low and out of stock, variant and per-warehouse stock alerts, new orders, portal return requests, approval requests, account activity alerts), can be scheduled report recipients, and appear in the cycle count assignee, warehouse assignment, stock adjustment and activity log user pickers. A withdrawn member stops receiving them and leaves the pickers. Permissions are those held in the organization concerned (stock and new order alerts still need a role assigned there that grants `manage_stock` or `view_orders`; the base role alone does not count), and the Users screens still list home users only.
 - Creating, starting, completing and cancelling a work order run through one service for the web, REST API and MCP `start_work_order`, which until now checked stock on its own without locking the work order.
 - A serial consumed by a work order cannot have its status changed from the serial list or `PUT /products/{id}/serials/{serial}` (409 `consumed`).
+- The GraphQL `createStockAdjustment` mutation refuses to take stock below zero, like the web, REST and MCP adjustments.
 
 ### Fixed
 
+- Notification dropdowns read the actual Inertia response, retain usable content after failures and offer retry feedback. Marking messages read and following their links no longer starts competing navigation requests.
+- Rejected delete and approval actions keep their dialog open, announce the reason and preserve review notes. Permission-sensitive actions and self-deletion affordances match existing server restrictions.
+- Release packages exclude all QA seeders and Playwright configurations, including the application-wide audit harness, while retaining production seeders.
+- Update follow-redirects to 1.16.2 to address [GHSA-mrwp-f3q8-3g9p](https://github.com/advisories/GHSA-mrwp-f3q8-3g9p) in sensitive-header handling across redirects.
+- Update Symfony Mime to 8.1.10 to address [CVE-2026-45070](https://symfony.com/cve-2026-45070), which affects MIME header parameter-name validation.
+- Restored the Log Out button in the authenticated sidebar, including the mobile navigation drawer and accounts with restricted permissions.
+- Customer, supplier and purchase order forms default to the saved organization currency. Currency selectors also include all supported currencies and preserve existing record currencies; customer and supplier creation through the API and imports use the organization default when no currency is supplied.
 - The work order page showed no components, number or creator, and the create form never showed the component preview or warehouse picker.
 - Docker: behind a reverse proxy the page loaded its scripts over http and the browser blocked them, leaving a blank page (#261).
 - Docker: the development stack's worker and scheduler were always reported unhealthy, and the production image's health check failed whenever `SERVER_NAME` was changed (#261).
@@ -193,6 +446,14 @@ Before upgrading: take a database backup you have checked, run `php artisan opti
 
 Releases 1.0.0 to 1.0.8 are described on [GitHub Releases](https://github.com/Inventoros/Inventoros/releases?q=v1.0).
 
-[Unreleased]: https://github.com/Inventoros/Inventoros/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/Inventoros/Inventoros/compare/v2.7.0...HEAD
+[2.7.0]: https://github.com/Inventoros/Inventoros/compare/v2.6.2...v2.7.0
+[2.6.2]: https://github.com/Inventoros/Inventoros/compare/v2.6.1...v2.6.2
+[2.6.1]: https://github.com/Inventoros/Inventoros/compare/v2.6.0...v2.6.1
+[2.6.0]: https://github.com/Inventoros/Inventoros/compare/v2.5.0...v2.6.0
+[2.5.0]: https://github.com/Inventoros/Inventoros/compare/v2.4.0...v2.5.0
+[2.4.0]: https://github.com/Inventoros/Inventoros/compare/v2.3.0...v2.4.0
+[2.3.0]: https://github.com/Inventoros/Inventoros/compare/v2.1.0...v2.3.0
+[2.1.0]: https://github.com/Inventoros/Inventoros/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/Inventoros/Inventoros/compare/v1.0.8...v2.0.0
 [1.0.x]: https://github.com/Inventoros/Inventoros/releases?q=v1.0

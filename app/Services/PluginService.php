@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Exceptions\PluginHookFailed;
+use App\Models\Inventory\StockReservation;
 use App\Models\PermissionSet;
 use App\Models\Plugin;
 use App\Models\Role;
@@ -194,6 +195,8 @@ final class PluginService
 
         $this->refreshRouteCache();
 
+        $this->restartQueueWorkers();
+
         return true;
     }
 
@@ -239,6 +242,8 @@ final class PluginService
         $this->assets->remove($slug);
 
         $this->refreshRouteCache();
+
+        $this->restartQueueWorkers();
 
         if ($failure !== null) {
             throw new PluginHookFailed(
@@ -318,6 +323,12 @@ final class PluginService
             $failures[] = $e;
         }
 
+        try {
+            $this->releasePluginReservations($slug);
+        } catch (\Throwable $e) {
+            $failures[] = $e;
+        }
+
         $this->assets->remove($slug);
 
         if ($plugin) {
@@ -340,6 +351,20 @@ final class PluginService
         }
 
         return true;
+    }
+
+    /**
+     * Release every active stock reservation a deleted plugin holds
+     * (owner_type = its slug), in every organization, so stock it promised
+     * becomes available again. Holds of other plugins and of core stay.
+     */
+    protected function releasePluginReservations(string $slug): void
+    {
+        if ($slug === StockReservation::CORE_OWNER) {
+            return;
+        }
+
+        app(StockReservationService::class)->releaseOwner($slug, StockReservation::UNINSTALLED);
     }
 
     /**
@@ -910,7 +935,7 @@ final class PluginService
     private function isSafeSlug(string $slug): bool
     {
         return $slug !== ''
-            && preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/', $slug) === 1
+            && preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*\z/', $slug) === 1
             && ! str_contains($slug, '..');
     }
 
@@ -918,6 +943,18 @@ final class PluginService
     {
         if (! $this->isSafeSlug($slug)) {
             throw new \RuntimeException('Invalid plugin slug.');
+        }
+    }
+
+    /** Gracefully reload long-running workers after plugin hooks change. */
+    protected function restartQueueWorkers(): void
+    {
+        try {
+            if (Artisan::call('queue:restart') !== 0) {
+                Log::warning('Plugin state changed; run php artisan queue:restart to reload worker hooks.');
+            }
+        } catch (\Throwable) {
+            Log::warning('Could not signal queue workers after a plugin change; run php artisan queue:restart.');
         }
     }
 

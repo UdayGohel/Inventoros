@@ -4,10 +4,13 @@ name: Docker image
 # caught before merge, and publishes it to GHCR on version tags.
 #
 #   v1.2.3 tag -> ghcr.io/inventoros/inventoros:1.2.3, :1.2, :1, :latest
+#
+# Docker Hub is an optional mirror: set the repository variable
+# DOCKERHUB_IMAGE (for example inventoros/inventoros) and the secrets
+# DOCKERHUB_USERNAME and DOCKERHUB_TOKEN, and tags push there too.
 
 on:
   pull_request:
-    branches: [main, master]
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
@@ -22,32 +25,30 @@ env:
   IMAGE: ghcr.io/inventoros/inventoros
 
 jobs:
+  # Pull requests and manual runs: build, smoke test and run the installer
+  # against the image. Nothing is pushed, so this job holds no write scope.
   image:
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GHCR
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Image metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ${{ env.IMAGE }}
+          images: |
+            ${{ env.IMAGE }}
+            ${{ vars.DOCKERHUB_IMAGE }}
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -57,19 +58,18 @@ jobs:
           flavor: |
             latest=auto
 
-      - name: Build (and push on tags)
-        uses: docker/build-push-action@v6
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          push: ${{ startsWith(github.ref, 'refs/tags/v') }}
-          load: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+          push: false
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Smoke test the image
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         env:
           IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
         run: |
@@ -79,7 +79,7 @@ jobs:
             -v inventoros-smoke-plugins:/app/plugins \
             -v inventoros-smoke-plugin-assets:/app/public/plugin-assets \
             -e APP_KEY="base64:$(openssl rand -base64 32)" \
-            -e DB_CONNECTION=sqlite -e DB_DATABASE=/tmp/smoke.sqlite \
+            -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: \
             -e SESSION_DRIVER=file -e CACHE_STORE=file -e QUEUE_CONNECTION=sync \
             "$image"
           for i in $(seq 1 30); do
@@ -89,6 +89,11 @@ jobs:
           curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/up
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/install)" = "200"
           docker exec inventoros-smoke whoami | grep -qx app
+
+          docker exec inventoros-smoke sh -c 'test -s /app/plugins/hello-world/dist/plugin.js && test -s /app/plugins/hello-world/dist/plugin.css && test -s /app/plugins/tax-billing/dist/plugin.js && test -s /app/plugins/tax-billing/dist/plugin.css'
+
+          # Browser fixtures contain known test credentials and never ship.
+          docker exec inventoros-smoke sh -c 'test -z "$(find /app/database/seeders -type f \( -name "E2E*Seeder.php" -o -name "ScreenshotSeeder.php" -o -name "ReadmeDemoSeeder.php" -o -name "DemoDataSeeder.php" \) -print)" && test -z "$(find /app -maxdepth 1 -type f -name "playwright*.config.*" -print)" && test -s /app/database/seeders/DatabaseSeeder.php && test -s /app/database/seeders/RoleSeeder.php'
 
           # The unprivileged web process can install plugins, and a fresh
           # worker/container sees the same files after the web container is gone.
@@ -100,6 +105,91 @@ jobs:
             -v inventoros-smoke-plugin-assets:/app/public/plugin-assets \
             "$image" -c 'test "$(cat /app/plugins/persistence-check.txt)" = plugin && test "$(cat /app/public/plugin-assets/persistence-check.txt)" = asset && test "$(whoami)" = app'
 
+      - name: Installer end to end
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          set -eux
+          version="$(tr -d '\r\n' < VERSION)"
+          # The installer pins ghcr.io/inventoros/inventoros:$version; point
+          # that tag at the image just built, and use this checkout's Compose
+          # files rather than the release's.
+          docker tag "$(printf '%s\n' "$IMAGE_TAGS" | head -n1)" "${IMAGE}:${version}"
+          sudo INVENTOROS_SOURCE_DIR="$PWD" INVENTOROS_SKIP_PULL=true bash scripts/install.sh --version "$version" --dir /tmp/inventoros --port 8090 --yes
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/install)" = "200"
+          sudo grep -q '^APP_KEY=base64:' /tmp/inventoros/.env
+          test "$(sudo stat -c %a /tmp/inventoros/.env)" = "600"
+          key="$(sudo grep '^APP_KEY=' /tmp/inventoros/.env)"
+          # A re-run keeps the secrets and the running stack.
+          sudo INVENTOROS_SOURCE_DIR="$PWD" INVENTOROS_SKIP_PULL=true bash scripts/install.sh --version "$version" --dir /tmp/inventoros --yes
+          test "$(sudo grep '^APP_KEY=' /tmp/inventoros/.env)" = "$key"
+          sudo grep -qx 'APP_PORT=8090' /tmp/inventoros/.env
+          # Moving back to an older release is refused.
+          if sudo INVENTOROS_SOURCE_DIR="$PWD" INVENTOROS_SKIP_PULL=true bash scripts/install.sh --version 1.0.0 --dir /tmp/inventoros --yes; then exit 1; fi
+
+      - name: Installer logs
+        if: failure()
+        run: |
+          sudo cat /tmp/inventoros/install.log || true
+          (cd /tmp/inventoros && sudo docker compose logs --no-color --tail 100) || true
+
       - name: Container logs
         if: failure()
         run: docker logs inventoros-smoke || true
+
+  # Version tags: build and publish. The only job granted packages: write.
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        if: vars.DOCKERHUB_IMAGE != ''
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: |
+            ${{ env.IMAGE }}
+            ${{ vars.DOCKERHUB_IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
+            type=ref,event=pr
+            type=sha,enable=${{ github.event_name == 'workflow_dispatch' }}
+          flavor: |
+            latest=auto
+
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

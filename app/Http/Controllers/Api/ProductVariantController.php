@@ -70,8 +70,9 @@ class ProductVariantController extends Controller
         $validated['is_active'] = $validated['is_active'] ?? true;
         $validated['position'] = $validated['position'] ?? $product->variants()->count();
 
-        $variant = DB::transaction(function () use ($product, $validated) {
+        $variant = DB::transaction(function () use ($product, $validated, $request) {
             $variant = ProductVariant::create($validated);
+            app(ProductService::class)->authorizeNewVariantStock($product, $variant, 'stock', $request->user());
             app(ProductService::class)->recordOpeningVariantStock($variant);
 
             // Mark product as having variants
@@ -196,15 +197,14 @@ class ProductVariantController extends Controller
 
         $validated = $request->validate([
             'quantity' => ['required', 'integer'],
+            'location_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('product_locations', 'id')->where('organization_id', $product->organization_id)->whereNull('deleted_at')],
             'type' => ['required', 'string', 'in:increase,decrease,recount,damage,return,received'],
             'reason' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string'],
         ]);
 
-        // A variant's stock sits at its parent's location, so a restricted
-        // user may only adjust variants of products in their warehouses (the
-        // same rule the stock adjustment surfaces apply to a bin).
-        app(WarehouseAccessService::class)->authorizeLocation($request->user(), $product->location_id);
+        $locationId = isset($validated['location_id']) ? (int) $validated['location_id'] : $product->location_id;
+        app(WarehouseAccessService::class)->authorizeLocation($request->user(), $locationId);
 
         // Applied now, or held for approval (202) when the organization's
         // approval rules cover it: the same path every other manual
@@ -218,6 +218,7 @@ class ProductVariantController extends Controller
                 type: $validated['type'],
                 reason: $validated['reason'] ?? null,
                 notes: $validated['notes'] ?? null,
+                locationId: $locationId,
             );
         } catch (InsufficientStockException $e) {
             return response()->json([
@@ -272,11 +273,11 @@ class ProductVariantController extends Controller
             'variants.*.is_active' => ['nullable', 'boolean'],
         ]);
 
-        $variants = DB::transaction(function () use ($product, $validated) {
+        $variants = DB::transaction(function () use ($product, $validated, $request) {
             $created = [];
             $position = $product->variants()->count();
 
-            foreach ($validated['variants'] as $variantData) {
+            foreach ($validated['variants'] as $index => $variantData) {
                 $variantData['product_id'] = $product->id;
                 $variantData['organization_id'] = $product->organization_id;
                 $variantData['stock'] = $variantData['stock'] ?? 0;
@@ -284,6 +285,7 @@ class ProductVariantController extends Controller
                 $variantData['position'] = $position++;
 
                 $variant = ProductVariant::create($variantData);
+                app(ProductService::class)->authorizeNewVariantStock($product, $variant, "variants.{$index}.stock", $request->user());
                 app(ProductService::class)->recordOpeningVariantStock($variant);
                 $created[] = $variant;
             }

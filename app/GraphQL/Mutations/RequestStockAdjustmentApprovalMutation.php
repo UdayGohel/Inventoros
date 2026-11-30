@@ -11,7 +11,6 @@ use App\Models\Inventory\ProductLocation;
 use App\Models\Inventory\ProductVariant;
 use App\Services\ApprovalService;
 use App\Services\WarehouseAccessService;
-use Closure;
 use GraphQL\Error\Error;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
@@ -62,7 +61,7 @@ class RequestStockAdjustmentApprovalMutation extends Mutation
         ];
     }
 
-    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo, Closure $getSelectFields)
+    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo)
     {
         // Role and token ability are both enforced by RequiresPermissions.
         $user = $this->actor();
@@ -80,10 +79,6 @@ class RequestStockAdjustmentApprovalMutation extends Mutation
 
         if ($locationId !== null && ! ProductLocation::where('id', $locationId)->where('organization_id', $user->organization_id)->exists()) {
             throw new Error('Location not found');
-        }
-
-        if ($locationId !== null && $variant) {
-            throw new Error('Variant stock is not tracked by location. Leave the location empty for a variant.');
         }
 
         // A restricted user may only adjust a bin in one of their warehouses.

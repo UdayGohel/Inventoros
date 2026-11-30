@@ -1,4 +1,8 @@
 <script setup>
+import { useId as useFieldId } from 'vue';
+const fieldIdPrefix = useFieldId();
+import DialogSurface from '@/Components/DialogSurface.vue';
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import PluginSlot from '@/Components/PluginSlot.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
@@ -9,7 +13,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
 import { usePermissions } from '@/composables/usePermissions';
 import { useI18n } from 'vue-i18n';
-import { ArrowLeft, Check, PackageCheck, CheckCircle2, X, PackageOpen } from 'lucide-vue-next';
+import { ArrowLeft, Check, PackageCheck, CheckCircle2, X, PackageOpen } from '@lucide/vue';
 import { formatMoney } from '@/lib/money';
 import { displayDateTime } from '@/lib/dates';
 
@@ -96,7 +100,7 @@ const saveLines = () => {
 
 const selectClass = 'h-8 rounded-md border border-border-subtle bg-surface-canvas px-2 text-xs text-text-primary ds-focus-ring';
 
-const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary';
+const thClass = 'px-4 py-2.5 text-xs font-medium tracking-tight text-text-secondary';
 </script>
 
 <template>
@@ -105,7 +109,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('returns.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('returns.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('returns.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.returns') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -172,9 +176,9 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
         <!-- Plugin Slot: Header -->
         <PluginSlot slot="header" :components="pluginComponents?.header" />
 
-        <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div class="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
             <!-- Left Column: Items & Details -->
-            <div class="space-y-4 lg:col-span-2">
+            <div class="space-y-4 xl:col-span-2">
                 <!-- Return Items -->
                 <Card :padded="false">
                     <div class="flex items-center justify-between gap-2 px-5 pt-5">
@@ -189,12 +193,12 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                     </div>
                     <p v-if="editingLines" class="px-5 pt-1 text-xs text-text-tertiary">{{ t('returns.lines.hint') }}</p>
                     <div class="p-5">
-                        <div v-if="returnOrder.items && returnOrder.items.length > 0" class="w-full overflow-x-auto rounded-lg border border-border-subtle">
+                        <TableViewport v-if="returnOrder.items && returnOrder.items.length > 0" class="w-full overflow-x-auto rounded-lg border border-border-subtle">
                             <table class="min-w-full">
                                 <thead>
                                     <tr class="border-b border-border-subtle">
-                                        <th :class="thClass">{{ t('common.product') }}</th>
-                                        <th :class="thClass">SKU</th>
+                                        <th :class="[thClass, 'text-start']">{{ t('common.product') }}</th>
+                                        <th :class="[thClass, 'text-start']">SKU</th>
                                         <th :class="[thClass, 'text-center']">{{ t('returns.columns.qty') }}</th>
                                         <th :class="[thClass, 'text-center']">{{ t('returns.columns.condition') }}</th>
                                         <th :class="[thClass, 'text-center']">{{ t('returns.columns.restock') }}</th>
@@ -206,7 +210,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                                         :key="item.id"
                                         class="border-b border-border-subtle transition-colors last:border-b-0 hover:bg-surface-overlay"
                                     >
-                                        <td class="min-w-[12rem] px-4 py-3 text-sm font-medium text-text-primary">
+                                        <td class="cell-wrap min-w-[12rem] px-4 py-3 text-sm font-medium text-text-primary">
                                             {{ item.product?.name || item.order_item?.product_name || t('returns.show.unknownProduct') }}
                                             <span v-if="item.variant?.title" class="text-text-secondary"> ({{ item.variant.title }})</span>
                                         </td>
@@ -247,7 +251,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                                     </tr>
                                 </tbody>
                             </table>
-                        </div>
+                        </TableViewport>
 
                         <div v-else class="flex flex-col items-center gap-2 py-8 text-center">
                             <PackageOpen :size="22" class="text-text-tertiary" />
@@ -318,11 +322,11 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                                 <dt class="text-text-secondary">{{ t('returns.show.processedBy') }}</dt>
                                 <dd class="font-medium text-text-primary">{{ returnOrder.processor.name }}</dd>
                             </div>
-                            <div class="border-t border-border-subtle pt-3">
-                                <div class="flex items-center justify-between">
+                            <div class="border-t border-border-subtle pt-3 flex items-center justify-between">
+
                                     <dt class="text-sm font-semibold text-text-primary">{{ t('returns.show.refundAmount') }}</dt>
                                     <dd class="text-xl font-bold tabular-nums text-brand">{{ formatMoney(returnOrder.refund_amount, returnOrder.order?.currency) }}</dd>
-                                </div>
+
                             </div>
                         </dl>
                     </div>
@@ -392,7 +396,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
         </div>
 
         <!-- Reject Modal -->
-        <Teleport to="body">
+        <DialogSurface :show="!!(showRejectModal)" @close="showRejectModal = false">
             <div v-if="showRejectModal" class="fixed inset-0 z-50 flex items-center justify-center" @click="showRejectModal = false">
                 <div class="fixed inset-0 bg-black/50"></div>
 
@@ -408,8 +412,8 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                     </div>
 
                     <div class="mb-6">
-                        <label class="mb-1 block text-sm font-medium text-text-secondary">{{ t('returns.show.rejectReason') }}</label>
-                        <textarea
+                        <label :for="fieldIdPrefix + '-1'" class="mb-1 block text-sm font-medium text-text-secondary">{{ t('returns.show.rejectReason') }}</label>
+                        <textarea :id="fieldIdPrefix + '-1'"
                             v-model="rejectNotes"
                             rows="3"
                             class="w-full rounded-md border border-border-subtle bg-surface-canvas px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring"
@@ -428,7 +432,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                     </div>
                 </div>
             </div>
-        </Teleport>
+        </DialogSurface>
 
         <!-- Plugin Slot: Footer -->
         <PluginSlot slot="footer" :components="pluginComponents?.footer" />

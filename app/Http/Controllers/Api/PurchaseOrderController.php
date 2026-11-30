@@ -8,6 +8,7 @@ use App\Exceptions\ApprovalException;
 use App\Exceptions\BusinessRuleException;
 use App\Exceptions\DocumentEmailException;
 use App\Exceptions\InvalidStateException;
+use App\Http\Controllers\Api\Concerns\HandlesApiResponses;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\PurchaseOrder\ReceivePurchaseOrderRequest;
 use App\Http\Requests\Api\PurchaseOrder\StorePurchaseOrderRequest;
@@ -18,6 +19,7 @@ use App\Models\Purchasing\PurchaseOrder;
 use App\Services\ApprovalService;
 use App\Services\PurchaseOrderEmailService;
 use App\Services\PurchaseOrderService;
+use App\Support\ListSortColumns;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,6 +30,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  */
 class PurchaseOrderController extends Controller
 {
+    use HandlesApiResponses;
+
     /**
      * List purchase orders.
      */
@@ -55,12 +59,12 @@ class PurchaseOrderController extends Controller
             });
 
         // Sorting (allowlist to prevent SQL injection)
-        $allowedSortColumns = ['created_at', 'updated_at', 'order_date', 'po_number', 'status', 'total'];
+        $allowedSortColumns = ListSortColumns::PURCHASE_ORDERS;
         $sortBy = in_array($request->input('sort_by'), $allowedSortColumns) ? $request->input('sort_by') : 'order_date';
-        $sortDir = ($request->input('sort_dir') === 'asc') ? 'asc' : 'desc';
+        $sortDir = strtolower((string) $request->input('sort_dir')) === 'asc' ? 'asc' : 'desc';
         $query->orderBy($sortBy, $sortDir);
 
-        $perPage = min($request->input('per_page', 15), 100);
+        $perPage = $this->perPage($request);
         $purchaseOrders = $query->paginate($perPage);
 
         return PurchaseOrderResource::collection($purchaseOrders);
@@ -119,7 +123,7 @@ class PurchaseOrderController extends Controller
         }
 
         try {
-            $updated = $purchaseOrders->update($purchaseOrder, $request->user()->organization_id, $request->validated());
+            $updated = $purchaseOrders->update($purchaseOrder, $request->user()->organization_id, $request->validated(), $request->user());
         } catch (InvalidStateException $e) {
             return response()->json([
                 'message' => $e->getMessage(),
@@ -249,6 +253,40 @@ class PurchaseOrderController extends Controller
     }
 
     /**
+     * Mark a draft purchase order as sent without emailing the supplier.
+     *
+     * For orders placed with the supplier some other way. Same permission
+     * and approval rules as `send`: 422 `approval_required` while the draft
+     * needs approval, 422 `cannot_send` when the PO is not a draft or has
+     * no items. Nothing is emailed.
+     *
+     * @param  PurchaseOrder  $purchaseOrder  The draft to mark as sent
+     */
+    public function markSent(Request $request, PurchaseOrder $purchaseOrder, PurchaseOrderEmailService $emails): JsonResponse
+    {
+        if ($purchaseOrder->organization_id !== $request->user()->organization_id) {
+            return response()->json([
+                'message' => 'Purchase order not found',
+                'error' => 'not_found',
+            ], 404);
+        }
+
+        try {
+            $purchaseOrder = $emails->markSent($purchaseOrder, $request->user());
+        } catch (DocumentEmailException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'error' => $e->reason,
+            ], $e->status());
+        }
+
+        return response()->json([
+            'message' => 'Purchase order marked as sent',
+            'data' => new PurchaseOrderResource($purchaseOrder),
+        ]);
+    }
+
+    /**
      * Submit a draft purchase order for approval.
      *
      * Only needed when the organization requires approval for this PO
@@ -290,7 +328,14 @@ class PurchaseOrderController extends Controller
             ], 422);
         }
 
-        $purchaseOrder->cancel();
+        try {
+            $purchaseOrder->cancel();
+        } catch (InvalidStateException $e) {
+            return response()->json([
+                'message' => 'This purchase order cannot be cancelled',
+                'error' => $e->errorCode,
+            ], 422);
+        }
 
         return response()->json([
             'message' => 'Purchase order cancelled',

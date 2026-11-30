@@ -50,6 +50,30 @@ class FileUpdateService
      */
     private const WEB_KEEP_IF_PRESENT = ['.htaccess', '.user.ini', 'web.config', 'robots.txt'];
 
+    /**
+     * Names of the entries an update run leaves in the temp directory: the
+     * downloaded package, its extracted copy (and the `_final` folder used
+     * while flattening it), the detached signature, and the folder a backup
+     * is unpacked into during a restore. Only these are ever swept; anything
+     * else in the directory (a plugin upload in flight, say) is left alone.
+     */
+    /**
+     * A restore unpacks the backup into restore_{unix time}_{random}. One
+     * started less than this long ago may still be running (the update lock
+     * it holds expires after 15 minutes, a large restore can take longer),
+     * so the sweep never removes it, whatever age limit it was given.
+     */
+    public const RESTORE_RUNNING_SECONDS = 21600;
+
+    private const RESTORE_FOLDER = '/^restore_(\d{9,11})(?:_|$)/';
+
+    private const TEMP_ARTIFACT_PATTERNS = [
+        '/^update_[A-Za-z0-9_]+\.zip$/',
+        '/^extracted_[A-Za-z0-9_]+$/',
+        '/^signature_[A-Za-z0-9_]+\.sig$/',
+        '/^restore_[A-Za-z0-9_]+$/',
+    ];
+
     /** Matches the line of the cPanel front controller that locates the app. */
     private const LARAVEL_PATH_LINE = '/^([ \t]*)\$laravelPath\s*=\s*[^;]+;/m';
 
@@ -64,12 +88,15 @@ class FileUpdateService
      * @param  string|null  $publicPath  The web root to install into (defaults
      *                                   to public_path(), which honours
      *                                   APP_PUBLIC_PATH on split installs).
+     * @param  string|null  $tempPath  Where downloads are unpacked (defaults
+     *                                 to storage/app/temp).
      */
     public function __construct(
         protected ?string $basePath = null,
         protected ?string $publicPath = null,
+        ?string $tempPath = null,
     ) {
-        $this->tempPath = storage_path('app/temp');
+        $this->tempPath = rtrim($tempPath ?? storage_path('app/temp'), '/\\');
     }
 
     /**
@@ -104,7 +131,13 @@ class FileUpdateService
 
         $zipPath = "{$this->tempPath}/update_".time().'_'.bin2hex(random_bytes(4)).'.zip';
 
-        $this->fetch($url, $zipPath, (int) config('update.max_download_bytes', 200 * 1024 * 1024), 'release');
+        try {
+            $this->fetch($url, $zipPath, (int) config('update.max_download_bytes', 200 * 1024 * 1024), 'release');
+        } catch (\Throwable $e) {
+            $this->removeTempEntry($zipPath);
+
+            throw $e;
+        }
 
         return $zipPath;
     }
@@ -289,17 +322,48 @@ class FileUpdateService
      */
     protected function assertAllowedDownloadUrl(string $url): void
     {
-        $prefixes = (array) config('update.download_url_prefixes', []);
-        foreach ($prefixes as $prefix) {
-            if ($prefix !== '' && str_starts_with($url, $prefix)) {
-                return;
+        // Compare parsed parts, not raw text: https only, the prefix's exact
+        // host and port, and a path that cannot be normalised (by the client
+        // or the server) to somewhere outside the prefix.
+        $host = CanonicalHost::of($url);
+        $path = parse_url($url, PHP_URL_PATH);
+
+        if ($host !== null
+            && strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https'
+            && is_string($path)
+            && $this->isPlainDownloadPath($path)) {
+            $port = parse_url($url, PHP_URL_PORT);
+
+            foreach ((array) config('update.download_url_prefixes', []) as $prefix) {
+                if (! is_string($prefix) || $prefix === ''
+                    || strtolower((string) parse_url($prefix, PHP_URL_SCHEME)) !== 'https'
+                    || CanonicalHost::of($prefix) !== $host
+                    || parse_url($prefix, PHP_URL_PORT) !== $port) {
+                    continue;
+                }
+
+                if (str_starts_with($path, (string) parse_url($prefix, PHP_URL_PATH))) {
+                    return;
+                }
             }
         }
 
         throw new Exception(
             'Update download URL is not in the allowed list. Add the prefix '
-            .'to INVENTOROS_UPDATE_PREFIXES if you trust the source.'
+            .'to INVENTOROS_UPDATE_PREFIXES (the download allowlist) if you trust the source.'
         );
+    }
+
+    /**
+     * A download path with no dot-dot sequence, backslash or percent-encoded
+     * dot, slash or backslash: nothing a client or server could resolve to a
+     * different path than the one compared with the prefix.
+     */
+    private function isPlainDownloadPath(string $path): bool
+    {
+        return ! str_contains($path, '..')
+            && ! str_contains($path, '\\')
+            && preg_match('/%(?:2e|2f|5c)/i', $path) !== 1;
     }
 
     /**
@@ -393,35 +457,45 @@ class FileUpdateService
      */
     public function extractZip(string $zipPath): string
     {
-        $extractPath = "{$this->tempPath}/extracted_".time();
-        File::makeDirectory($extractPath, 0755, true, true);
-
-        $zip = new ZipArchive;
-        if ($zip->open($zipPath) !== true) {
-            throw new Exception('Could not open downloaded ZIP file');
-        }
+        $extractPath = "{$this->tempPath}/extracted_".time().'_'.bin2hex(random_bytes(4));
 
         try {
-            SafeZipExtractor::validate($zip, $extractPath, [
-                'max_entries' => (int) config('update.max_entry_count', 50000),
-                'max_bytes' => (int) config('update.max_extracted_bytes', 300 * 1024 * 1024),
-            ]);
+            File::makeDirectory($extractPath, 0755, true, true);
 
-            // GitHub releases often have a root folder, we need to handle that
-            $zip->extractTo($extractPath);
-        } finally {
-            $zip->close();
-        }
+            $zip = new ZipArchive;
+            if ($zip->open($zipPath) !== true) {
+                throw new Exception('Could not open downloaded ZIP file');
+            }
 
-        // Check if there's a single root directory
-        $contents = File::directories($extractPath);
-        if (count($contents) === 1 && count(File::files($extractPath)) === 0) {
-            // Move contents up one level
-            $rootDir = $contents[0];
-            $tempExtractPath = $extractPath.'_final';
-            File::moveDirectory($rootDir, $tempExtractPath);
-            File::deleteDirectory($extractPath);
-            File::moveDirectory($tempExtractPath, $extractPath);
+            try {
+                SafeZipExtractor::validate($zip, $extractPath, [
+                    'max_entries' => (int) config('update.max_entry_count', 50000),
+                    'max_bytes' => (int) config('update.max_extracted_bytes', 300 * 1024 * 1024),
+                ]);
+
+                // GitHub releases often have a root folder, we need to handle that
+                $zip->extractTo($extractPath);
+            } finally {
+                $zip->close();
+            }
+
+            // Check if there's a single root directory
+            $contents = File::directories($extractPath);
+            if (count($contents) === 1 && count(File::files($extractPath)) === 0) {
+                // Move contents up one level
+                $rootDir = $contents[0];
+                $tempExtractPath = $extractPath.'_final';
+                File::moveDirectory($rootDir, $tempExtractPath);
+                File::deleteDirectory($extractPath);
+                File::moveDirectory($tempExtractPath, $extractPath);
+            }
+        } catch (\Throwable $e) {
+            // The caller never learns the folder's name when extraction
+            // fails, so nothing may be left behind here.
+            $this->removeTempEntry($extractPath);
+            $this->removeTempEntry($extractPath.'_final');
+
+            throw $e;
         }
 
         return $extractPath;
@@ -432,7 +506,8 @@ class FileUpdateService
      * is touched.
      *
      * The package must carry a release.json manifest for the expected
-     * version and the cPanel layout, this server's PHP must be inside the
+     * version and the cPanel layout, that version must be newer than the
+     * installed one, this server's PHP must be inside the
      * manifest's supported range, the package must contain the files the
      * installer relies on, and the web root must be locatable.
      *
@@ -471,6 +546,23 @@ class FileUpdateService
             throw new Exception("The release package is for version {$version}, not ".ltrim($expectedVersion, 'v').'.');
         }
 
+        // The manifest and VERSION file are inside the signed archive; the
+        // release API's tag name is not. Only ever move forward: an older
+        // signed release could bring back fixed vulnerabilities, and
+        // migrations only run forward.
+        $packagedVersionFile = $extractPath.'/inventoros/VERSION';
+        if (is_file($packagedVersionFile) && ltrim(trim((string) file_get_contents($packagedVersionFile)), 'v') !== $version) {
+            throw new Exception('The release package is inconsistent: inventoros/VERSION does not match '.self::MANIFEST.'.');
+        }
+
+        $installed = $this->installedVersion();
+        if (! version_compare($version, $installed, '>')) {
+            throw new Exception(
+                "Inventoros {$version} is not newer than the installed version {$installed}. "
+                .'The updater only installs newer releases; restore a backup to go back.'
+            );
+        }
+
         $minPhp = trim((string) ($manifest['min_php'] ?? ''));
         if ($minPhp !== '' && version_compare($this->phpVersion(), $minPhp, '<')) {
             throw new Exception(
@@ -504,9 +596,73 @@ class FileUpdateService
             );
         }
 
+        $unwritable = $this->unwritablePaths($extractPath);
+        if ($unwritable !== []) {
+            $shown = array_slice($unwritable, 0, 5);
+            $more = count($unwritable) > count($shown) ? ' and '.(count($unwritable) - count($shown)).' more' : '';
+
+            throw new Exception(
+                'The update cannot replace the application files: '.implode(', ', $shown).$more
+                .' cannot be written by the user PHP runs as. Nothing was changed. On Docker, upgrade by '
+                .'pulling the new image instead; otherwise give that user write access and run the update again.'
+            );
+        }
+
         $manifest['version'] = $version;
 
         return $manifest;
+    }
+
+    /**
+     * The existing paths installRelease() would have to write but this
+     * process cannot: the application directory, the entries the package
+     * replaces in it, the web root and the web root entries it overwrites.
+     *
+     * Checked before maintenance mode, because a failure halfway through the
+     * file swap also stops the rollback (it writes the same paths), which
+     * leaves the site in maintenance mode. The Docker image keeps its code
+     * owned by root, so the in-app updater must stop here there.
+     *
+     * @return array<int, string>
+     */
+    public function unwritablePaths(string $extractPath): array
+    {
+        $paths = [];
+        $check = function (string $path) use (&$paths): void {
+            if (file_exists($path) && ! is_writable($path)) {
+                $paths[] = $path;
+            }
+        };
+
+        $base = $this->basePath();
+        $check($base);
+        foreach ($this->entries($extractPath.'/inventoros') as $name) {
+            if (! in_array($name, self::APP_SKIP, true) && ! $this->isEnvFile($name)) {
+                $check("{$base}/{$name}");
+            }
+        }
+
+        $webRoot = $this->publicPath();
+        $check($webRoot);
+        foreach ($this->entries($extractPath.'/public_html') as $name) {
+            if (! in_array($name, self::WEB_SKIP, true) && ! in_array($name, self::WEB_KEEP_IF_PRESENT, true)) {
+                $check("{$webRoot}/{$name}");
+            }
+        }
+
+        return array_values(array_unique($paths));
+    }
+
+    /**
+     * The version recorded in the install's VERSION file ('1.0.0' when it
+     * has none, as UpdateService reports).
+     */
+    public function installedVersion(): string
+    {
+        $file = $this->basePath().'/VERSION';
+        $version = is_file($file) ? ltrim(trim((string) file_get_contents($file)), 'v') : '';
+
+        return $version !== '' ? $version : '1.0.0';
     }
 
     /**
@@ -912,20 +1068,157 @@ class FileUpdateService
     }
 
     /**
-     * Cleanup temporary files after update.
+     * Remove one update run's temporary files: the downloaded package and
+     * its extracted copy (plus the `_final` folder used while flattening it).
+     * Either may be null when the run stopped before creating it.
      *
-     * @param  string  $zipPath  Path to the downloaded ZIP file
-     * @param  string  $extractPath  Path to the extracted directory
+     * @param  string|null  $zipPath  Path to the downloaded ZIP file
+     * @param  string|null  $extractPath  Path to the extracted directory
+     *
+     * @throws \RuntimeException When an entry exists but cannot be removed.
      */
-    public function cleanup(string $zipPath, string $extractPath): void
+    public function cleanup(?string $zipPath, ?string $extractPath): void
     {
-        if (File::exists($zipPath)) {
-            File::delete($zipPath);
+        $failed = [];
+        $paths = array_filter([$zipPath, $extractPath, $extractPath === null ? null : $extractPath.'_final']);
+
+        foreach ($paths as $path) {
+            if (! $this->removeTempEntry($path)) {
+                $failed[] = basename($path);
+            }
         }
 
-        if (File::exists($extractPath)) {
-            File::deleteDirectory($extractPath);
+        if ($failed !== []) {
+            throw new \RuntimeException('Could not remove update temp files: '.implode(', ', $failed));
         }
+    }
+
+    /**
+     * Delete update leftovers from the temp directory: downloaded packages,
+     * extracted packages, signatures and restore folders (see
+     * TEMP_ARTIFACT_PATTERNS). Nothing else in the directory is touched.
+     *
+     * @param  int|null  $olderThanSeconds  Only entries last modified at least
+     *                                      this long ago; null for all of them.
+     * @param  bool  $dryRun  Report what would be removed without removing it.
+     * @return array{removed: list<string>, failed: list<string>, bytes: int}
+     */
+    public function removeTempArtifacts(?int $olderThanSeconds = null, bool $dryRun = false): array
+    {
+        $result = ['removed' => [], 'failed' => [], 'bytes' => 0];
+        $cutoff = $olderThanSeconds === null ? null : time() - max(0, $olderThanSeconds);
+
+        // A temp directory that is itself a link is not swept: deleting
+        // through it would reach outside storage.
+        if (! is_dir($this->tempPath) || is_link($this->tempPath)) {
+            return $result;
+        }
+
+        foreach ($this->entries($this->tempPath) as $name) {
+            if (! $this->isTempArtifact($name)) {
+                continue;
+            }
+
+            $path = "{$this->tempPath}/{$name}";
+            $stat = @lstat($path);
+            if ($stat === false || ($cutoff !== null && $stat['mtime'] > $cutoff) || $this->restoreMayBeRunning($name)) {
+                continue;
+            }
+
+            $bytes = $this->entrySize($path);
+
+            if (! $dryRun && ! $this->removeTempEntry($path)) {
+                $result['failed'][] = $name;
+
+                continue;
+            }
+
+            $result['removed'][] = $name;
+            $result['bytes'] += $bytes;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Whether a restore_* folder belongs to a restore started recently
+     * enough to still be running (judged by the start time in its name).
+     */
+    private function restoreMayBeRunning(string $name): bool
+    {
+        if (preg_match(self::RESTORE_FOLDER, $name, $match) !== 1) {
+            return false;
+        }
+
+        return (int) $match[1] > time() - self::RESTORE_RUNNING_SECONDS;
+    }
+
+    /**
+     * Whether a temp directory entry name is one an update run creates.
+     */
+    public function isTempArtifact(string $name): bool
+    {
+        foreach (self::TEMP_ARTIFACT_PATTERNS as $pattern) {
+            if (preg_match($pattern, $name) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Remove one temp file or folder without following symbolic links: a
+     * link is removed itself, never what it points at, and links inside a
+     * folder are unlinked rather than descended into.
+     *
+     * @return bool False when the entry exists but could not be removed.
+     */
+    protected function removeTempEntry(string $path): bool
+    {
+        if (is_link($path)) {
+            // A link to a directory is removed with rmdir() on Windows.
+            return @unlink($path) || @rmdir($path) || ! is_link($path);
+        }
+
+        if (is_dir($path)) {
+            File::deleteDirectory($path);
+
+            return ! file_exists($path);
+        }
+
+        if (! file_exists($path)) {
+            return true;
+        }
+
+        return @unlink($path) || ! file_exists($path);
+    }
+
+    /**
+     * Bytes held by a temp entry, not counting anything behind a link.
+     */
+    protected function entrySize(string $path): int
+    {
+        if (is_link($path)) {
+            return 0;
+        }
+
+        if (! is_dir($path)) {
+            return (int) @filesize($path);
+        }
+
+        $bytes = 0;
+        $items = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS),
+        );
+
+        foreach ($items as $item) {
+            if (! $item->isLink() && $item->isFile()) {
+                $bytes += (int) $item->getSize();
+            }
+        }
+
+        return $bytes;
     }
 
     /**

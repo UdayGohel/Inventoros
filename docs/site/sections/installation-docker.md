@@ -2,12 +2,14 @@ Inventoros publishes a production Docker image to the GitHub Container Registry 
 
 ```
 ghcr.io/inventoros/inventoros:latest   # newest release
-ghcr.io/inventoros/inventoros:2.0.0    # an exact release
-ghcr.io/inventoros/inventoros:2.0      # newest patch of a minor line
+ghcr.io/inventoros/inventoros:2.8.0    # an exact release
+ghcr.io/inventoros/inventoros:2.3      # newest patch of a minor line
 ghcr.io/inventoros/inventoros:2        # newest release of a major line
 ```
 
-There is no image for releases before v2.0.0. If `docker compose pull` cannot fetch the image (for example `unauthorized` or `denied`), build it from a checkout instead: see [Building the image yourself](#building-the-image-yourself).
+There is no image for releases before v2.0.0. Images are built for x86_64 (amd64); on ARM servers, see [Building the image yourself](#building-the-image-yourself).
+
+On a Linux server, the [one-command installer](installation-linux) does everything on this page for you: it installs Docker, writes the `.env`, pins the release and starts the stack. Read on to set it up by hand or to customize it.
 
 The image runs PHP 8.4 under FrankenPHP (Caddy and PHP in one process), serves the app on port 8080 as a non-root user, and ships with production settings: `APP_ENV=production`, `APP_DEBUG=false`, OPcache on, and config, route, view and event caches built at start. The `mysqldump`, `pg_dump` and `sqlite3` clients are included so the built-in backups can capture the database.
 
@@ -21,20 +23,22 @@ The image runs PHP 8.4 under FrankenPHP (Caddy and PHP in one process), serves t
 
 The repository contains a ready-to-use `docker-compose.prod.yml` that runs four containers: the web app, a queue worker, the scheduler, and PostgreSQL 17.
 
-1. Download the compose file into an empty directory:
+1. Download the compose file for the release you want into an empty directory:
 
 ```bash
 mkdir inventoros && cd inventoros
-curl -fsSLO https://raw.githubusercontent.com/Inventoros/Inventoros/main/docker-compose.prod.yml
+curl -fsSLO https://raw.githubusercontent.com/Inventoros/Inventoros/v2.8.0/docker-compose.prod.yml
 ```
 
-2. Create a `.env` file next to it:
+2. Create a `.env` file next to it, pinning the same release:
 
 ```bash
 cat > .env <<EOF
 APP_KEY=base64:$(openssl rand -base64 32)
 APP_URL=https://inventory.example.com
 DB_PASSWORD=$(openssl rand -hex 24)
+INVENTOROS_SETUP_TOKEN=$(openssl rand -hex 24)
+INVENTOROS_IMAGE=ghcr.io/inventoros/inventoros:2.8.0
 EOF
 ```
 
@@ -46,7 +50,7 @@ Keep this file safe. `APP_KEY` encrypts sessions and stored secrets, so changing
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-4. Open `APP_URL/install` (or http://localhost:8080/install) and complete the web installer. On the database step enter host `db`, port `5432`, database `inventoros`, user `inventoros` and the `DB_PASSWORD` from your `.env`.
+4. Open `APP_URL/install` (or http://localhost:8080/install) and complete the web installer. Unlock it with the `INVENTOROS_SETUP_TOKEN` from your `.env`. Without one, the app generates a token; show it with `docker compose -f docker-compose.prod.yml exec app cat storage/app/private/setup-token`. On the database step enter host `db`, port `5432`, database `inventoros`, user `inventoros` and the `DB_PASSWORD` from your `.env`.
 
 ## What runs where
 
@@ -117,6 +121,10 @@ The usual setup runs nginx, Traefik, Caddy or a cloud load balancer in front of 
 2. The proxy sends the standard forwarding headers: `Host`, `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host` and `X-Forwarded-Port`.
 3. Inventoros trusts the proxy, so it believes those headers. `TRUSTED_PROXIES` defaults to `private_ranges`, which covers a proxy running on the Docker host or in another container. For a proxy elsewhere, set its address: `TRUSTED_PROXIES=203.0.113.20`, or a comma-separated list of addresses and CIDR ranges.
 
+`private_ranges` also trusts every other machine on a private network. If people reach Inventoros directly on your LAN (no proxy in front), any of them could send their own `X-Forwarded-For` header and appear to come from another address, which weakens per-address rate limits and the IP addresses recorded in the activity log. In that case, or once you know your proxy's address, set `TRUSTED_PROXIES` to exactly that address (for example the Docker bridge gateway, `172.17.0.1`), or leave it empty to trust no proxy at all.
+
+The image keeps the application code owned by `root`; the app user can write only to `storage/`, `bootstrap/cache/`, `public/`, `plugins/` and `.env`. Upgrade by pulling a new image, never with the in-app updater.
+
 `TRUSTED_PROXIES` support landed after v2.0.0: the published `2.0.0` image does not read it and trusts no proxy, so behind a TLS-terminating proxy it builds `http://` URLs. Until the next release is published, [build the image yourself](#building-the-image-yourself) from the main branch.
 
 If the proxy is not trusted, the app sees plain HTTP: the page's scripts and styles are requested over `http://`, the browser blocks them as mixed content, and you see an empty page (or only the browser tab icon) with "Mixed Content" errors in the browser console.
@@ -174,7 +182,7 @@ docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-Pin a version with `INVENTOROS_IMAGE=ghcr.io/inventoros/inventoros:2.0.0` in `.env` if you prefer to upgrade deliberately. Do not use the in-app updater inside a container: it replaces files in the running container, and those changes are lost when the container is recreated.
+With a pinned release, change `INVENTOROS_IMAGE` in `.env` to the new version (for example `ghcr.io/inventoros/inventoros:2.8.0`) before pulling. Back up first: see [Updates & Backups](updates). Do not use the in-app updater inside a container: it replaces files in the running container, and those changes are lost when the container is recreated.
 
 ## Building the image yourself
 

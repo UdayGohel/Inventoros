@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Enums\TrackingType;
+use App\Http\Controllers\Api\Concerns\HandlesApiResponses;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProductSerialResource;
 use App\Models\Inventory\Product;
 use App\Models\Inventory\ProductSerial;
+use App\Services\StockReservationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -20,6 +22,8 @@ use Illuminate\Validation\Rule;
  */
 class SerialTrackingController extends Controller
 {
+    use HandlesApiResponses;
+
     /**
      * List serial numbers for a product.
      */
@@ -35,7 +39,7 @@ class SerialTrackingController extends Controller
             $query->withStatus($request->input('status'));
         }
 
-        $serials = $query->latest()->paginate(min((int) $request->input('per_page', 15), 100));
+        $serials = $query->latest()->paginate($this->perPage($request));
 
         return ProductSerialResource::collection($serials);
     }
@@ -136,6 +140,9 @@ class SerialTrackingController extends Controller
             // A serial built into a product by a work order is part of that
             // work order's record; freeing it here would leave the unit
             // counted both inside the assembly and on the shelf.
+            if ($locked->status === ProductSerial::STATUS_WRITTEN_OFF) {
+                return response()->json(['message' => 'This serial was written off by an administrator stock reset.', 'error' => 'written_off'], 409);
+            }
             if ($locked->status === ProductSerial::STATUS_CONSUMED) {
                 return response()->json([
                     'message' => 'This serial was consumed by a work order and cannot change status.',
@@ -144,6 +151,18 @@ class SerialTrackingController extends Controller
             }
 
             $target = $validated['status'];
+
+            // A serial held by a stock reservation stays available until its
+            // owner consumes or releases the hold.
+            if ($locked->status === ProductSerial::STATUS_AVAILABLE
+                && $target !== ProductSerial::STATUS_AVAILABLE
+                && app(StockReservationService::class)->isSerialHeld((int) $locked->id)) {
+                return response()->json([
+                    'message' => 'This serial number is reserved. Release its reservation first.',
+                    'error' => 'serial_reserved',
+                ], 409);
+            }
+
             $allocating = in_array($target, [ProductSerial::STATUS_SOLD, ProductSerial::STATUS_RESERVED], true);
             $alreadyAllocated = in_array($locked->status, [ProductSerial::STATUS_SOLD, ProductSerial::STATUS_RESERVED], true);
             // reserved -> sold is the legitimate completion of a reservation.

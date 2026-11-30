@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuthenticateStaffSession;
 use App\Http\Middleware\CheckApiPermission;
 use App\Http\Middleware\CheckInstallation;
 use App\Http\Middleware\CheckPermission;
@@ -9,13 +10,13 @@ use App\Http\Middleware\EnsureTwoFactorVerified;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureUserIsManager;
 use App\Http\Middleware\HandleInertiaRequests;
-use App\Http\Middleware\RejectNonNumericModelKeys;
 use App\Http\Middleware\LogAccessDenied;
 use App\Http\Middleware\Portal\AuthenticatePortalContact;
 use App\Http\Middleware\Portal\HandlePortalInertiaRequests;
 use App\Http\Middleware\Portal\RedirectIfPortalAuthenticated;
 use App\Http\Middleware\Portal\ResolvePortalOrganization;
 use App\Http\Middleware\Portal\UsePortalGuard;
+use App\Http\Middleware\RejectNonNumericModelKeys;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\UseFileDriversUntilInstalled;
@@ -52,6 +53,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Inventory installations and their customer portals are private apps.
+        $middleware->prepend(\App\Http\Middleware\PreventSearchIndexing::class);
         // Behind a TLS-terminating reverse proxy, believe the proxy's
         // X-Forwarded-* headers so URLs, redirects and Secure cookies use the
         // public scheme and host. Which proxies are trusted comes from
@@ -75,11 +78,12 @@ $app = Application::configure(basePath: dirname(__DIR__))
         );
         $middleware->api(prepend: [RejectNonNumericModelKeys::class]);
         $middleware->prependToPriorityList(
-            before: \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            before: SubstituteBindings::class,
             prepend: RejectNonNumericModelKeys::class,
         );
 
         $middleware->web(append: [
+            AuthenticateStaffSession::class,
             AddLinkHeadersForPreloadedAssets::class,
             CheckInstallation::class,
             SetLocale::class,
@@ -137,6 +141,21 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // No-op when SENTRY_LARAVEL_DSN is empty (the default), so this is
         // inert until an operator opts in.
         Integration::handles($exceptions);
+        $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, \Throwable $exception, Request $request) {
+            // Staff browser visits receive the same localized recovery page as
+            // Inertia navigation. JSON/API and customer-portal contracts stay intact.
+            if ($response->getStatusCode() !== 403 || ! $request->isMethod('GET') || $request->expectsJson()
+                || $request->is('api/*', 'portal/*') || ! ($request->user() instanceof \App\Models\User)) {
+                return $response;
+            }
+            $previous = url()->previous();
+            if ($previous === $request->fullUrl() || ! str_starts_with($previous, $request->getSchemeAndHttpHost().'/')) {
+                $previous = route('dashboard');
+            }
+
+            return \Inertia\Inertia::render('Errors/403', ['previousUrl' => $previous])
+                ->toResponse($request)->setStatusCode(403);
+        });
     })->create();
 
 // Split (cPanel) installs keep the web root outside the app directory. The

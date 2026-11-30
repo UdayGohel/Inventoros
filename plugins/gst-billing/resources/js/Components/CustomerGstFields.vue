@@ -43,8 +43,8 @@ const fieldError = 'mt-1 text-xs text-status-danger';
 </script>
 
 <template>
-    <template v-if="gst">
-        <div class="border-t border-border-subtle pt-4 md:col-span-2">
+    <div v-if="gst" class="mt-4 grid grid-cols-1 gap-4 border-t border-border-subtle pt-4 md:grid-cols-2">
+        <div class="md:col-span-2">
             <h4 class="text-sm font-semibold text-text-primary">GST (India)</h4>
             <p :class="fieldHelp">Printed on tax invoices. The customer's state decides CGST + SGST (same state as you) or IGST.</p>
         </div>
@@ -91,5 +91,5 @@ const fieldError = 'mt-1 text-xs text-status-danger';
             <input id="gst_trade_name" v-model="gst.trade_name" type="text" placeholder="As on the GST certificate" :class="fieldInput" />
             <p v-if="error('trade_name')" :class="fieldError">{{ error('trade_name') }}</p>
         </div>
-    </template>
+    </div>
 </template>

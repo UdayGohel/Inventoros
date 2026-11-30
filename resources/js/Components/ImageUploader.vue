@@ -155,12 +155,12 @@ const formatFileSize = (bytes) => {
                     />
                     
                     <!-- Primary Badge -->
-                    <div v-if="index === 0" class="absolute top-2 left-2 px-2 py-1 bg-brand text-white text-xs font-semibold rounded">
+                    <div v-if="index === 0" class="absolute top-2 start-2 px-2 py-1 bg-brand-solid text-brand-solid-foreground text-xs font-semibold rounded">
                         {{ t('common.primary') }}
                     </div>
 
                     <!-- Overlay on hover -->
-                    <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-50 transition flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100">
+                    <div class="absolute inset-0 bg-black/0 group-hover:bg-black/50 transition flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100">
                         <!-- Move Left -->
                         <button
                             v-if="index > 0"

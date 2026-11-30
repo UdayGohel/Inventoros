@@ -651,6 +651,8 @@ final class WebhookEventSubscriber
                 'price' => $product->price,
                 'purchase_price' => $product->purchase_price,
                 'stock' => $product->stock,
+                // Products sold by variant keep their stock on the variants.
+                'total_stock' => $product->total_stock,
                 'min_stock' => $product->min_stock,
                 'is_active' => $product->is_active,
                 'category_id' => $product->category_id,
@@ -747,6 +749,7 @@ final class WebhookEventSubscriber
                 'order_date' => $order->order_date,
                 'shipped_at' => $order->shipped_at?->toIso8601String(),
                 'delivered_at' => $order->delivered_at?->toIso8601String(),
+                'backordered_at' => $order->backordered_at?->toIso8601String(),
                 'created_at' => $order->created_at?->toIso8601String(),
                 'updated_at' => $order->updated_at?->toIso8601String(),
                 'items' => $order->items->map(fn ($item) => [
@@ -755,6 +758,8 @@ final class WebhookEventSubscriber
                     'product_name' => $item->product_name,
                     'sku' => $item->sku,
                     'quantity' => $item->quantity,
+                    'quantity_fulfilled' => $item->quantity_fulfilled,
+                    'quantity_backordered' => (int) $item->quantity_backordered,
                     'unit_price' => $item->unit_price,
                     'subtotal' => $item->subtotal,
                     'total' => $item->total,

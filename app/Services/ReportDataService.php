@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Http\Middleware\CheckApiPermission;
+use App\Models\Auth\Organization;
+use App\Models\Inventory\Product;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Query\Builder;
@@ -111,6 +114,9 @@ class ReportDataService
                     'supplier_name' => ['label' => 'Supplier', 'type' => 'string'],
                     'status' => ['label' => 'Status', 'type' => 'string'],
                     'total' => ['label' => 'Total', 'type' => 'currency'],
+                    'currency' => ['label' => 'Currency', 'type' => 'string'],
+                    'exchange_rate' => ['label' => 'Exchange Rate', 'type' => 'number'],
+                    'converted_total' => ['label' => 'Total (Organization Currency)', 'type' => 'currency'],
                     'order_date' => ['label' => 'Order Date', 'type' => 'date'],
                     'created_at' => ['label' => 'Created', 'type' => 'date'],
                 ],
@@ -151,7 +157,7 @@ class ReportDataService
         $rows = match ($dataSource) {
             'products' => $this->queryProducts($organizationId, $columns, $filters, $sort),
             'orders' => $this->queryOrders($organizationId, $columns, $filters, $sort),
-            'stock_adjustments' => $this->queryStockAdjustments($organizationId, $columns, $filters, $sort),
+            'stock_adjustments' => $this->queryStockAdjustments($user, $organizationId, $columns, $filters, $sort),
             'customers' => $this->queryCustomers($organizationId, $columns, $filters, $sort),
             'suppliers' => $this->querySuppliers($organizationId, $columns, $filters, $sort),
             'purchase_orders' => $this->queryPurchaseOrders($organizationId, $columns, $filters, $sort),
@@ -207,7 +213,10 @@ class ReportDataService
     {
         $permission = self::SOURCE_PERMISSION[$dataSource] ?? null;
 
-        if ($permission !== null && ! $user->hasPermission($permission)) {
+        // The route checks only view_reports against a scoped token; the
+        // source permission must be allowed by the token too.
+        if ($permission !== null && (! $user->hasPermission($permission)
+            || ! CheckApiPermission::tokenAllows($user->currentAccessToken())($permission))) {
             throw new AuthorizationException(
                 "You do not have permission to report on the {$dataSource} data source."
             );
@@ -268,7 +277,12 @@ class ReportDataService
      */
     private function queryProducts(int $organizationId, array $columns, ?array $filters, ?array $sort): Collection
     {
-        $query = DB::table('products')
+        // Expose the computed quantity as a numeric column so selections,
+        // bound filters and sorting use exactly the same stock definition.
+        $integerType = in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true) ? 'SIGNED' : 'INTEGER';
+        $stock = DB::table('products')->select('products.*')
+            ->selectRaw('CAST('.Product::effectiveStockSql()." AS {$integerType}) AS report_stock");
+        $query = DB::query()->fromSub($stock, 'products')
             ->leftJoin('product_categories', 'products.category_id', '=', 'product_categories.id')
             ->leftJoin('product_locations', 'products.location_id', '=', 'product_locations.id')
             ->where('products.organization_id', $organizationId)
@@ -278,7 +292,7 @@ class ReportDataService
         $columnMap = [
             'name' => 'products.name',
             'sku' => 'products.sku',
-            'stock' => 'products.stock',
+            'stock' => 'products.report_stock as stock',
             'price' => 'products.price',
             'purchase_price' => 'products.purchase_price',
             'category_name' => 'product_categories.name as category_name',
@@ -292,7 +306,7 @@ class ReportDataService
         $filterMap = [
             'name' => 'products.name',
             'sku' => 'products.sku',
-            'stock' => 'products.stock',
+            'stock' => 'products.report_stock',
             'price' => 'products.price',
             'purchase_price' => 'products.purchase_price',
             'category_name' => 'product_categories.name',
@@ -354,11 +368,13 @@ class ReportDataService
     /**
      * Query stock adjustments data source.
      */
-    private function queryStockAdjustments(int $organizationId, array $columns, ?array $filters, ?array $sort): Collection
+    private function queryStockAdjustments(User $user, int $organizationId, array $columns, ?array $filters, ?array $sort): Collection
     {
         $query = DB::table('stock_adjustments')
             ->leftJoin('products', 'stock_adjustments.product_id', '=', 'products.id')
             ->where('stock_adjustments.organization_id', $organizationId);
+
+        app(WarehouseAccessService::class)->scopeByLocation($query, $user, 'stock_adjustments.location_id');
 
         $columnMap = [
             'product_name' => 'products.name as product_name',
@@ -545,12 +561,22 @@ class ReportDataService
             ->where('purchase_orders.organization_id', $organizationId)
             ->whereNull('purchase_orders.deleted_at');
 
+        // converted_total: the total in the organization's currency. A PO in
+        // that currency has no snapshot, so its own total is used; a foreign
+        // one without a recorded rate stays empty rather than mixing
+        // currencies.
+        $organizationCurrency = Organization::currencyFor($organizationId);
+        $organizationCurrency = preg_match('/^[A-Z]{3}\z/', $organizationCurrency) === 1 ? $organizationCurrency : 'USD';
+        $convertedTotal = DB::raw('CASE WHEN purchase_orders.exchange_rate IS NOT NULL THEN purchase_orders.converted_total WHEN UPPER(purchase_orders.currency) = \''.$organizationCurrency.'\' THEN purchase_orders.total ELSE NULL END');
+
         $columnMap = [
             'po_number' => 'purchase_orders.po_number',
             'supplier_name' => 'suppliers.name as supplier_name',
             'status' => 'purchase_orders.status',
             'total' => 'purchase_orders.total',
-            'order_date' => 'purchase_orders.order_date',
+            'currency' => 'purchase_orders.currency',
+            'exchange_rate' => 'purchase_orders.exchange_rate',
+            'converted_total' => DB::raw($convertedTotal->getValue(DB::connection()->getQueryGrammar()).' as converted_total'),            'order_date' => 'purchase_orders.order_date',
             'created_at' => 'purchase_orders.created_at',
         ];
 
@@ -559,6 +585,9 @@ class ReportDataService
             'supplier_name' => 'suppliers.name',
             'status' => 'purchase_orders.status',
             'total' => 'purchase_orders.total',
+            'currency' => 'purchase_orders.currency',
+            'exchange_rate' => 'purchase_orders.exchange_rate',
+            'converted_total' => $convertedTotal,
             'order_date' => 'purchase_orders.order_date',
             'created_at' => 'purchase_orders.created_at',
         ];
@@ -567,6 +596,12 @@ class ReportDataService
         $query->select($selectColumns);
 
         $this->applyFilters($query, $filters, $filterMap);
+        // applyFilters leaves expressions to HAVING; this one is per row.
+        foreach ($filters ?? [] as $filter) {
+            if (($filter['field'] ?? null) === 'converted_total' && in_array($filter['operator'] ?? null, self::VALID_OPERATORS, true)) {
+                $this->applyFilterCondition($query, $convertedTotal, $filter['operator'], $filter['value'] ?? null, 'where');
+            }
+        }
         $this->applySorting($query, $sort, $filterMap);
 
         return $query->limit($this->maxRows())->get();

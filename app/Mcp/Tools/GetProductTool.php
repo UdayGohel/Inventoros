@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Mcp\Tools;
 
 use App\Mcp\Concerns\AuthenticatesMcpRequest;
+use App\Mcp\Support\UntrustedText;
 use App\Models\Inventory\Product;
+use App\Models\Inventory\ProductSupplier;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Laravel\Mcp\Request;
@@ -48,14 +50,17 @@ class GetProductTool extends Tool
             'id' => $product->id,
             'sku' => $product->sku,
             'name' => $product->name,
-            'description' => $product->description,
+            'description' => UntrustedText::wrap($product->description),
             'barcode' => $product->barcode,
             'price' => $product->price,
             'selling_price' => $product->selling_price,
             'purchase_price' => $product->purchase_price,
+            'tax_rate' => $product->tax_rate,
             'currency' => $product->currency,
             'stock' => $product->stock,
             'total_stock' => $product->total_stock,
+            'reserved_stock' => $product->reserved_stock,
+            'available_stock' => $product->available_stock,
             'min_stock' => $product->min_stock,
             'max_stock' => $product->max_stock,
             'reorder_point' => $product->reorder_point,
@@ -70,13 +75,18 @@ class GetProductTool extends Tool
                 'name' => $s->name,
                 'supplier_sku' => $s->pivot?->supplier_sku,
                 'cost_price' => $s->pivot?->cost_price,
+                'cost_currency' => ProductSupplier::costCurrencyOf($s),
                 'lead_time_days' => $s->pivot?->lead_time_days,
                 'is_primary' => (bool) $s->pivot?->is_primary,
             ])->all(),
             'options' => $product->options->map(fn ($o) => $o->only(['id', 'name', 'values']))->all(),
-            'active_variants' => $product->activeVariants->map(fn ($v) => $v->only(['id', 'sku', 'stock', 'price']))->all(),
+            'active_variants' => $product->activeVariants->map(fn ($v) => $v->only(['id', 'sku', 'stock', 'price']) + [
+                'reserved_stock' => $v->reserved_stock,
+                'available_stock' => $v->available_stock,
+            ])->all(),
             'created_at' => $product->created_at?->toIso8601String(),
             'updated_at' => $product->updated_at?->toIso8601String(),
+            UntrustedText::NOTICE_KEY => UntrustedText::NOTICE,
         ]);
     }
 }

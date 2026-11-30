@@ -4,7 +4,7 @@ import PageHeader from '@/Components/ui/PageHeader.vue';
 import Button from '@/Components/ui/Button.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
-import { Tags, Check, Save, Plus } from 'lucide-vue-next';
+import { Tags, Check, Save, Plus } from '@lucide/vue';
 import axios from 'axios';
 import { formatMoney } from '@/lib/money';
 

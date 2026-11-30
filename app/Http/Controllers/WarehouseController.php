@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Enums\Permission;
 use App\Http\Requests\Warehouse\StoreWarehouseRequest;
 use App\Http\Requests\Warehouse\UpdateWarehouseRequest;
-use App\Enums\Permission;
 use App\Models\Inventory\ProductLocationStock;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Rules\OrganizationMember;
 use App\Services\Organizations\ActiveOrganization;
 use App\Services\WarehouseAccessService;
+use App\Services\WarehouseDeletionService;
+use App\Support\Search;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -39,9 +42,7 @@ class WarehouseController extends Controller
             ->tap(fn ($q) => $this->warehouseAccess->scopeWarehouses($q, $request->user()))
             ->when($request->input('search'), function ($query, $search) {
                 $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('code', 'like', "%{$search}%")
-                        ->orWhere('city', 'like', "%{$search}%");
+                    Search::apply($q, ['name', 'code', 'city'], $search);
                 });
             })
             ->orderByDesc('is_default')
@@ -76,7 +77,7 @@ class WarehouseController extends Controller
             (bool) $validated['restrict_to_assigned'],
         );
 
-        return redirect()->back()->with('success', 'Warehouse access policy updated.');
+        return redirect()->back()->with('success', __('Warehouse access policy updated.'));
     }
 
     /**
@@ -136,7 +137,7 @@ class WarehouseController extends Controller
         }
 
         return redirect()->route('warehouses.show', $warehouse)
-            ->with('success', 'Warehouse created successfully.');
+            ->with('success', __('Warehouse created successfully.'));
     }
 
     /**
@@ -259,7 +260,7 @@ class WarehouseController extends Controller
         $warehouse->update($validated);
 
         return redirect()->route('warehouses.show', $warehouse)
-            ->with('success', 'Warehouse updated successfully.');
+            ->with('success', __('Warehouse updated successfully.'));
     }
 
     /**
@@ -273,21 +274,18 @@ class WarehouseController extends Controller
 
         $this->warehouseAccess->authorizeWarehouse($request->user(), $warehouse->id);
 
-        if ($warehouse->is_default) {
-            return redirect()->back()
-                ->withErrors(['warehouse' => 'Cannot delete the default warehouse. Set another warehouse as default first.']);
+        try {
+            app(WarehouseDeletionService::class)->delete($warehouse, $request->user());
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return redirect()->back()->withErrors($e->errors())->with('error', $e->errors()['warehouse'][0]);
         }
 
-        // Check if warehouse has locations with products
-        if ($warehouse->locations()->whereHas('products')->exists()) {
-            return redirect()->back()
-                ->withErrors(['warehouse' => 'Cannot delete warehouse with locations that have associated products.']);
+        if ((int) $request->session()->get('active_warehouse_id') === (int) $warehouse->id) {
+            $request->session()->forget('active_warehouse_id');
         }
-
-        $warehouse->delete();
 
         return redirect()->route('warehouses.index')
-            ->with('success', 'Warehouse deleted successfully.');
+            ->with('success', __('Warehouse deleted successfully.'));
     }
 
     /**
@@ -307,10 +305,75 @@ class WarehouseController extends Controller
             'user_ids.*' => ['integer', new OrganizationMember($request->user()->organization_id)],
         ]);
 
+        $this->guardLastAssignments($request->user(), $warehouse, $validated['user_ids']);
+
         $warehouse->users()->sync($validated['user_ids']);
 
         return redirect()->back()
-            ->with('success', 'Warehouse user assignments updated successfully.');
+            ->with('success', __('Warehouse user assignments updated successfully.'));
+    }
+
+    /**
+     * A user with no assignment is unrestricted unless the organization
+     * restricts unassigned users, so removing someone's last assignment can
+     * widen their access. A restricted actor may never drop their own last
+     * assignment, and only admins or holders of access_all_warehouses may
+     * drop a colleague's last one.
+     *
+     * @param  array<int, int|string>  $userIds
+     *
+     * @throws ValidationException
+     */
+    private function guardLastAssignments(User $actor, Warehouse $warehouse, array $userIds): void
+    {
+        $keep = array_map('intval', $userIds);
+        $removed = $warehouse->users()->pluck('users.id')
+            ->map(fn ($id) => (int) $id)
+            ->reject(fn (int $id) => in_array($id, $keep, true))
+            ->values();
+
+        if ($removed->isEmpty()) {
+            return;
+        }
+
+        $losesLastAssignment = function (User $user) use ($warehouse): bool {
+            $ids = $this->warehouseAccess->accessibleWarehouseIds($user);
+
+            return $ids !== null && array_values(array_diff($ids, [(int) $warehouse->id])) === [];
+        };
+
+        if ($removed->contains((int) $actor->id) && $losesLastAssignment($actor)) {
+            throw ValidationException::withMessages([
+                'user_ids' => __('You cannot remove your own last warehouse assignment.'),
+            ]);
+        }
+
+        if ($actor->isAdmin() || $actor->hasPermission(Permission::ACCESS_ALL_WAREHOUSES)) {
+            return;
+        }
+
+        // With the organization setting on, an unassigned user sees no
+        // warehouse, so the removal narrows access instead of widening it.
+        if ($this->warehouseAccess->organizationRestrictsToAssigned((int) $warehouse->organization_id)) {
+            return;
+        }
+
+        // Evaluate each user as a member of this warehouse's organization:
+        // their stored organization_id may be a different home organization.
+        $organization = app(ActiveOrganization::class);
+        $widened = User::query()
+            ->whereIn('id', $removed->all())
+            ->get()
+            ->map(fn (User $user) => $organization->userIn($user, (int) $warehouse->organization_id))
+            ->filter(fn (?User $user) => $user !== null && $losesLastAssignment($user));
+
+        if ($widened->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'user_ids' => __('This change would leave :names with no warehouse assignment, which would give them access to every warehouse. Assign them to another warehouse first, or ask an administrator.', [
+                    'names' => $widened->pluck('name')->implode(', '),
+                ]),
+            ]);
+        }
     }
 
     /**
@@ -334,7 +397,7 @@ class WarehouseController extends Controller
         $warehouse->update(['is_default' => true]);
 
         return redirect()->back()
-            ->with('success', 'Default warehouse updated successfully.');
+            ->with('success', __('Default warehouse updated successfully.'));
     }
 
     /**

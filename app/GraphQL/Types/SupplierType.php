@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\GraphQL\Types;
 
+use App\GraphQL\Support\ListResourceLimits;
+use App\Models\Inventory\ProductSupplier;
 use App\Models\Inventory\Supplier;
 use GraphQL\Type\Definition\Type;
 use Rebing\GraphQL\Support\Facades\GraphQL;
@@ -103,6 +105,11 @@ class SupplierType extends GraphQLType
                 'description' => 'What the supplier charges for the product (only when reached through a product)',
                 'resolve' => fn (Supplier $supplier) => $supplier->pivot?->cost_price !== null ? (float) $supplier->pivot->cost_price : null,
             ],
+            'cost_currency' => [
+                'type' => Type::string(),
+                'description' => "Currency of cost_price (only when reached through a product). Set when the link was made, so it can differ from the supplier's current currency.",
+                'resolve' => fn (Supplier $supplier) => $supplier->pivot !== null ? ProductSupplier::costCurrencyOf($supplier) : null,
+            ],
             'lead_time_days' => [
                 'type' => Type::int(),
                 'description' => 'Supplier lead time in days for the product (only when reached through a product)',
@@ -115,8 +122,8 @@ class SupplierType extends GraphQLType
             ],
             'products' => [
                 'type' => Type::listOf(GraphQL::type('Product')),
-                'description' => 'Products supplied',
-                'resolve' => fn (Supplier $supplier) => $supplier->products,
+                'description' => 'Products supplied (at most 100 entries).',
+                'resolve' => fn (Supplier $supplier) => ListResourceLimits::relation($supplier, 'products'),
             ],
             'products_count' => [
                 'type' => Type::int(),

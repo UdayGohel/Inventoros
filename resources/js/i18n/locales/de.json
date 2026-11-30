@@ -1,4 +1,85 @@
 {
+  "receivingDestination": {
+    "label": "Wareneingangsplatz",
+    "existing": "Vorhandenes Ziel verwenden",
+    "hint": "Änderungen gelten nur für diesen Wareneingang.",
+    "empty": "Keine Wareneingangsplätze verfügbar."
+  },
+  "fulfillment": {
+    "pickList": "Pickliste",
+    "packingSlip": "Lieferschein"
+  },
+  "auditPaging": {
+    "perPage": "Zeilen pro Seite",
+    "search": "Produkt, SKU oder Barcode suchen",
+    "all": "Alle Zeilen",
+    "pending": "Ungezählt",
+    "counted": "Gezählt",
+    "variance": "Mit Abweichungen",
+    "review": "Prüfung erforderlich",
+    "results": "{from}-{to} von {total}",
+    "ambiguous": "Mehrere Inventurzeilen passen. Wählen Sie einen Lagerplatz oder geben Sie die Menge in der passenden Zeile ein."
+  },
+  "auditReview": {
+    "required": "Freigabe von Abweichungen verlangen",
+    "hint": "Abweichungen müssen vor Abschluss der Inventur geprüft werden.",
+    "pending": "Prüfung ausstehend",
+    "approved": "Freigegeben",
+    "recount_requested": "Nachzählung angefordert",
+    "not_required": "Keine Prüfung erforderlich",
+    "approve": "Zählung freigeben",
+    "requestRecount": "Nachzählung anfordern",
+    "notes": "Prüfnotizen",
+    "remaining": "Prüfung oder Nachzählung erforderlich: {count}.",
+    "errors": {
+      "state": "Diese Zählung kann im aktuellen Zustand nicht geprüft werden.",
+      "stale": "Die Zählung wurde geändert. Aktualisieren und prüfen Sie den neuesten Wert.",
+      "decided": "Diese Zählung wurde bereits geprüft.",
+      "self": "Eine andere Aufsichtsperson muss Ihre Zählung freigeben.",
+      "failed": "Die Prüfung konnte nicht gespeichert werden. Aktualisieren und erneut versuchen."
+    }
+  },
+  "stockReset": {
+    "title": "Bestand auf null setzen",
+    "hint": "Setzt den Bestand der gesamten Organisation zurück, einschließlich inaktiver und gelöschter Produkte. Produkte, Aufträge und Historie bleiben erhalten. Verfügbare Seriennummern werden ausgebucht und Chargenbestände auf null gesetzt.",
+    "products": "Produkte mit Bestand",
+    "variants": "Varianten mit Bestand",
+    "locations": "Lagerplatzbestände",
+    "serials": "Verfügbare Seriennummern",
+    "batches": "Chargenbestände",
+    "blocked": "Vor dem Zurücksetzen Umlagerungen, Inventuren und Produktion abschließen oder abbrechen und Reservierungen freigeben.",
+    "reason": "Grund",
+    "password": "Aktuelles Passwort",
+    "confirm": "Zur Bestätigung {phrase} eingeben",
+    "writtenOff": "Ausgebucht",
+    "refresh": "Vorschau aktualisieren",
+    "pending": "Eingereiht",
+    "running": "Bestand wird zurückgesetzt",
+    "completed": "Bestand zurückgesetzt",
+    "failed": "Zurücksetzen fehlgeschlagen",
+    "viewRun": "Aktuellen Vorgang anzeigen",
+    "runId": "Vorgangsreferenz",
+    "queuedHint": "Das Zurücksetzen des Bestands ist vorgemerkt. Diese Seite wird automatisch aktualisiert.",
+    "countsHint": "Dies sind die betroffenen Datensätze aus Ihrer bestätigten Vorschau.",
+    "completedHint": "Der Bestand wurde auf null gesetzt. Katalog und Transaktionsverlauf bleiben erhalten.",
+    "failedHint": "Der Vorgang wurde nicht abgeschlossen. Prüfen Sie vor einem neuen Versuch eine aktuelle Vorschau.",
+    "limitHint": "Das konfigurierte Limit beträgt {limit} betroffene Bestandsdatensätze. Der Serveradministrator kann es für größere Wartungen anpassen.",
+    "integrityHint": "Bestandsdatensätze haben widersprüchliche Organisationszuordnungen. Korrigieren Sie diese vor dem Zurücksetzen.",
+    "reservedSerials": "Reservierte Seriennummern",
+    "errors": {
+      "changed": "Der Bestand hat sich seit der Vorschau geändert. Prüfen Sie eine neue Vorschau.",
+      "pending": "Ein weiterer Vorgang ist bereits eingereiht oder läuft.",
+      "expired": "Diese Vorschau ist abgelaufen oder wurde schon verwendet. Prüfen Sie eine neue Vorschau.",
+      "limit": "Der Vorgang überschreitet das konfigurierte Datensatzlimit.",
+      "blocked": "Vor dem Zurücksetzen Umlagerungen, Inventuren und Produktion abschließen oder abbrechen und Reservierungen freigeben.",
+      "integrity": "Bestandsdatensätze haben widersprüchliche Organisationszuordnungen. Korrigieren Sie diese vor dem Zurücksetzen.",
+      "failed": "Der Vorgang wurde nicht abgeschlossen. Prüfen Sie vor einem neuen Versuch eine aktuelle Vorschau."
+    }
+  },
+  "inventoryCleanup": {
+    "perPage": "Produkte pro Seite",
+    "selectionHint": "Die Auswahl bleibt beim Seitenwechsel erhalten."
+  },
   "auditLabels": {
     "notCounted": "Nicht gezählt",
     "never": "Nie"
@@ -32,6 +113,13 @@
     "showing": "{from} bis {to} von {total}"
   },
   "stockAudits": {
+    "history": {
+      "title": "Zählverlauf",
+      "hint": "Jede gespeicherte Zählung bleibt erhalten. Für Zählungen vor Aktivierung des Verlaufs ist nur der letzte Wert verfügbar.",
+      "snapshot": "Letzte frühere Zählung",
+      "view": "Zählverlauf anzeigen",
+      "empty": "Noch keine gespeicherten Zählungen."
+    },
     "completeConfirm": "Diese Inventur abschließen? Für alle Abweichungen werden Bestandskorrekturen erstellt.",
     "completeUncountedConfirm": "{uncounted} von {total} Artikeln wurden nicht gezählt. Inventur trotzdem abschließen? Nicht gezählte Artikel behalten ihren aktuellen Bestand; nur gezählte Artikel werden korrigiert.",
     "backToList": "Zurück zur Liste",
@@ -128,9 +216,37 @@
       "deleteConfirm": "Sind Sie sicher, dass Sie diese Inventur löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
       "updateCountFailed": "Zählung konnte nicht aktualisiert werden",
       "saveCountError": "Beim Speichern der Zählung ist ein Fehler aufgetreten"
+    },
+    "drafts": {
+      "title": "Zählentwürfe ({count})",
+      "hint": "Entwürfe bleiben bis zum Senden oder Verwerfen in diesem Tab. Lassen Sie ihn offline geöffnet.",
+      "offline": "Offline. Erfassen Sie hier Mengen und senden Sie sie nach dem Verbinden.",
+      "savedLocally": "Die Zählung wurde vom Server nicht bestätigt. Ihr Entwurf bleibt in diesem Tab.",
+      "serverRejected": "Der Server hat diese Zählung abgelehnt. Der Entwurf bleibt erhalten. Aktualisieren Sie die Seite und prüfen Sie Berechtigungen und Inventurstatus.",
+      "storageUnavailable": "Dieser Browser kann Entwürfe beim Neuladen nicht behalten. Lassen Sie die Seite bis zum Senden geöffnet.",
+      "send": "Gespeicherte Zählungen senden",
+      "discardAll": "Alle Entwürfe verwerfen",
+      "discard": "Entwurf verwerfen",
+      "discardConfirm": "Diese ungesendete Zählung verwerfen?",
+      "discardAllConfirm": "Alle ungesendeten Zählungen dieser Inventur verwerfen?",
+      "review": "Entwurf prüfen",
+      "localCount": "Entwurf: {count}",
+      "conflict": "Diese Zählung wurde auf dem Server geändert. Prüfen Sie den aktuellen Stand vor dem Speichern.",
+      "latest": "Aktuell gespeicherte Menge: {count}. Notizen: {notes}",
+      "reviewConfirm": "Die gespeicherte Menge ist {count}. Notizen: {notes}. Haben Sie diese geprüft und möchten stattdessen Ihren Entwurf speichern?",
+      "reviewLatest": "Ich habe die gespeicherte Zählung geprüft",
+      "invalidCount": "Geben Sie eine ganze Zahl von 0 bis 2147483647 und Notizen mit weniger als 500 Zeichen ein.",
+      "completeHint": "Senden oder verwerfen Sie alle Entwürfe vor Abschluss der Inventur.",
+      "keepDraft": "Schließen und Entwurf behalten",
+      "queuedScans": "Scan-Warteschlange: {count}"
     }
   },
   "common": {
+    "sortBy": "Sortieren nach",
+    "sortDirection": "Richtung",
+    "ascending": "Aufsteigend",
+    "descending": "Absteigend",
+    "pagination": "Seitennavigation",
     "save": "Speichern",
     "saveChanges": "Änderungen speichern",
     "saving": "Wird gespeichert...",
@@ -213,7 +329,13 @@
     "add": "Hinzufügen",
     "export": "Exportieren",
     "new": "Neu",
-    "editWithName": "Bearbeiten: {name}"
+    "editWithName": "Bearbeiten: {name}",
+    "filters": "Filter",
+    "expandTable": "Vollbildtabelle",
+    "selectAll": "Alle auswählen",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "close": "Schließen"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -237,6 +359,7 @@
     "webhooks": "Webhooks",
     "warehouses": "Lager",
     "workOrders": "Arbeitsaufträge",
+    "reservations": "Reservierungen",
     "account": "Konto",
     "profile": "Profil",
     "logOut": "Abmelden",
@@ -271,7 +394,11 @@
       "navigate": "navigieren",
       "open": "öffnen",
       "close": "schließen"
-    }
+    },
+    "sectionSwitcher": "Bereiche",
+    "accountMenu": "Kontomenü",
+    "collapseSidebar": "Seitenleiste einklappen",
+    "expandSidebar": "Seitenleiste ausklappen"
   },
   "dashboard": {
     "atSellingPrice": "zum Verkaufspreis",
@@ -345,9 +472,37 @@
       "title": "Dashboard anpassen",
       "help": "Schalten Sie Widgets ein oder aus, um sie auf Ihrem Dashboard anzuzeigen oder auszublenden.",
       "savePreferences": "Einstellungen speichern"
+    },
+    "design": {
+      "overview": "Arbeitsbereich im Überblick",
+      "replenishment": "Nachschub",
+      "reviewStock": "Bestand prüfen",
+      "minimum": "Minimum",
+      "stockLevel": "{stock} verfügbar; Minimum {minimum}",
+      "shortfall": "{count} unter Mindestbestand",
+      "financialWatch": "Finanzübersicht",
+      "share": "Anteil",
+      "allOutstanding": "Gesamte Außenstände",
+      "monthToDate": "Laufender Monat",
+      "atCost": "Zum Einkaufspreis",
+      "reviewSystem": "System prüfen",
+      "saveError": "Einstellungen konnten nicht gespeichert werden. Erneut versuchen.",
+      "shortfallHelp": "Die Fehlmenge ist die Differenz zum Mindestbestand. Vor dem Einkauf Lieferant und Nachbestelleinstellungen prüfen.",
+      "viewProduct": "Produkt ansehen",
+      "stockMovement": "Lagerbewegung",
+      "last30Days": "Letzte 30 Tage",
+      "unitsIn": "Zugang",
+      "unitsOut": "Abgang",
+      "movementSummary": "{in} Einheiten Zugang und {out} Einheiten Abgang in den letzten 30 Tagen",
+      "noMovement": "In den letzten 30 Tagen wurde kein Bestand bewegt.",
+      "vsLastMonth": "{change} ggü. denselben Tagen im Vormonat"
     }
   },
   "products": {
+    "kit": {
+      "canMake": "{count} herstellbar",
+      "notSellable": "Nicht verkäuflich"
+    },
     "title": "Bestand",
     "addProduct": "Produkt hinzufügen",
     "searchProducts": "Produkte suchen",
@@ -365,7 +520,7 @@
     "printBarcodes": "Barcodes drucken",
     "printQrLabels": "QR-Etiketten drucken",
     "scanBarcode": "Barcode scannen (Strg+B)",
-    "confirmDelete": "Sind Sie sicher, dass Sie \u201E{name}\u201C löschen möchten?",
+    "confirmDelete": "Sind Sie sicher, dass Sie „{name}“ löschen möchten?",
     "create": {
       "title": "Produkt erstellen",
       "basicInfo": "Grundinformationen",
@@ -401,6 +556,7 @@
       "title": "Produkt bearbeiten",
       "backToInventory": "Zurück zum Bestand",
       "updateProduct": "Produkt aktualisieren",
+      "saveAndView": "Speichern und anzeigen",
       "stockReadOnlyHint": "Der Bestand ändert sich über Bestandskorrekturen, damit jede Änderung protokolliert wird.",
       "adjustStockLink": "Bestand korrigieren",
       "variantStockReadOnlyHint": "Ändern Sie den Bestand einer gespeicherten Variante über eine Bestandskorrektur."
@@ -435,6 +591,10 @@
       "variantCount": "{count} Varianten",
       "variantStockTracked": "Der Bestand wird pro Variante verfolgt. Gesamtbestand der Varianten",
       "stockInfo": "Bestandsinformationen",
+      "reservedStock": "Reserviert",
+      "availableStock": "Verfügbar",
+      "reservationsHint": "Reservierte Einheiten sind zugesagt und können von niemand anderem verkauft, umgelagert oder ausgebucht werden.",
+      "viewReservations": "Reservierungen anzeigen",
       "currentStock": "Aktueller Bestand",
       "minStock": "Mindestbestand",
       "maxStock": "Höchstbestand",
@@ -509,6 +669,10 @@
       "reorderPointHint": "Bestand, der eine automatische Nachbestellung auslöst",
       "reorderQuantity": "Nachbestellmenge",
       "reorderQuantityHint": "Zu bestellende Menge, wenn der Bestand den Meldebestand erreicht",
+      "allowBackorder": "Rückstand zulassen",
+      "allowBackorderHint": "Bestellungen für dieses Produkt annehmen, wenn es nicht vorrätig ist, und sie ausführen, sobald Bestand eintrifft.",
+      "releaseDate": "Erscheinungsdatum",
+      "releaseDateHint": "Für ein Produkt, das noch nicht erschienen ist. Bis zu diesem Datum kann es ohne Bestand bestellt werden, wenn Rückstände aktiviert sind, und Bestellungen damit können nicht versendet werden.",
       "leaveEmptyToDisable": "Leer lassen zum Deaktivieren",
       "inventoryTracking": "Bestandsverfolgung",
       "inventoryTrackingHint": "Wählen Sie, wie einzelne Einheiten dieses Produkts verfolgt werden.",
@@ -537,6 +701,7 @@
     }
   },
   "orders": {
+    "channelOrderNumber": "Bestellnummer des Vertriebskanals",
     "itemsCol": "Artikel",
     "sources": {
       "manual": "Manuell",
@@ -608,6 +773,7 @@
       "addAtLeastOneProduct": "Bitte fügen Sie der Bestellung mindestens ein Produkt hinzu."
     },
     "show": {
+      "kitContains": "Enthält",
       "orderNumber": "Bestellung Nr. {number}",
       "createdOn": "Erstellt am {date}",
       "editOrder": "Bestellung bearbeiten",
@@ -703,6 +869,7 @@
       "addItems": "Artikel hinzufügen",
       "selectProduct": "Produkt auswählen",
       "unitCost": "Stückkosten",
+      "netCostHint": "Stückkosten sind netto (vor Steuern). Neue Positionen beginnen mit dem Steuersatz des Produkts.",
       "supplierSku": "Lieferanten-SKU",
       "orderItems": "Bestellpositionen ({count})",
       "createPo": "Einkaufsbestellung erstellen",
@@ -724,6 +891,9 @@
       "ordered": "Bestellt",
       "received": "Erhalten",
       "sendToSupplier": "An Lieferant senden",
+      "markSent": "Als gesendet markieren",
+      "confirmMarkSent": "{number} als gesendet markieren, ohne dem Lieferanten eine E-Mail zu schicken? Nutzen Sie dies, wenn Sie die Bestellung auf anderem Weg aufgegeben haben, zum Beispiel auf der Website des Lieferanten.",
+      "markSentHint": "Auf anderem Weg bestellt? Markieren Sie die Bestellung als gesendet, um den Wareneingang zu starten.",
       "editPo": "Einkaufsbestellung bearbeiten",
       "cancelOrder": "Bestellung stornieren",
       "deleteOrder": "Bestellung löschen",
@@ -736,6 +906,8 @@
       "cannotUndo": "Diese Aktion kann nicht rückgängig gemacht werden."
     },
     "receive": {
+      "fillAll": "Alle Restmengen eintragen",
+      "fillRemaining": "Restmenge eintragen",
       "title": "Waren empfangen - {poNumber}",
       "orderTotal": "Bestellsumme: {total}",
       "itemsToReceive": "Zu empfangende Artikel",
@@ -780,7 +952,19 @@
     "source": "Quelle",
     "sourceLink": "Lieferantenverknüpfung",
     "sourcePurchaseOrder": "Einkaufsbestellung {number}",
-    "recordedBy": "Von"
+    "recordedBy": "Von",
+    "costCurrency": "Währung der Kosten",
+    "supplierCurrencyDiffers": "Der Lieferant rechnet jetzt in {currency} ab.",
+    "approximately": "≈ {amount}",
+    "rateOf": "Kurs vom {date}",
+    "staleRateOf": "Veralteter Kurs vom {date}",
+    "fallbackRateOf": "Ersatzkurs vom {date}",
+    "noRate": "Kein {currency}-Kurs gespeichert",
+    "rateTitle": "1 {from} = {rate} {to}",
+    "currencyNotRecorded": "Währung nicht erfasst",
+    "supplierCharged": "Preis des Lieferanten: {amount}",
+    "convertedNote": "Mit ≈ markierte Beträge sind zur Orientierung zu den für Ihre Organisation gespeicherten Wechselkursen in {currency} umgerechnet.",
+    "convertedHistoryNote": "Mit ≈ markierte Beträge sind zum Kurs des Tages, an dem die Kosten erfasst wurden, in {currency} umgerechnet."
   },
   "quickReorder": {
     "createPo": "Einkaufsbestellung erstellen",
@@ -790,7 +974,10 @@
     "suggestedQty": "Vorgeschlagene Menge",
     "noSupplier": "Kein Lieferant",
     "addSupplier": "Lieferant hinzufügen",
-    "hint": "Erstellt einen Entwurf einer Einkaufsbestellung pro Hauptlieferant. Produkte ohne Lieferant werden übersprungen."
+    "hint": "Erstellt einen Entwurf einer Einkaufsbestellung pro Hauptlieferant. Produkte ohne Lieferant werden übersprungen.",
+    "chooseVariants": "Varianten wählen",
+    "variantHint": "Wählen Sie die Varianten-SKUs in einer Bestellung, um dieses Produkt nachzubestellen.",
+    "createFailed": "Der Bestellentwurf konnte nicht erstellt werden. Versuchen Sie es erneut."
   },
   "suppliers": {
     "title": "Lieferanten",
@@ -1398,6 +1585,7 @@
       "download": "Herunterladen",
       "availableUntil": "Verfügbar bis {date}",
       "statuses": {
+        "prepared": "Vorbereitet",
         "pending": "Ausstehend",
         "processing": "In Bearbeitung",
         "completed": "Abgeschlossen",
@@ -1434,7 +1622,9 @@
       "normal": "Normal",
       "high": "Hoch",
       "urgent": "Dringend"
-    }
+    },
+    "loadFailed": "Benachrichtigungen konnten nicht geladen werden. Bitte versuche es erneut.",
+    "actionFailed": "Benachrichtigungen konnten nicht aktualisiert werden. Bitte versuche es erneut."
   },
   "plugins": {
     "title": "Plugins",
@@ -1495,6 +1685,9 @@
   "settings": {
     "title": "Einstellungen",
     "organization": {
+      "logoTitle": "Firmenlogo",
+      "logoHint": "PNG, JPEG oder WebP. Maximal 2 MB und 2048 × 2048 Pixel.",
+      "logoRemove": "Logo entfernen",
       "title": "Organisationseinstellungen",
       "generalInfo": "Allgemeine Informationen",
       "regionalSettings": "Regionale Einstellungen",
@@ -1700,7 +1893,7 @@
       "addUser": "Benutzer hinzufügen",
       "description": "Verwalten Sie die Benutzer Ihrer Organisation. Sie können Benutzer hinzufügen, bearbeiten und entfernen sowie Rollen und Berechtigungen zuweisen.",
       "role": "Rolle",
-      "noUsersFound": "Keine Benutzer gefunden. Klicken Sie auf ‘Benutzer hinzuf\u00FCgen’, um Ihren ersten Benutzer zu erstellen.",
+      "noUsersFound": "Keine Benutzer gefunden. Klicken Sie auf ‘Benutzer hinzufügen’, um Ihren ersten Benutzer zu erstellen.",
       "create": {
         "title": "Benutzer erstellen",
         "backToUsers": "Zurück zu Benutzer",
@@ -1737,6 +1930,10 @@
         "customRolesSelected": "{count} benutzerdefinierte Rolle ausgewählt | {count} benutzerdefinierte Rollen ausgewählt"
       },
       "show": {
+        "effectivePermissions": "Wirksame Berechtigungen",
+        "effectivePermissionsHint": "Rollenberechtigungen in dieser Organisation. Einschränkungen für Lager und Datensätze gelten weiterhin.",
+        "allowed": "Erteilt",
+        "notGranted": "Nicht erteilt",
         "title": "Benutzerdetails",
         "editUser": "Benutzer bearbeiten",
         "backToUsers": "Zurück zu Benutzer",
@@ -1755,7 +1952,8 @@
         "deleteUser": "Benutzer löschen",
         "confirmDelete": "Sind Sie sicher, dass Sie {name} löschen möchten?",
         "cannotUndo": "Diese Aktion kann nicht rückgängig gemacht werden.",
-        "titleWithName": "Benutzer: {name}"
+        "titleWithName": "Benutzer: {name}",
+        "ownAccountHint": "Sie können Ihr eigenes Konto nicht löschen."
       },
       "subtitle": "Verwalten Sie die Benutzer Ihrer Organisation und weisen Sie Rollen und Berechtigungen zu.",
       "noUsersTitle": "Keine Benutzer gefunden.",
@@ -1855,6 +2053,7 @@
         "payment_voided": "Zahlung storniert",
         "invoice_emailed": "Rechnung per E-Mail gesendet",
         "emailed": "Per E-Mail gesendet",
+        "marked_sent": "Als gesendet markiert",
         "auto_reorder": "Automatische Nachbestellung",
         "quick_reorder": "Schnelle Nachbestellung",
         "return_lines_updated": "Retourenpositionen aktualisiert",
@@ -1941,7 +2140,7 @@
       "filename": "Dateiname",
       "size": "Größe",
       "restore": "Wiederherstellen",
-      "noBackups": "Keine Sicherungen verf\u00FCgbar. Klicken Sie auf ‘Sicherung erstellen’, um Ihre erste Sicherung zu erstellen.",
+      "noBackups": "Keine Sicherungen verfügbar. Klicken Sie auf ‘Sicherung erstellen’, um Ihre erste Sicherung zu erstellen.",
       "updateInfo": "Aktualisierungsinformationen",
       "fetchedFrom": "Updates werden abgerufen von",
       "onGithub": "auf GitHub",
@@ -2090,6 +2289,10 @@
           "label": "Einkaufsbestellungen genehmigen",
           "description": "Kann genehmigungspflichtige Einkaufsbestellungen vor dem Versand genehmigen oder ablehnen"
         },
+        "override_purchase_order_exchange_rate": {
+          "label": "Wechselkurse von Bestellungen überschreiben",
+          "description": "Kann den Wechselkurs einer Bestellung von Hand eingeben oder einen veralteten Kurs übernehmen"
+        },
         "view_orders": {
           "label": "Bestellungen anzeigen",
           "description": "Kann Bestellungen anzeigen"
@@ -2129,6 +2332,10 @@
         "manage_organization": {
           "label": "Organisation verwalten",
           "description": "Kann Organisationsdetails verwalten"
+        },
+        "manage_exchange_rates": {
+          "label": "Wechselkurse verwalten",
+          "description": "Kann den Wechselkursanbieter wählen, Kurse synchronisieren und manuelle Kurse eingeben"
         },
         "view_plugins": {
           "label": "Plugins anzeigen",
@@ -2382,10 +2589,13 @@
     "server": {
       "alreadyInstalled": "Inventoros ist bereits installiert.",
       "connectionSuccessful": "Datenbankverbindung erfolgreich.",
-      "connectionFailed": "Datenbankverbindung fehlgeschlagen: {error}",
+      "connectionFailed": "Datenbankverbindung fehlgeschlagen. Prüfen Sie Host, Port, Datenbankname, Benutzer und Passwort.",
       "databaseInstalled": "Datenbank installiert.",
       "unfinishedInstall": "Die Datenbank enthält bereits Tabellen, vermutlich aus einer früheren, nicht abgeschlossenen Installation, und die Installation darüber ist fehlgeschlagen: {error}",
-      "adminCreated": "Administratorkonto erstellt."
+      "adminCreated": "Administratorkonto erstellt.",
+      "locked": "Entsperren Sie den Installer zuerst mit dem Setup-Token.",
+      "invalidToken": "Dieses Setup-Token ist nicht korrekt.",
+      "unlocked": "Installer entsperrt."
     },
     "welcome": {
       "title": "Willkommen bei Inventoros",
@@ -2402,9 +2612,20 @@
       "step4": "Einrichtung abschließen",
       "step4Desc": "Installation abschließen und Inventoros verwenden",
       "beforeBegin": "Bevor Sie beginnen",
-      "beforeBeginDesc": "Stellen Sie sicher, dass PHP 8.2+, MySQL/PostgreSQL und die erforderlichen PHP-Erweiterungen installiert sind.",
+      "beforeBeginDesc": "Stellen Sie sicher, dass PHP 8.4.1+, MySQL/PostgreSQL und die erforderlichen PHP-Erweiterungen installiert sind.",
       "startInstallation": "Installation starten",
-      "license": "Open Source unter MIT-Lizenz"
+      "license": "Open Source unter AGPL-3.0-Lizenz",
+      "unlockTitle": "Installer entsperren",
+      "unlockDesc": "Geben Sie das Setup-Token ein, um fortzufahren. So kann nur jemand mit Zugriff auf den Server die Installation abschließen.",
+      "tokenEnv": "Mit dem Installationsskript oder Docker installiert: Es steht als INVENTOROS_SETUP_TOKEN in der Datei .env.",
+      "tokenFile": "Andernfalls (cPanel oder manuelle Installation): Es steht in der Datei storage/app/private/setup-token im Inventoros-Ordner auf dem Server.",
+      "tokenLabel": "Setup-Token",
+      "unlock": "Entsperren",
+      "unlocking": "Wird entsperrt...",
+      "tooManyAttempts": "Zu viele Versuche. Warten Sie eine Minute und versuchen Sie es erneut.",
+      "unlockFailed": "Der Installer konnte nicht entsperrt werden: {error}",
+      "tokenUnavailableTitle": "Kein Setup-Token verfügbar",
+      "tokenUnavailable": "INVENTOROS_SETUP_TOKEN ist nicht gesetzt, und der Installer konnte storage/app/private/setup-token nicht schreiben. Setzen Sie INVENTOROS_SETUP_TOKEN in der Datei .env oder machen Sie storage/app/private beschreibbar und laden Sie diese Seite dann neu."
     },
     "requirements": {
       "title": "Systemanforderungen",
@@ -2529,6 +2750,8 @@
       "sku": "SKU",
       "price": "Preis",
       "stock": "Bestand",
+      "reserved": "Reserviert",
+      "available": "Verfügbar",
       "noVariants": "Keine Varianten gefunden",
       "totalVariants": "Varianten gesamt",
       "totalStock": "Gesamtbestand"
@@ -2632,12 +2855,16 @@
       "emptyHint": "Klicken Sie auf „Charge hinzufügen“, um die erste Charge zu erfassen."
     },
     "languageSwitcher": {
-      "ariaLabel": "Sprache: {name}"
+      "ariaLabel": "Sprache: {name}",
+      "loadError": "Diese Sprache konnte nicht geladen werden. Bitte versuche es erneut."
     },
     "organizationSwitcher": {
       "ariaLabel": "Organisation: {name}",
       "listLabel": "Organisationen",
       "heading": "Organisation wechseln"
+    },
+    "emptyState": {
+      "filteredHint": "Versuchen Sie eine andere Suche oder setzen Sie die Filter zurück."
     },
     "dataTable": {
       "noData": "Keine Daten."
@@ -2669,6 +2896,22 @@
       "empty": "Noch keine Seriennummern erfasst.",
       "emptyHint": "Klicken Sie auf „Seriennummer hinzufügen“, um die erste Seriennummer zu registrieren.",
       "noMatches": "Keine Seriennummern für den ausgewählten Filter."
+    },
+    "productPicker": {
+      "search": "Name, SKU oder Barcode suchen",
+      "clear": "Produkt löschen",
+      "chooseVariant": "Variante wählen",
+      "onHand": "Bestand · alle Lagerorte",
+      "atSource": "Am Quellort verfügbar",
+      "chooseSource": "Quellort wählen, um die Verfügbarkeit zu sehen",
+      "loadingSource": "Quellbestand wird geprüft…",
+      "sourceError": "Quellbestand konnte nicht geladen werden",
+      "refine": "{shown} von {total}. Suche eingrenzen.",
+      "results": "{count} Produkte"
+    },
+    "formFeedback": {
+      "title": "Prüfen Sie diese Felder",
+      "hint": "Ihre Eingaben bleiben erhalten. Beheben Sie die folgenden Probleme und versuchen Sie es erneut."
     }
   },
   "warehouses": {
@@ -2927,6 +3170,17 @@
       "batchNumber": "Chargennummer",
       "batchNumberHint": "Leer lassen, um eine zu erzeugen. Eine vorhandene Charge dieses Produkts mit derselben Nummer wird aufgefüllt.",
       "expiryDate": "Ablaufdatum"
+    },
+    "setup": {
+      "title": "Zuerst eine Baugruppe einrichten",
+      "description": "Fertigungsaufträge benötigen eine aktive Baugruppe mit Stückliste. Erstellen Sie das Produkt und fügen Sie Komponenten und Mengen hinzu.",
+      "createAssembly": "Baugruppe erstellen",
+      "requestSetup": "Bitten Sie die Produktverwaltung, eine Baugruppe und ihre Komponenten einzurichten.",
+      "chooseAssembly": "Wählen Sie eine Baugruppe, um vor dem Entwurf den Materialbedarf zu prüfen.",
+      "reviewHint": "Prüfen Sie die Stückliste, bevor Sie einen Fertigungsauftrag erstellen.",
+      "reviewComponents": "Stückliste prüfen",
+      "draftHint": "Ein Entwurf wird erstellt. Der Bestand wird beim Produktionsstart erneut geprüft.",
+      "productHint": "Öffnen Sie nach dem Speichern das Produkt und ergänzen Sie die Komponenten in der Stückliste."
     }
   },
   "reportBuilder": {
@@ -2970,7 +3224,10 @@
       "name": "Berichtsname",
       "description": "Beschreibung",
       "chartType": "Diagrammtyp",
-      "chartField": "Diagrammfeld"
+      "chartField": "Diagrammfeld",
+      "operator": "Operator",
+      "sortField": "Sortierfeld",
+      "sortDirection": "Sortierrichtung"
     },
     "placeholders": {
       "name": "Berichtsnamen eingeben...",
@@ -3224,6 +3481,27 @@
     "verifiedOne": "{name}: {scanned} von {expected}",
     "overScanned": "{name}: {scanned} gescannt, nur {expected} erwartet",
     "notOnTransfer": "{name} ist nicht Teil dieser Umlagerung."
+  },
+  "backorders": {
+    "settings": {
+      "tab": "Rückstände",
+      "title": "Rückstände",
+      "description": "Bestellungen für nicht vorrätige Produkte annehmen und bis zum Eintreffen des Bestands vom Versand zurückhalten.",
+      "enabled": "Rückstände zulassen",
+      "enabledHelp": "Wenn aktiviert, kann ein unten freigegebenes Produkt über den verfügbaren Bestand hinaus bestellt werden.",
+      "defaultAllow": "Für neue Produkte standardmäßig aktivieren",
+      "defaultAllowHelp": "Neue Produkte erlauben Rückstände von Anfang an. Jedes Produkt lässt sich weiterhin einzeln ändern."
+    },
+    "filterLabel": "Rückstände",
+    "filterAll": "Alle Bestellungen",
+    "filterOnly": "Nur mit Rückstand",
+    "show": {
+      "heldBanner": "Diese Bestellung enthält Artikel im Rückstand und wird bis zum Eintreffen des Bestands vom Versand zurückgehalten.",
+      "fulfillAction": "Rückstand ausführen",
+      "lineSplit": "{fulfilled} ausgeführt, {backordered} im Rückstand",
+      "preorderBanner": "Diese Bestellung enthält vorbestellte Artikel und kann nicht vor dem {date} versendet werden.",
+      "preorderLine": "Vorbestellung, erscheint am {date}"
+    }
   },
   "approvals": {
     "title": "Genehmigungen",
@@ -3722,6 +4000,42 @@
     "licensedUnder": "Lizenziert unter der {license}",
     "sourceCode": "Quellcode"
   },
+  "reservations": {
+    "title": "Bestandsreservierungen",
+    "subtitle": "Vorhandene Einheiten, die einem Auftrag, einem Plugin oder einer Buchung zugesagt sind und daher nicht verkauft oder umgelagert werden können.",
+    "searchPlaceholder": "Nach Referenz suchen",
+    "owner": "Inhaber",
+    "allOwners": "Alle Inhaber",
+    "filter": "Filtern",
+    "product": "Produkt",
+    "quantity": "Reserviert",
+    "heldIn": "Reserviert in",
+    "productTotal": "Produktbestand gesamt",
+    "serial": "Seriennummer {number}",
+    "batch": "Charge {number}",
+    "reference": "Referenz",
+    "expires": "Läuft ab",
+    "noExpiry": "Kein Ablauf",
+    "release": "Freigeben",
+    "confirmRelease": "Reservierung {reference} von {owner} freigeben? Die Einheiten werden wieder verfügbar.",
+    "empty": "Keine passenden Reservierungen.",
+    "forProduct": "Reservierungen für {product}",
+    "allProducts": "Alle Produkte",
+    "showing": "{from} bis {to} von {total}",
+    "statuses": {
+      "active": "Aktiv",
+      "expired": "Abgelaufen",
+      "consumed": "Verbraucht",
+      "released": "Freigegeben",
+      "all": "Alle"
+    },
+    "reasons": {
+      "released": "Vom Inhaber freigegeben",
+      "admin": "Von einem Admin freigegeben",
+      "expired": "Abgelaufen",
+      "uninstalled": "Plugin deinstalliert"
+    }
+  },
   "stockTransfers": {
     "title": "Umlagerungen",
     "subtitle": "Bestand zwischen Lagerorten umlagern.",
@@ -3735,7 +4049,8 @@
       "pending": "Ausstehend",
       "in_transit": "Unterwegs",
       "completed": "Abgeschlossen",
-      "cancelled": "Storniert"
+      "cancelled": "Storniert",
+      "prepared": "Vorbereitet"
     },
     "create": {
       "title": "Umlagerung erstellen",
@@ -3759,7 +4074,8 @@
       "from": "Von",
       "to": "Nach",
       "items": "Artikel",
-      "empty": "Keine Umlagerungen gefunden. Erstellen Sie Ihre erste Umlagerung, um Bestand zwischen Lagerorten zu bewegen.",
+      "empty": "Noch keine Umlagerungen",
+      "emptyHint": "Erstellen Sie eine Umlagerung, um Bestand zwischen Lagerorten zu verschieben.",
       "itemCount": "{count} Artikel | {count} Artikel",
       "showingTransfers": "Anzeige {from} bis {to} von {total} Umlagerungen"
     },
@@ -3774,12 +4090,243 @@
       "cancelTransfer": "Umlagerung stornieren",
       "completeHint": "Beim Abschluss der Umlagerung wird der Bestand vom Quelllagerort abgezogen und dem Ziellagerort hinzugefügt.",
       "confirmComplete": "Sind Sie sicher, dass Sie diese Umlagerung abschließen möchten? Die Bestände werden angepasst.",
-      "confirmCancel": "Sind Sie sicher, dass Sie diese Umlagerung stornieren möchten?"
+      "confirmCancel": "Sind Sie sicher, dass Sie diese Umlagerung stornieren möchten?",
+      "prepareTransfer": "Bestand reservieren",
+      "shipTransfer": "Transfer versenden",
+      "receiveTransfer": "Transfer empfangen"
     }
   },
   "tax": {
     "amount": "Steuerbetrag",
     "rate": "Satz",
-    "rateHint": "Optional: Geben Sie einen Steuersatz ein, um den Betrag aus der Zwischensumme nach Rabatten zu berechnen. Gespeichert wird nur der Betrag."
+    "rateHint": "Optional: Geben Sie einen Steuersatz ein, um den Betrag aus der Zwischensumme nach Rabatten zu berechnen. Gespeichert wird nur der Betrag.",
+    "productRate": "Steuersatz (%)",
+    "productRateHint": "Der Satz, zu dem dieses Produkt verkauft wird, zum Beispiel 19 für 19 % MwSt. Der Verkaufspreis bleibt netto (vor Steuern). Neue Auftragspositionen beginnen mit diesem Satz.",
+    "grossPrice": "Verkaufspreis inkl. Steuer",
+    "grossPriceHint": "Geben Sie einen Preis inklusive Steuer ein, um den Netto-Verkaufspreis zu berechnen.",
+    "grossNeedsRate": "Legen Sie einen Steuersatz fest, um einen Preis inklusive Steuer einzugeben.",
+    "grossWithRate": "{amount} inkl. {rate} Steuer",
+    "lineRate": "Steuer %",
+    "lineTax": "Steuer",
+    "net": "Netto",
+    "gross": "Brutto",
+    "enteredAmount": "Eingegebener Betrag",
+    "fromLineRates": "Die Steuer ergibt sich aus den Steuersätzen der Positionen. Entfernen Sie die Sätze der Positionen, um einen Steuerbetrag für den ganzen Auftrag einzugeben.",
+    "fromLineRatesPo": "Die Steuer ergibt sich aus den Steuersätzen der Positionen. Entfernen Sie die Sätze der Positionen, um einen Steuerbetrag für die ganze Einkaufsbestellung einzugeben.",
+    "byRate": "Steuer {rate} auf {amount}",
+    "otherTax": "Sonstige Steuer",
+    "afterOrderDiscount": "Die Positionssteuer wird berechnet, nachdem der Auftragsrabatt auf die Positionen verteilt wurde."
+  },
+  "warehouseStock": {
+    "onHand": "Bestand",
+    "title": "Bestand nach Lager",
+    "includeZero": "Nullbestände anzeigen"
+  },
+  "storage": {
+    "title": "Dateispeicher",
+    "description": "Lokaler und externer Speicher für hochgeladene Dateien.",
+    "configure": "INVENTOROS_UPLOADS_DISK und AWS-Zugangsdaten in .env oder config/filesystems.php konfigurieren, dann den Konfigurationscache erneuern und Queue-Worker neu starten.",
+    "existingFiles": "Vorhandene Dateien behalten ihren gespeicherten Datenträger. Alte Datenträgerdefinitionen beim Wechsel beibehalten.",
+    "probe": "Die Verbindungsprüfung schreibt, liest und löscht eine kleine temporäre private Datei.",
+    "driver": "Treiber",
+    "notConfigured": "Nicht konfiguriert",
+    "usedFor": "Verwendung",
+    "bucket": "Bucket",
+    "region": "Region",
+    "connected": "Verbindung bestätigt: Schreiben, Lesen und Löschen erfolgreich.",
+    "failed": "Verbindung bei {step} fehlgeschlagen. Serverkonfiguration und Berechtigungen prüfen.",
+    "unchecked": "Keine aktuelle Verbindungsprüfung.",
+    "checkedAt": "Geprüft: {time}",
+    "cleanupFailed": "Die temporäre Testdatei konnte nicht entfernt werden. Nach Korrektur der Berechtigungen das Präfix connection-checks prüfen.",
+    "requestFailed": "Prüfung nicht möglich. In Kürze erneut versuchen.",
+    "checking": "Wird geprüft…",
+    "check": "Verbindung prüfen",
+    "purposes": {
+      "products": "Produktbilder",
+      "logos": "Organisationslogos",
+      "labels": "Versandetiketten",
+      "imports": "Importe in der Warteschlange",
+      "exports": "Erstellte Exporte"
+    },
+    "steps": {
+      "connect": "Verbinden",
+      "write": "Schreiben",
+      "read": "Lesen",
+      "delete": "Löschen"
+    }
+  },
+  "batchExpiryReport": {
+    "title": "Chargenablauf",
+    "description": "Abgelaufene Chargen finden und kommende Ablaufdaten planen.",
+    "scope": "Restmengen der gesamten Organisation, einschließlich archivierter Produkte. Chargen sind keinen Lagern zugeordnet. Nur datierte Chargen mit Restbestand werden angezeigt.",
+    "asOf": "Stand {date}, nach dem Kalendertag der Organisation. Heute ablaufende Chargen bleiben bis Tagesende gültig.",
+    "search": "Produkt, SKU oder Charge",
+    "window": "Ablaufzeitraum",
+    "export": "CSV exportieren",
+    "product": "Produkt",
+    "batch": "Charge",
+    "units": "Verbleibende Einheiten",
+    "expiry": "Ablaufdatum",
+    "status": "Status",
+    "archived": "Archiviertes Produkt",
+    "expiredUnits": "Abgelaufene Einheiten",
+    "notExpiredUnits": "Noch gültige Einheiten",
+    "lotCount": "{count} passende Chargen",
+    "exportLimit": "CSV enthält die ersten {count} Chargen in der aktuellen Sortierung. Filter eingrenzen, um weniger Chargen zu exportieren.",
+    "empty": "Keine datierten Restchargen entsprechen diesen Filtern.",
+    "windows": {
+      "7": "Abgelaufen + nächste 7 Tage",
+      "30": "Abgelaufen + nächste 30 Tage",
+      "90": "Abgelaufen + nächste 90 Tage",
+      "expired": "Nur abgelaufen",
+      "all": "Alle Ablaufdaten"
+    },
+    "statuses": {
+      "expired": "Abgelaufen",
+      "today": "Läuft heute ab",
+      "upcoming": "Bevorstehend"
+    }
+  },
+  "variantReplenishment": {
+    "title": "Variantennachschub",
+    "description": "Legen Sie Lagerziele fest und erstellen Sie Bestellentwürfe für einzelne Varianten.",
+    "add": "Nachschubregel hinzufügen",
+    "variant": "Variante",
+    "point": "Meldebestand",
+    "target": "Zielbestand",
+    "multiple": "Bestellvielfaches (optional)",
+    "minimum": "Mindestbestellmenge",
+    "on_hand": "Vorhanden",
+    "incoming": "Im Zulauf",
+    "position": "Bestandsposition",
+    "suggested_quantity": "Bestellvorschlag",
+    "receiveAt": "Empfang bei {warehouse} / {location}",
+    "automatic": "Täglich automatisch Entwürfe erstellen",
+    "manual": "Nur manuelle Entwürfe",
+    "unavailable": "Prüfen Sie Variante, Lieferant, Währung und Empfangsort dieser Regel.",
+    "draft": "Bestellentwurf erstellen",
+    "confirmDelete": "Diese Regel löschen? Bestehende Bestellungen bleiben erhalten.",
+    "searchVariant": "Varianten suchen",
+    "searchLocation": "Lagerplätze suchen",
+    "searchSupplier": "Lieferanten suchen",
+    "loadOptions": "Optionen suchen",
+    "optionsError": "Optionen konnten nicht geladen werden. Erneut versuchen."
+  },
+  "exchangeRates": {
+    "rate": "Kurs",
+    "provider": "Anbieter",
+    "effectiveDate": "Gültig am",
+    "retrievedAt": "Abgerufen",
+    "noRateYet": "Noch kein Kurs",
+    "fallback": "Ersatz",
+    "stale": "Veraltet",
+    "staleDays": "{count} Tage alt",
+    "enteredBy": "Eingegeben von {name}",
+    "source": {
+      "manual": "Manuell eingegeben",
+      "confirmed": "Manuell bestätigt"
+    },
+    "errors": {
+      "provider_unavailable": "Der Wechselkursanbieter {provider} ist nicht verfügbar.",
+      "fetch_failed": "{provider} ist nicht erreichbar.",
+      "unsupported": "{provider} liefert keinen Kurs für diese Währung.",
+      "no_rate": "Für diese Währung ist noch kein Wechselkurs gespeichert."
+    },
+    "po": {
+      "title": "Wechselkurs",
+      "help": "Beträge sind in {from}. Sie werden zu diesem Kurs in {to} umgerechnet.",
+      "loading": "Wechselkurs wird ermittelt...",
+      "keptRate": "Der für diesen Entwurf festgelegte Kurs bleibt, bis Sie ihn ändern.",
+      "rateSource": "{provider}, Kurs vom {date}",
+      "fallbackNotice": "Der Standardanbieter ist nicht verfügbar, daher stammt dieser Kurs vom Ersatzanbieter {provider}.",
+      "staleNotice": "Dieser Kurs ist {count} Tage alt und damit älter als die Grenze von {days} Tagen. Er wird nur verwendet, wenn Sie ihn übernehmen.",
+      "savedWithout": "Die Bestellung kann trotzdem ohne Kurs gespeichert werden.",
+      "lookupFailed": "Der Wechselkurs konnte nicht ermittelt werden.",
+      "noRate": "Kein Wechselkurs verfügbar.",
+      "manualLabel": "Kurs: 1 {from} in {to}",
+      "convertedTotal": "Summe in {currency}:",
+      "totalIn": "Summe in {currency}",
+      "useStale": "Diesen Kurs verwenden",
+      "enterManually": "Kurs manuell eingeben",
+      "useProviderRate": "Kurs des Anbieters verwenden"
+    },
+    "show": {
+      "enteredBy": "Manuell eingegeben von {name}",
+      "confirmedBy": "Kurs von {provider}, bestätigt von {name}",
+      "fromFallback": "{provider} (Ersatzanbieter)",
+      "locked": "Festgeschrieben",
+      "draftRate": "Entwurf",
+      "providerGone": "Dieser Anbieter ist nicht mehr verfügbar. Der erfasste Kurs bleibt erhalten.",
+      "lockedHelp": "Beim Versand der Bestellung festgeschrieben ({date}). Spätere Kursänderungen wirken sich nicht aus.",
+      "draftHelp": "Der Kurs kann sich ändern, solange die Bestellung ein Entwurf ist. Beim Versand wird er festgeschrieben.",
+      "notRecorded": "Für diese Bestellung wurde kein Wechselkurs von {from} nach {to} erfasst. Eingegangene Kosten werden in {from} erfasst.",
+      "recordHelp": "Der Kurs wird sofort nach dem Erfassen festgeschrieben.",
+      "record": "Kurs erfassen"
+    },
+    "receive": {
+      "convertedAt": "Eingegangene Kosten werden zu 1 {from} = {rate} {to} gebucht.",
+      "noRate": "Kein Wechselkurs erfasst: Eingegangene Kosten werden in {currency} erfasst."
+    },
+    "settings": {
+      "title": "Wechselkurse",
+      "description": "Kurse für Bestellungen in der Währung eines Lieferanten, umgerechnet in {currency}.",
+      "hubDescription": "Anbieter, Synchronisierung und manuelle Kurse für Bestellungen in anderen Währungen",
+      "providerMissing": "Der gewählte Anbieter \"{provider}\" ist nicht verfügbar, daher erhalten Bestellungen keine neuen Kurse. Sein Plugin ist möglicherweise inaktiv. Wählen Sie einen anderen Anbieter.",
+      "fallbackMissing": "Der Ersatzanbieter \"{provider}\" ist nicht verfügbar. Wählen Sie einen anderen oder keinen.",
+      "provider": "Anbieter",
+      "providerHelp": "Woher die Kurse stammen. Inventoros wechselt nie selbstständig zu einem anderen Anbieter.",
+      "defaultProvider": "Standardanbieter",
+      "fromPlugin": "Plugin: {plugin}",
+      "capability": {
+        "automatic": "Automatisch abgerufen",
+        "manual": "Von Hand eingegeben",
+        "historical": "Historische Kurse",
+        "shareable": "Öffentliche Daten"
+      },
+      "fallbackProvider": "Ersatzanbieter",
+      "noFallback": "Keiner",
+      "fallbackHelp": "Wird nur verwendet, wenn der Standardanbieter ausfällt, und immer als Ersatz gekennzeichnet.",
+      "providerSettings": "Einstellungen für {provider}",
+      "secretSaved": "Gespeichert. Leer lassen, um ihn zu behalten.",
+      "staleAfter": "Kurse gelten als veraltet nach (Tagen)",
+      "staleAfterHelp": "Ein älterer Kurs wird als veraltet angezeigt und nur dann für eine Bestellung verwendet, wenn ihn jemand übernimmt.",
+      "sync": "Währungen und Synchronisierung",
+      "syncHelp": "Kurse werden für jede Währung Ihrer aktiven Lieferanten geführt, dazu für alle, die Sie hier hinzufügen.",
+      "refreshNow": "Jetzt aktualisieren",
+      "syncEnabled": "Kurse automatisch synchronisieren",
+      "frequency": "Häufigkeit",
+      "frequencies": {
+        "hourly": "Stündlich",
+        "every_six_hours": "Alle 6 Stunden",
+        "daily": "Täglich",
+        "weekly": "Wöchentlich"
+      },
+      "currencies": "Währungen",
+      "currenciesHelp": "Fremdwährungen, für die Kurse gegenüber {currency} geführt werden.",
+      "fromSuppliers": "Lieferanten",
+      "providerCurrenciesUnknown": "Die Währungsliste des Anbieters konnte gerade nicht geladen werden.",
+      "unsupportedDimmed": "Abgeblendete Währungen werden vom gewählten Anbieter nicht angeboten.",
+      "lastStatus": "Letzte Synchronisierung",
+      "syncStatus": {
+        "success": "Erfolgreich",
+        "partial": "Teilweise erfolgreich",
+        "failed": "Fehlgeschlagen",
+        "never": "Noch nicht ausgeführt"
+      },
+      "lastSuccess": "Letzter Erfolg",
+      "lastAttempt": "Letzter Versuch",
+      "nextAttempt": "Nächster Versuch",
+      "lastError": "Letzter Fehler",
+      "save": "Einstellungen speichern",
+      "currentRates": "Aktuelle Kurse",
+      "currentRatesHelp": "Der neueste gespeicherte Kurs je Währung, in {currency}. Kurse, die älter als {days} Tage sind, werden als veraltet markiert.",
+      "noTrackedCurrencies": "Noch keine Fremdwährungen. Fügen Sie einen Lieferanten mit einer anderen Währung hinzu oder wählen Sie oben Währungen aus.",
+      "manualRates": "Manuelle Kurse",
+      "manualRatesHelp": "Werden verwendet, wenn Manuelle Kurse der Standard- oder Ersatzanbieter ist. Bestellungen behalten den Kurs, zu dem sie aufgegeben wurden.",
+      "rateIn": "1 {currency} in {organizationCurrency}",
+      "addRate": "Kurs hinzufügen",
+      "noManualRates": "Keine manuellen Kurse eingegeben.",
+      "confirmDeleteRate": "Den Kurs für {currency} vom {date} löschen? Bestellungen, die ihn verwendet haben, behalten ihren Kurs."
+    }
   }
 }

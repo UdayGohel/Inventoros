@@ -1,4 +1,5 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -6,7 +7,7 @@ import Button from '@/Components/ui/Button.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import { Search, Download, User, ChevronRight, FileText, Plus, Pencil, Trash2, Eye, ShieldAlert } from 'lucide-vue-next';
+import { Search, Download, User, ChevronRight, FileText, Plus, Pencil, Trash2, Eye, ShieldAlert } from '@lucide/vue';
 
 import { useI18n } from 'vue-i18n';
 import { actionLabel as labelForAction, subjectLabel } from '@/lib/activityLabels';
@@ -169,7 +170,7 @@ const selectClass =
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <span class="font-medium text-text-primary">{{ t('admin.activityLog.title') }}</span>
             </div>
@@ -200,13 +201,13 @@ const selectClass =
                     <div class="lg:col-span-3">
                         <label for="search" class="mb-1 block text-xs font-medium text-text-secondary">{{ t('admin.activityLog.searchDescription') }}</label>
                         <div class="relative">
-                            <Search :size="15" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
+                            <Search :size="15" class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
                             <input
                                 id="search"
                                 v-model="search"
                                 type="text"
                                 :placeholder="t('admin.activityLog.searchPlaceholder')"
-                                class="h-9 w-full rounded-md border border-border-subtle bg-surface-canvas pl-9 pr-3 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring"
+                                class="h-9 w-full rounded-md border border-border-subtle bg-surface-canvas ps-9 pe-3 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring"
                             />
                         </div>
                     </div>
@@ -336,13 +337,13 @@ const selectClass =
                                                 <ChevronRight :size="14" class="transition-transform group-open:rotate-90" />
                                                 {{ t('admin.activityLog.viewChanges', { count: getChangedFields(activity.properties).length }, getChangedFields(activity.properties).length) }}
                                             </summary>
-                                            <div class="mt-2 overflow-x-auto rounded-lg border border-border-subtle bg-surface-canvas p-3">
+                                            <TableViewport class="mt-2 overflow-x-auto rounded-lg border border-border-subtle bg-surface-canvas p-3">
                                                 <table class="w-full text-xs">
                                                     <thead>
                                                         <tr class="border-b border-border-subtle">
-                                                            <th class="px-3 py-2 text-left font-medium text-text-secondary">{{ t('admin.activityLog.field') }}</th>
-                                                            <th class="px-3 py-2 text-left font-medium text-status-danger">{{ t('stockAdjustments.show.stockBefore') }}</th>
-                                                            <th class="px-3 py-2 text-left font-medium text-status-success">{{ t('stockAdjustments.show.stockAfter') }}</th>
+                                                            <th class="px-3 py-2 text-start font-medium text-text-secondary">{{ t('admin.activityLog.field') }}</th>
+                                                            <th class="px-3 py-2 text-start font-medium text-status-danger">{{ t('stockAdjustments.show.stockBefore') }}</th>
+                                                            <th class="px-3 py-2 text-start font-medium text-status-success">{{ t('stockAdjustments.show.stockAfter') }}</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody class="divide-y divide-border-subtle">
@@ -357,13 +358,13 @@ const selectClass =
                                                         </tr>
                                                     </tbody>
                                                 </table>
-                                            </div>
+                                            </TableViewport>
                                         </details>
                                     </div>
                                 </div>
 
                                 <!-- Timestamp -->
-                                <div class="shrink-0 text-right">
+                                <div class="shrink-0 text-end">
                                     <p class="text-xs text-text-secondary">{{ formatRelativeTime(activity.created_at) }}</p>
                                     <p class="mt-0.5 text-xs text-text-tertiary">{{ formatDate(activity.created_at) }}</p>
                                 </div>
@@ -396,12 +397,12 @@ const selectClass =
                         :class="[
                             'inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2.5 text-xs font-medium transition-colors',
                             link.active
-                                ? 'border-brand bg-brand text-brand-foreground'
+                                ? 'border-brand bg-brand-solid text-brand-solid-foreground'
                                 : 'border-border-subtle bg-surface-canvas text-text-secondary hover:bg-surface-overlay',
                         ]"
                         v-html="link.label"
                     />
-                    <span v-else class="inline-flex h-8 min-w-8 cursor-not-allowed items-center justify-center rounded-md border border-border-subtle px-2.5 text-xs text-text-tertiary opacity-50" v-html="link.label" />
+                    <span role="link" aria-disabled="true" v-else class="inline-flex h-8 min-w-8 cursor-not-allowed items-center justify-center rounded-md border border-border-subtle px-2.5 text-xs text-text-tertiary" v-html="link.label" />
                 </template>
             </nav>
         </div>

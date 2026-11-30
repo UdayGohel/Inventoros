@@ -10,7 +10,7 @@ import LanguageSwitcher from '@/Components/LanguageSwitcher.vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { LayoutDashboard, LogOut, Menu, Package, RotateCcw, X } from 'lucide-vue-next';
+import { LayoutDashboard, LogOut, Menu, Package, RotateCcw, X } from '@lucide/vue';
 
 const { t } = useI18n();
 const page = usePage();
@@ -46,10 +46,10 @@ const initials = computed(() =>
 
 <template>
     <div class="flex min-h-screen flex-col bg-surface-canvas">
-        <header class="sticky top-0 z-30 border-b border-border-subtle bg-surface-base/95 backdrop-blur">
+        <header class="sticky top-0 z-30 border-b border-border-subtle bg-surface-base/95 backdrop-blur-sm">
             <div class="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 md:px-6">
                 <Link :href="route('portal.dashboard')" class="flex min-w-0 items-center gap-2.5 rounded-md ds-focus-ring">
-                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-brand text-xs font-semibold text-brand-foreground">
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-brand-solid text-xs font-semibold text-brand-solid-foreground">
                         {{ initials }}
                     </span>
                     <span class="min-w-0">
@@ -58,7 +58,7 @@ const initials = computed(() =>
                     </span>
                 </Link>
 
-                <nav v-if="contact" class="ml-4 hidden items-center gap-1 md:flex">
+                <nav v-if="contact" class="ms-4 hidden items-center gap-1 md:flex">
                     <Link
                         v-for="item in nav"
                         :key="item.name"
@@ -75,17 +75,17 @@ const initials = computed(() =>
                     </Link>
                 </nav>
 
-                <div class="ml-auto flex items-center gap-1">
+                <div class="ms-auto flex items-center gap-1">
                     <LanguageSwitcher />
                     <ThemeToggle />
                     <template v-if="contact">
-                        <div class="ml-2 hidden text-right lg:block">
+                        <div class="ms-2 hidden text-end lg:block">
                             <p class="max-w-48 truncate text-xs font-medium text-text-primary">{{ contact.name }}</p>
                             <p v-if="contact.customer" class="max-w-48 truncate text-[11px] text-text-tertiary">{{ contact.customer }}</p>
                         </div>
                         <button
                             type="button"
-                            class="ml-1 hidden h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm text-text-secondary hover:bg-surface-overlay hover:text-text-primary ds-focus-ring md:inline-flex"
+                            class="ms-1 hidden h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm text-text-secondary hover:bg-surface-overlay hover:text-text-primary ds-focus-ring md:inline-flex"
                             :aria-label="t('portal.nav.signOut')"
                             :title="t('portal.nav.signOut')"
                             @click="signOut"

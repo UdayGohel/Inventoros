@@ -4,7 +4,7 @@ import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
 import Button from '@/Components/ui/Button.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, Eye } from 'lucide-vue-next';
+import { ArrowLeft, Eye } from '@lucide/vue';
 
 import { useI18n } from 'vue-i18n';
 import { permissionCategoryLabel, permissionDescription, permissionLabel, roleName } from '@/lib/permissionLabels';
@@ -57,7 +57,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('roles.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('roles.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('roles.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.roles') }}</Link>
                 <span class="text-text-tertiary">/</span>

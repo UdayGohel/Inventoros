@@ -7,6 +7,16 @@
 // the routes; regenerate the object from `php artisan route:list --json`.
 
 export const ROUTE_PERMISSIONS = {
+    "orders.pick-list": ["view_orders"],
+    "shipments.packing-slip": ["view_orders", "view_shipments"],
+    "variant-replenishment.index": ["view_products"],
+    "variant-replenishment.options": ["view_products", "edit_products"],
+    "products.images.show": ["view_products|edit_products"],
+    "reports.batch-expiry": ["view_reports", "view_products"],
+    "products.stock-reset.preview": ["manage_stock"],
+    "products.stock-reset.show": ["manage_stock"],
+    "stock.index": ["view_products"],
+    "stock.export": ["view_products", "export_data"],
     "activity-log.export": [
         "view_activity_log"
     ],
@@ -64,10 +74,12 @@ export const ROUTE_PERMISSIONS = {
         "create_users"
     ],
     "import-export.export-orders": [
-        "export_data"
+        "export_data",
+        "view_orders"
     ],
     "import-export.export-products": [
-        "export_data"
+        "export_data",
+        "view_products"
     ],
     "import-export.export-users": [
         "export_data",
@@ -89,7 +101,7 @@ export const ROUTE_PERMISSIONS = {
         "create_orders"
     ],
     "orders.customer-lookup": [
-        "view_orders"
+        "create_orders|edit_orders|view_customers"
     ],
     "orders.edit": [
         "edit_orders"
@@ -151,6 +163,9 @@ export const ROUTE_PERMISSIONS = {
     "purchase-orders.edit": [
         "edit_purchase_orders"
     ],
+    "purchase-orders.exchange-rate": [
+        "create_purchase_orders|edit_purchase_orders"
+    ],
     "purchase-orders.index": [
         "view_purchase_orders"
     ],
@@ -186,7 +201,8 @@ export const ROUTE_PERMISSIONS = {
         "view_reports"
     ],
     "reports.category-performance": [
-        "view_reports"
+        "view_reports",
+        "view_products"
     ],
     "reports.dead-stock": [
         "view_reports",
@@ -200,10 +216,12 @@ export const ROUTE_PERMISSIONS = {
         "view_products|view_orders,all"
     ],
     "reports.inventory-valuation": [
-        "view_reports"
+        "view_reports",
+        "view_products"
     ],
     "reports.low-stock": [
-        "view_reports"
+        "view_reports",
+        "view_products"
     ],
     "reports.profit-margin": [
         "view_reports",
@@ -214,7 +232,8 @@ export const ROUTE_PERMISSIONS = {
         "view_payments"
     ],
     "reports.sales-analysis": [
-        "view_reports"
+        "view_reports",
+        "view_orders"
     ],
     "reports.sales-by-location": [
         "view_reports",
@@ -222,6 +241,9 @@ export const ROUTE_PERMISSIONS = {
     ],
     "reports.stock-movement": [
         "view_reports"
+    ],
+    "reservations.index": [
+        "view_products"
     ],
     "returns.create": [
         "manage_returns"
@@ -246,6 +268,9 @@ export const ROUTE_PERMISSIONS = {
     ],
     "settings.email.index": [
         "manage_organization"
+    ],
+    "settings.exchange-rates.index": [
+        "manage_exchange_rates"
     ],
     "settings.organization.index": [
         "view_settings"
@@ -277,6 +302,15 @@ export const ROUTE_PERMISSIONS = {
     "stock-audits.index": [
         "view_stock_audits"
     ],
+    "stock-audits.items.counts": [
+        "view_stock_audits"
+    ],
+    "stock-audits.items.show": [
+        "view_stock_audits"
+    ],
+    "stock-audits.lookup": [
+        "view_stock_audits"
+    ],
     "stock-audits.show": [
         "view_stock_audits"
     ],
@@ -287,6 +321,9 @@ export const ROUTE_PERMISSIONS = {
         "transfer_stock"
     ],
     "stock-transfers.show": [
+        "transfer_stock"
+    ],
+    "stock-transfers.source-stock": [
         "transfer_stock"
     ],
     "suppliers.create": [

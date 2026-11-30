@@ -70,7 +70,7 @@ class WebhookController extends Controller
         // Hand the plaintext signing secret back exactly once so the receiver
         // can be configured. It is $hidden from serialization everywhere else.
         return redirect()->route('webhooks.index')
-            ->with('success', 'Webhook created successfully')
+            ->with('success', __('Webhook created successfully'))
             ->with('newWebhookSecret', $webhook->secret);
     }
 
@@ -113,7 +113,7 @@ class WebhookController extends Controller
 
         $webhook->update($validated);
 
-        return redirect()->route('webhooks.show', $webhook)->with('success', 'Webhook updated successfully');
+        return redirect()->route('webhooks.show', $webhook)->with('success', __('Webhook updated successfully'));
     }
 
     /**
@@ -128,7 +128,7 @@ class WebhookController extends Controller
 
         $webhook->delete();
 
-        return redirect()->route('webhooks.index')->with('success', 'Webhook deleted successfully');
+        return redirect()->route('webhooks.index')->with('success', __('Webhook deleted successfully'));
     }
 
     /**
@@ -145,7 +145,7 @@ class WebhookController extends Controller
 
         // Reveal the rotated secret exactly once so the receiver can be updated.
         return redirect()->route('webhooks.show', $webhook)
-            ->with('success', 'Secret regenerated')
+            ->with('success', __('Secret regenerated'))
             ->with('newWebhookSecret', $secret);
     }
 
@@ -161,13 +161,15 @@ class WebhookController extends Controller
 
         $testEvent = $webhook->events[0] ?? 'test';
 
-        WebhookService::dispatch($testEvent, [
+        // Only the webhook being tested: the organization's other endpoints
+        // would otherwise receive a validly signed fake event.
+        WebhookService::dispatchTo($webhook, $testEvent, [
             'test' => true,
             'message' => 'This is a test webhook delivery',
             'timestamp' => now()->toIso8601String(),
-        ], $webhook->organization_id);
+        ]);
 
-        return redirect()->route('webhooks.show', $webhook)->with('success', 'Test webhook dispatched');
+        return redirect()->route('webhooks.show', $webhook)->with('success', __('Test webhook dispatched'));
     }
 
     /**
@@ -189,6 +191,6 @@ class WebhookController extends Controller
 
         WebhookDeliveryJob::dispatch($delivery);
 
-        return redirect()->back()->with('success', 'Delivery retry queued');
+        return redirect()->back()->with('success', __('Delivery retry queued'));
     }
 }

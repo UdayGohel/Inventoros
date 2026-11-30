@@ -4,6 +4,9 @@ import { usePage } from '@inertiajs/vue3';
 import { pageIdFromComponent, resolvePluginComponent, runtimeSlotComponents } from '@/plugins/runtime';
 
 const props = defineProps({
+    // Mutable page state intentionally shared with trusted plugin components,
+    // such as the Inertia form and its namespaced plugin_fields values.
+    context: { type: Object, default: () => ({}) },
     slot: {
         type: String,
         required: true,
@@ -17,13 +20,6 @@ const props = defineProps({
     // current Inertia page ("Products/Show" -> "products.show").
     page: {
         type: String,
-        default: null,
-    },
-    // The page's Inertia form, on slots inside a form (customers.create /
-    // customers.edit business-details). Plugins add their fields under
-    // form.plugin_data[slug], which is submitted with the page's own fields.
-    form: {
-        type: Object,
         default: null,
     },
 });
@@ -61,7 +57,7 @@ const rendered = computed(() => {
             v-for="item in rendered"
             :key="item.key"
             :is="item.is"
-            v-bind="form ? { ...item.props, form } : item.props"
+            v-bind="{ ...item.props, ...context }"
         />
     </template>
 </template>

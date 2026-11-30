@@ -1,4 +1,5 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -11,7 +12,7 @@ import { formatCurrency, formatNumber } from '@/lib/reportFormat';
 import { formatNumber as formatPlainNumber } from '@/lib/money';
 import { Head, Link } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
-import { ArrowLeft, RefreshCw, CalendarClock, DollarSign, Info } from 'lucide-vue-next';
+import { ArrowLeft, RefreshCw, CalendarClock, DollarSign, Info } from '@lucide/vue';
 
 const { t } = useI18n();
 
@@ -26,8 +27,8 @@ defineProps({
 const ratio = (value) => (value === null || value === undefined ? t('reports.inventoryTurnover.notAvailable') : `${formatPlainNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`);
 const daysOf = (value) => (value === null || value === undefined ? t('reports.inventoryTurnover.notAvailable') : formatNumber(value));
 
-const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary';
-const thRightClass = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight text-text-secondary';
+const thClass = 'px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary';
+const thRightClass = 'px-4 py-2.5 text-end text-xs font-medium tracking-tight text-text-secondary';
 </script>
 
 <template>
@@ -36,7 +37,7 @@ const thRightClass = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight 
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('reports.index')" class="text-text-tertiary transition-colors hover:text-text-primary">{{ t('reports.title') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -99,7 +100,7 @@ const thRightClass = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight 
                         </template>
                     </CardHeader>
                 </div>
-                <div class="w-full overflow-x-auto p-3">
+                <TableViewport class="w-full overflow-x-auto p-3">
                     <table class="w-full text-sm">
                         <thead>
                             <tr class="border-b border-border-subtle">
@@ -118,18 +119,18 @@ const thRightClass = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight 
                                 class="border-b border-border-subtle transition-colors last:border-b-0 hover:bg-surface-overlay"
                             >
                                 <td class="px-4 py-3 font-medium text-text-primary">{{ row.category || t('reports.common.uncategorized') }}</td>
-                                <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ formatNumber(row.units_sold) }}</td>
-                                <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ formatCurrency(row.average_value) }}</td>
-                                <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ formatCurrency(row.cogs) }}</td>
-                                <td class="px-4 py-3 text-right font-semibold tabular-nums text-text-primary">{{ ratio(row.turnover) }}</td>
-                                <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ daysOf(row.days_of_inventory) }}</td>
+                                <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ formatNumber(row.units_sold) }}</td>
+                                <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ formatCurrency(row.average_value) }}</td>
+                                <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ formatCurrency(row.cogs) }}</td>
+                                <td class="px-4 py-3 text-end font-semibold tabular-nums text-text-primary">{{ ratio(row.turnover) }}</td>
+                                <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ daysOf(row.days_of_inventory) }}</td>
                             </tr>
                             <tr v-if="categories.length === 0">
                                 <td colspan="6" class="px-4 py-8 text-center text-sm text-text-tertiary">{{ t('reports.common.noData') }}</td>
                             </tr>
                         </tbody>
                     </table>
-                </div>
+                </TableViewport>
             </Card>
         </section>
 
@@ -140,7 +141,7 @@ const thRightClass = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight 
                 </div>
                 <div class="p-3">
                     <p v-if="truncated" class="px-2 pb-2 text-xs text-status-warning">{{ t('reports.common.truncated', { count: products.length }) }}</p>
-                    <div class="w-full overflow-x-auto">
+                    <TableViewport class="w-full overflow-x-auto">
                         <table class="w-full text-sm">
                             <thead>
                                 <tr class="border-b border-border-subtle">
@@ -160,24 +161,24 @@ const thRightClass = 'px-4 py-2.5 text-right text-xs font-medium tracking-tight 
                                     :key="row.id"
                                     class="border-b border-border-subtle transition-colors last:border-b-0 hover:bg-surface-overlay"
                                 >
-                                    <td class="px-4 py-3">
+                                    <td class="cell-wrap px-4 py-3">
                                         <p class="font-medium text-text-primary">{{ row.name }}</p>
                                         <p class="font-mono text-xs text-text-tertiary">{{ row.sku }}</p>
                                     </td>
-                                    <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ formatNumber(row.units_sold) }}</td>
-                                    <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ formatNumber(row.opening_units) }}</td>
-                                    <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ formatNumber(row.closing_units) }}</td>
-                                    <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ formatCurrency(row.average_value) }}</td>
-                                    <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ formatCurrency(row.cogs) }}</td>
-                                    <td class="px-4 py-3 text-right font-semibold tabular-nums text-text-primary">{{ ratio(row.turnover) }}</td>
-                                    <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ daysOf(row.days_of_inventory) }}</td>
+                                    <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ formatNumber(row.units_sold) }}</td>
+                                    <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ formatNumber(row.opening_units) }}</td>
+                                    <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ formatNumber(row.closing_units) }}</td>
+                                    <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ formatCurrency(row.average_value) }}</td>
+                                    <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ formatCurrency(row.cogs) }}</td>
+                                    <td class="px-4 py-3 text-end font-semibold tabular-nums text-text-primary">{{ ratio(row.turnover) }}</td>
+                                    <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ daysOf(row.days_of_inventory) }}</td>
                                 </tr>
                                 <tr v-if="products.length === 0">
                                     <td colspan="8" class="px-4 py-8 text-center text-sm text-text-tertiary">{{ t('reports.common.noData') }}</td>
                                 </tr>
                             </tbody>
                         </table>
-                    </div>
+                    </TableViewport>
                 </div>
             </Card>
         </section>

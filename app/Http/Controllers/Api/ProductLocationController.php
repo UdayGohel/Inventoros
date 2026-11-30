@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\HandlesApiResponses;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\ProductLocation\StoreProductLocationRequest;
 use App\Http\Requests\Api\ProductLocation\UpdateProductLocationRequest;
 use App\Http\Resources\ProductLocationResource;
 use App\Models\Inventory\ProductLocation;
 use App\Services\WarehouseAccessService;
+use App\Support\Search;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,6 +22,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  */
 class ProductLocationController extends Controller
 {
+    use HandlesApiResponses;
+
     /**
      * List locations.
      */
@@ -37,8 +41,7 @@ class ProductLocationController extends Controller
             ->tap(fn ($q) => app(WarehouseAccessService::class)->scopeLocations($q, $request->user()))
             ->when($request->input('search'), function ($query, $search) {
                 $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('code', 'like', "%{$search}%");
+                    Search::apply($q, ['name', 'code'], $search);
                 });
             })
             ->when($request->input('is_active') !== null, function ($query) use ($request) {
@@ -51,7 +54,7 @@ class ProductLocationController extends Controller
         $sortDir = ($request->input('sort_dir') === 'desc') ? 'desc' : 'asc';
         $query->orderBy($sortBy, $sortDir);
 
-        $perPage = min($request->input('per_page', 15), 100);
+        $perPage = $this->perPage($request);
         $locations = $query->paginate($perPage);
 
         return ProductLocationResource::collection($locations);

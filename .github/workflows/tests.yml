@@ -4,9 +4,11 @@ on:
   push:
     branches: [main, master]
   pull_request:
-    branches: [main, master]
   schedule:
     - cron: '17 6 * * 1'
+
+permissions:
+  contents: read
 
 jobs:
   phpunit:
@@ -15,10 +17,12 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
           extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, sqlite3, dom, filter, gd, json, libxml, openssl, pcre, phar, tokenizer, zip, bcmath
@@ -29,7 +33,7 @@ jobs:
         run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
 
       - name: Cache Composer dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
           key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
@@ -59,10 +63,12 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
           extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, sqlite3, dom, filter, gd, json, libxml, openssl, pcre, phar, tokenizer, zip, bcmath
@@ -81,35 +87,97 @@ jobs:
           php artisan key:generate
           php artisan route:list --path=mcp | grep -q 'mcp'
 
-  # Known-vulnerable production dependencies must not drift back in. The
-  # full advisory list is always printed; the job fails on high or critical
-  # advisories in the packages that ship (composer --no-dev, npm without
-  # devDependencies). Low and medium ones are reported for the next routine
-  # update rather than blocking unrelated pull requests. Runs weekly as well,
-  # because a new advisory can land without any commit touching the lock files.
+  # `composer create-project inventoros/inventoros` installs from the GitHub
+  # source archive of a tag, which leaves out everything marked export-ignore
+  # in .gitattributes. Build that archive from this commit, install it the
+  # same way Packagist would, and check the result boots to the web installer.
+  composer-create-project:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, sqlite3, dom, filter, gd, json, libxml, openssl, pcre, phar, tokenizer, zip, bcmath, sodium
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Build the source archive
+        run: git archive --format=zip -o "$RUNNER_TEMP/inventoros.zip" HEAD
+
+      - name: composer create-project
+        working-directory: ${{ runner.temp }}
+        run: |
+          version="$(cat "$GITHUB_WORKSPACE/VERSION")"
+          repository="$(printf '{"type":"package","package":{"name":"inventoros/inventoros","version":"%s","type":"project","dist":{"type":"zip","url":"%s"}}}' "$version" "$RUNNER_TEMP/inventoros.zip")"
+          composer create-project inventoros/inventoros app "$version" --repository="$repository" --no-dev --no-interaction | tee create-project.log
+          grep -q 'Open /install in your browser' create-project.log
+
+      - name: Check the installed project
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          grep -q '^APP_KEY=base64:' .env
+          test ! -e tests && test ! -e e2e && test ! -e phpunit.xml
+          test ! -e database/database.sqlite
+          php artisan route:list --path=install | grep -q 'install'
+
+      - name: Build the frontend
+        working-directory: ${{ runner.temp }}/app
+        run: npm ci && npm run build
+
+      - name: The site opens on the web installer
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          php artisan serve --host=127.0.0.1 --port=8000 > serve.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8000/up -o /dev/null && break
+            sleep 1
+          done
+          test "$(curl -s -o /dev/null -w '%{redirect_url}' http://127.0.0.1:8000/)" = 'http://127.0.0.1:8000/install'
+          curl -sf http://127.0.0.1:8000/install | grep -q 'data-page='
+          test -s storage/app/private/setup-token
+
+  # Known-vulnerable runtime and build dependencies must not drift back in. The
+  # job fails on advisories of any severity, including development tools used
+  # to build the release. Runs weekly too: a new advisory can land without
+  # any commit touching the lock files.
   dependency-audit:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
           coverage: none
 
-      - name: Composer audit (production dependencies)
-        run: composer audit --locked --no-dev --abandoned=report --ignore-severity=low --ignore-severity=medium
+      - name: Composer audit (all locked dependencies)
+        run: composer audit --locked --abandoned=report
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
 
-      - name: npm audit (production dependencies)
-        run: npm audit --package-lock-only --omit=dev --audit-level=high
+      # Fails on any advisory except the dated exceptions in scripts/npm-audit.mjs.
+      - name: npm audit (all locked dependencies)
+        run: node scripts/npm-audit.mjs
 
   js-unit:
     if: github.event_name != 'schedule'
@@ -117,10 +185,12 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
           cache: 'npm'
@@ -132,6 +202,12 @@ jobs:
 
       - name: Run JS unit tests
         run: npm run test:js
+
+      - name: Verify bundled plugin interfaces rebuild cleanly
+        run: |
+          npm run build:plugin:hello-world
+          npm run build:plugin:tax-billing
+          git diff --exit-code -- plugins/hello-world/dist plugins/tax-billing/dist
 
   # The docs promise MySQL and PostgreSQL support, so run the whole suite
   # against real servers too. phpunit.<db>.xml force DB_CONNECTION and
@@ -184,10 +260,12 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
           extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, sqlite3, pdo_mysql, pdo_pgsql, dom, filter, gd, json, libxml, openssl, pcre, phar, tokenizer, zip, bcmath
@@ -198,7 +276,7 @@ jobs:
         run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
 
       - name: Cache Composer dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
           key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}

@@ -6,7 +6,9 @@ namespace App\Http\Controllers\Auth;
 
 use App\Enums\SecurityEvent;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsureTwoFactorVerified;
 use App\Services\SecurityEventLogger;
+use App\Services\TwoFactorVerifier;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
@@ -16,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use PragmaRX\Google2FA\Google2FA;
@@ -31,7 +34,7 @@ class TwoFactorController extends Controller
 
     public function __construct()
     {
-        $this->google2fa = new Google2FA();
+        $this->google2fa = new Google2FA;
     }
 
     /**
@@ -40,6 +43,17 @@ class TwoFactorController extends Controller
     public function setup(Request $request): Response
     {
         $user = $request->user();
+
+        if ($user->two_factor_enabled) {
+            $request->session()->forget(['two_factor_secret', 'two_factor_recovery_codes']);
+
+            return Inertia::render('Auth/TwoFactorSetup', [
+                'qrCodeSvg' => null,
+                'secret' => null,
+                'recoveryCodes' => [],
+                'enabled' => true,
+            ]);
+        }
 
         $secret = $this->google2fa->generateSecretKey();
 
@@ -71,43 +85,63 @@ class TwoFactorController extends Controller
      */
     public function enable(Request $request): RedirectResponse
     {
+        // Enrolling a second factor needs the current password, so a borrowed
+        // session cannot bind the account to someone else's authenticator.
         $request->validate([
             'code' => 'required|string|size:6',
+            'current_password' => ['required', 'string', 'current_password'],
         ]);
 
         $secret = $request->session()->get('two_factor_secret');
 
-        if (!$secret) {
+        if (! $secret) {
             return redirect()->route('two-factor.setup')
-                ->withErrors(['code' => 'Please start the setup process again.']);
+                ->withErrors(['code' => __('Please start the setup process again.')]);
         }
 
-        $valid = $this->google2fa->verifyKey($secret, $request->input('code'));
+        // The timestep is stored so this code cannot be replayed at sign-in.
+        $timestep = app(TwoFactorVerifier::class)->timestepOf($secret, (string) $request->input('code'));
 
-        if (!$valid) {
+        if ($timestep === null) {
             return redirect()->back()
-                ->withErrors(['code' => 'The provided code is invalid.']);
+                ->withErrors(['code' => __('The provided code is invalid.')]);
         }
 
         $recoveryCodes = $request->session()->get('two_factor_recovery_codes', $this->generateRecoveryCodes());
 
-        $request->user()->update([
-            'two_factor_secret' => encrypt($secret),
-            'two_factor_enabled' => true,
-            'two_factor_recovery_codes' => encrypt(json_encode(static::hashRecoveryCodes($recoveryCodes))),
-        ]);
+        // Two setup requests may have started before either enabled MFA.
+        // Serialize activation and re-read the authoritative factor state.
+        $enabledUser = DB::transaction(function () use ($request, $secret, $recoveryCodes, $timestep) {
+            $user = $request->user()->newQuery()->lockForUpdate()->findOrFail($request->user()->getKey());
 
-        app(SecurityEventLogger::class)->record(SecurityEvent::TWO_FACTOR_ENABLED, $request->user(), $request->user());
+            if ($user->two_factor_enabled) {
+                throw ValidationException::withMessages([
+                    'code' => __('Two-factor authentication is already enabled. Disable it with your current password before setting it up again.'),
+                ]);
+            }
 
-        // Mark session as verified so middleware doesn't redirect
-        $request->session()->put('two_factor_verified', true);
+            $user->forceFill([
+                'two_factor_secret' => encrypt($secret),
+                'two_factor_enabled' => true,
+                'two_factor_recovery_codes' => encrypt(json_encode(static::hashRecoveryCodes($recoveryCodes))),
+                'two_factor_last_used_timestep' => $timestep,
+            ])->save();
+
+            return $user;
+        });
+
+        app(SecurityEventLogger::class)->record(SecurityEvent::TWO_FACTOR_ENABLED, $request->user(), $enabledUser);
+
+        // Mark session as verified for this user, under a fresh session id,
+        // so middleware doesn't redirect
+        $this->markSessionVerified($request, $enabledUser);
 
         // Clean up session
         $request->session()->forget('two_factor_secret');
         $request->session()->forget('two_factor_recovery_codes');
 
         return redirect()->route('settings.account.index')
-            ->with('success', 'Two-factor authentication has been enabled.');
+            ->with('success', __('Two-factor authentication has been enabled.'));
     }
 
     /**
@@ -119,9 +153,9 @@ class TwoFactorController extends Controller
             'password' => 'required|string',
         ]);
 
-        if (!Hash::check($request->input('password'), $request->user()->password)) {
+        if (! Hash::check($request->input('password'), $request->user()->password)) {
             return redirect()->back()
-                ->withErrors(['password' => 'The provided password is incorrect.']);
+                ->withErrors(['password' => __('auth.password')]);
         }
 
         $request->user()->update([
@@ -130,12 +164,12 @@ class TwoFactorController extends Controller
             'two_factor_recovery_codes' => null,
         ]);
 
-        $request->session()->forget('two_factor_verified');
+        $request->session()->forget(EnsureTwoFactorVerified::SESSION_KEY);
 
         app(SecurityEventLogger::class)->record(SecurityEvent::TWO_FACTOR_DISABLED, $request->user(), $request->user());
 
         return redirect()->route('settings.account.index')
-            ->with('success', 'Two-factor authentication has been disabled.');
+            ->with('success', __('Two-factor authentication has been disabled.'));
     }
 
     /**
@@ -152,27 +186,42 @@ class TwoFactorController extends Controller
     public function verifyChallenge(Request $request): RedirectResponse
     {
         $user = $request->user();
+        $verifier = app(TwoFactorVerifier::class);
 
-        // Check if using recovery code
+        // Check if using recovery code. A valid one works even while the
+        // account is locked out, so someone holding only the password cannot
+        // keep the owner out.
         if ($request->filled('recovery_code')) {
             return $this->verifyRecoveryCode($request, $user);
+        }
+
+        // One failure budget per account, shared with the API login.
+        if ($verifier->tooManyFailures($user)) {
+            return redirect()->back()
+                ->withErrors(['code' => $verifier->lockoutMessage($user)]);
         }
 
         $request->validate([
             'code' => 'required|string|size:6',
         ]);
 
-        $secret = decrypt($user->two_factor_secret);
-        $valid = $this->google2fa->verifyKey($secret, $request->input('code'));
+        $result = $verifier->checkTotp($user, (string) $request->input('code'));
 
-        if (!$valid) {
-            app(SecurityEventLogger::class)->record(SecurityEvent::TWO_FACTOR_FAILED, $user, $user, ['method' => 'totp']);
-
+        if ($result === TwoFactorVerifier::TOTP_REPLAYED) {
             return redirect()->back()
-                ->withErrors(['code' => 'The provided code is invalid.']);
+                ->withErrors(['code' => __(TwoFactorVerifier::REPLAY_MESSAGE)]);
         }
 
-        $request->session()->put('two_factor_verified', true);
+        if ($result !== TwoFactorVerifier::TOTP_ACCEPTED) {
+            app(SecurityEventLogger::class)->record(SecurityEvent::TWO_FACTOR_FAILED, $user, $user, ['method' => 'totp']);
+            $verifier->recordFailure($user);
+
+            return redirect()->back()
+                ->withErrors(['code' => __('The provided code is invalid.')]);
+        }
+
+        $verifier->clearFailures($user);
+        $this->markSessionVerified($request, $user);
 
         return redirect()->intended(route('dashboard'));
     }
@@ -183,6 +232,8 @@ class TwoFactorController extends Controller
     protected function verifyRecoveryCode(Request $request, $user): RedirectResponse
     {
         $recoveryCode = (string) $request->input('recovery_code');
+        $verifier = app(TwoFactorVerifier::class);
+        $lockedOut = $verifier->tooManyFailures($user);
 
         try {
             DB::transaction(function () use ($user, $recoveryCode) {
@@ -200,14 +251,26 @@ class TwoFactorController extends Controller
             });
         } catch (\RuntimeException $e) {
             app(SecurityEventLogger::class)->record(SecurityEvent::TWO_FACTOR_FAILED, $user, $user, ['method' => 'recovery_code']);
+            $verifier->recordFailure($user);
 
             return redirect()->back()
-                ->withErrors(['code' => 'The provided recovery code is invalid.']);
+                ->withErrors(['code' => $lockedOut ? $verifier->lockoutMessage($user) : __('The provided recovery code is invalid.')]);
         }
 
-        $request->session()->put('two_factor_verified', true);
+        $verifier->clearFailures($user);
+        $this->markSessionVerified($request, $user);
 
         return redirect()->intended(route('dashboard'));
+    }
+
+    /**
+     * Record that this session passed the second factor as $user, under a
+     * fresh session id.
+     */
+    protected function markSessionVerified(Request $request, $user): void
+    {
+        $request->session()->regenerate();
+        $request->session()->put(EnsureTwoFactorVerified::SESSION_KEY, $user->getAuthIdentifier());
     }
 
     /**
@@ -217,7 +280,7 @@ class TwoFactorController extends Controller
     {
         $renderer = new ImageRenderer(
             new RendererStyle(200),
-            new SvgImageBackEnd()
+            new SvgImageBackEnd
         );
 
         $writer = new Writer($renderer);
@@ -247,7 +310,7 @@ class TwoFactorController extends Controller
      * not directly yield usable codes. The plaintext is shown to the user
      * once at setup; the DB never holds it again.
      *
-     * @param array<string> $codes
+     * @param  array<string>  $codes
      * @return array<string>
      */
     public static function hashRecoveryCodes(array $codes): array
@@ -264,7 +327,7 @@ class TwoFactorController extends Controller
      * entries in $storedCodes are migrated in-place to their hashed form
      * so the next consume cannot leak plaintext via DB read.
      *
-     * @param array<string> $storedCodes Passed by reference so callers see the consumption + migration.
+     * @param  array<string>  $storedCodes  Passed by reference so callers see the consumption + migration.
      */
     public static function findAndConsumeRecoveryCode(string $input, array &$storedCodes): ?int
     {
@@ -283,11 +346,12 @@ class TwoFactorController extends Controller
 
             if ($matched) {
                 unset($storedCodes[$i]);
-                if (!$looksHashed) {
+                if (! $looksHashed) {
                     // Migrate the remaining legacy plaintext entries to
                     // hashed form so the next consume has nothing to leak.
                     $storedCodes = static::hashRecoveryCodes(array_values($storedCodes));
                 }
+
                 return $i;
             }
         }

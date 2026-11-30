@@ -7,7 +7,7 @@ import Badge from '@/Components/ui/Badge.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import { permissionCategoryLabel, permissionDescription, permissionLabel, permissionSetDescription, permissionSetName } from '@/lib/permissionLabels';
-import { ArrowLeft, Check } from 'lucide-vue-next';
+import { ArrowLeft, Check } from '@lucide/vue';
 
 const props = defineProps({
     permissions: Object,
@@ -99,7 +99,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('roles.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('roles.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('roles.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.roles') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -165,14 +165,14 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                             type="button"
                             @click="togglePermissionSet(set.id)"
                             :class="[
-                                'rounded-lg border p-4 text-left transition-colors',
+                                'rounded-lg border p-4 text-start transition-colors',
                                 form.permission_set_ids.includes(set.id)
                                     ? 'border-brand bg-brand-soft'
                                     : 'border-border-subtle bg-surface-canvas hover:border-border-strong'
                             ]"
                         >
                             <div class="flex items-start gap-3">
-                                <div class="flex-shrink-0">
+                                <div class="shrink-0">
                                     <svg class="h-6 w-6 text-brand" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" :d="getCategoryIcon(set.category)" />
                                     </svg>
@@ -185,7 +185,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                         <Badge v-if="set.is_template" variant="info" size="sm">{{ t('admin.roles.create.template') }}</Badge>
                                     </div>
                                 </div>
-                                <div v-if="form.permission_set_ids.includes(set.id)" class="flex-shrink-0">
+                                <div v-if="form.permission_set_ids.includes(set.id)" class="shrink-0">
                                     <Check :size="18" class="text-brand" />
                                 </div>
                             </div>

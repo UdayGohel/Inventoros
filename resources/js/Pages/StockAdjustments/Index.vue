@@ -1,15 +1,15 @@
 <script setup>
 import AppLayout from '@/Layouts/AppLayout.vue';
+import TableFilters from '@/Components/ui/TableFilters.vue';
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
-import Card from '@/Components/ui/Card.vue';
 import Button from '@/Components/ui/Button.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Plus, Search, Eye, ClipboardList } from 'lucide-vue-next';
-import { displayDate } from '@/lib/dates';
-import { formatLocale } from '@/lib/formatSettings';
+import { Plus, Search, Eye, ClipboardList } from '@lucide/vue';
+import { displayDate, displayTime } from '@/lib/dates';
 
 const { t, te } = useI18n();
 
@@ -74,16 +74,16 @@ const typeLabel = (value, label) => (te(`stockAdjustments.types.${value}`) ? t(`
 const selectClass =
     'h-9 w-full rounded-md border border-border-subtle bg-surface-canvas px-3 text-sm text-text-primary ds-focus-ring';
 const thClass =
-    'px-4 py-2.5 text-left text-xs font-medium text-text-secondary';
+    'px-4 py-2.5 text-start text-xs font-medium text-text-secondary';
 </script>
 
 <template>
     <Head :title="t('stockAdjustments.title')" />
 
-    <AppLayout>
+    <AppLayout table-page>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <span class="font-medium text-text-primary">{{ t('nav.stockAdjustments') }}</span>
             </div>
@@ -99,22 +99,16 @@ const thClass =
         </PageHeader>
 
         <!-- Filters -->
-        <Card class="mt-6">
+        <TableFilters class="mt-6">
+            <template #quick>
+                <form class="table-quick-search" @submit.prevent="applyFilters">
+                    <label for="search" class="sr-only">{{ t('common.search') }}</label>
+                    <input id="search" v-model="search" type="text" :placeholder="t('stockAdjustments.searchPlaceholder')" />
+                    <button type="submit" class="ds-focus-ring">{{ t('common.search') }}</button>
+                </form>
+            </template>
             <form @submit.prevent="applyFilters" class="space-y-4">
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                    <div>
-                        <label for="search" class="mb-1 block text-xs font-medium text-text-secondary">{{ t('common.search') }}</label>
-                        <div class="relative">
-                            <Search :size="15" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
-                            <input
-                                id="search"
-                                v-model="search"
-                                type="text"
-                                :placeholder="t('stockAdjustments.searchPlaceholder')"
-                                class="h-9 w-full rounded-md border border-border-subtle bg-surface-canvas pl-9 pr-3 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring"
-                            />
-                        </div>
-                    </div>
 
                     <div>
                         <label for="type" class="mb-1 block text-xs font-medium text-text-secondary">{{ t('common.type') }}</label>
@@ -160,21 +154,21 @@ const thClass =
                     <Button type="button" variant="secondary" size="sm" @click="clearFilters">{{ t('common.clearFilters') }}</Button>
                 </div>
             </form>
-        </Card>
+        </TableFilters>
 
         <!-- Adjustments table -->
-        <div class="mt-4 w-full overflow-x-auto rounded-lg border border-border-subtle bg-surface-raised">
+        <TableViewport class="mt-4 w-full overflow-x-auto rounded-lg border border-border-subtle bg-surface-raised">
             <table class="w-full text-sm">
                 <thead>
                     <tr class="border-b border-border-subtle">
                         <th :class="thClass">{{ t('common.date') }}</th>
                         <th :class="thClass">{{ t('common.product') }}</th>
                         <th :class="thClass">{{ t('common.type') }}</th>
-                        <th :class="[thClass, 'text-right']">{{ t('stockAdjustments.index.before') }}</th>
-                        <th :class="[thClass, 'text-right']">{{ t('stockAdjustments.index.change') }}</th>
-                        <th :class="[thClass, 'text-right']">{{ t('stockAdjustments.index.after') }}</th>
+                        <th :class="[thClass, 'text-end']">{{ t('stockAdjustments.index.before') }}</th>
+                        <th :class="[thClass, 'text-end']">{{ t('stockAdjustments.index.change') }}</th>
+                        <th :class="[thClass, 'text-end']">{{ t('stockAdjustments.index.after') }}</th>
                         <th :class="thClass">{{ t('common.user') }}</th>
-                        <th :class="[thClass, 'text-right']">{{ t('common.actions') }}</th>
+                        <th :class="[thClass, 'text-end']">{{ t('common.actions') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -199,10 +193,10 @@ const thClass =
                             {{ displayDate(adjustment.created_at) }}
                             <br />
                             <span class="text-xs text-text-tertiary">
-                                {{ new Date(adjustment.created_at).toLocaleTimeString(formatLocale()) }}
+                                {{ displayTime(adjustment.created_at) }}
                             </span>
                         </td>
-                        <td class="px-4 py-3">
+                        <td class="cell-wrap px-4 py-3">
                             <div class="font-medium text-text-primary">{{ adjustment.product.name }}</div>
                             <div class="text-xs text-text-tertiary">SKU: {{ adjustment.product.sku }}</div>
                         </td>
@@ -211,13 +205,13 @@ const thClass =
                                 {{ typeLabel(adjustment.type, types[adjustment.type] || adjustment.type) }}
                             </Badge>
                         </td>
-                        <td class="px-4 py-3 whitespace-nowrap text-right tabular-nums text-text-secondary">
+                        <td class="px-4 py-3 whitespace-nowrap text-end tabular-nums text-text-secondary">
                             {{ adjustment.quantity_before }}
                         </td>
-                        <td :class="['px-4 py-3 whitespace-nowrap text-right font-semibold tabular-nums', adjustmentClass(adjustment.adjustment_quantity)]">
+                        <td :class="['px-4 py-3 whitespace-nowrap text-end font-semibold tabular-nums', adjustmentClass(adjustment.adjustment_quantity)]">
                             {{ adjustment.adjustment_quantity > 0 ? '+' : '' }}{{ adjustment.adjustment_quantity }}
                         </td>
-                        <td class="px-4 py-3 whitespace-nowrap text-right font-medium tabular-nums text-text-primary">
+                        <td class="px-4 py-3 whitespace-nowrap text-end font-medium tabular-nums text-text-primary">
                             {{ adjustment.quantity_after }}
                         </td>
                         <td class="px-4 py-3 whitespace-nowrap text-text-secondary">
@@ -231,31 +225,35 @@ const thClass =
                     </tr>
                 </tbody>
             </table>
-        </div>
+
+            <template #footer>
+                <div v-if="adjustments.data && adjustments.data.length > 0 && adjustments.links && adjustments.links.length > 3" class="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row table-pagination">
+                    <p v-if="adjustments.from" class="text-xs text-text-tertiary">
+                        {{ t('common.showing') }} <span class="font-medium text-text-secondary">{{ adjustments.from }}</span>
+                        {{ t('common.to') }} <span class="font-medium text-text-secondary">{{ adjustments.to }}</span>
+                        {{ t('common.of') }} <span class="font-medium text-text-secondary">{{ adjustments.total }}</span> {{ t('common.results') }}
+                    </p>
+                    <nav class="inline-flex items-center gap-1">
+                        <template v-for="link in adjustments.links" :key="link.label">
+                            <Link
+                                v-if="link.url"
+                                :href="link.url"
+                                :class="[
+                                    'inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2.5 text-xs font-medium transition-colors',
+                                    link.active
+                                        ? 'border-brand bg-brand-solid text-brand-solid-foreground'
+                                        : 'border-border-subtle bg-surface-canvas text-text-secondary hover:bg-surface-overlay',
+                                ]"
+                                v-html="link.label"
+                            />
+                            <span role="link" aria-disabled="true" v-else class="inline-flex h-8 min-w-8 cursor-not-allowed items-center justify-center rounded-md border border-border-subtle px-2.5 text-xs text-text-tertiary" v-html="link.label" />
+                        </template>
+                    </nav>
+                </div>
+            </template>
+        </TableViewport>
 
         <!-- Pagination -->
-        <div v-if="adjustments.data && adjustments.data.length > 0 && adjustments.links && adjustments.links.length > 3" class="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
-            <p v-if="adjustments.from" class="text-xs text-text-tertiary">
-                {{ t('common.showing') }} <span class="font-medium text-text-secondary">{{ adjustments.from }}</span>
-                {{ t('common.to') }} <span class="font-medium text-text-secondary">{{ adjustments.to }}</span>
-                {{ t('common.of') }} <span class="font-medium text-text-secondary">{{ adjustments.total }}</span> {{ t('common.results') }}
-            </p>
-            <nav class="inline-flex items-center gap-1">
-                <template v-for="link in adjustments.links" :key="link.label">
-                    <Link
-                        v-if="link.url"
-                        :href="link.url"
-                        :class="[
-                            'inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2.5 text-xs font-medium transition-colors',
-                            link.active
-                                ? 'border-brand bg-brand text-brand-foreground'
-                                : 'border-border-subtle bg-surface-canvas text-text-secondary hover:bg-surface-overlay',
-                        ]"
-                        v-html="link.label"
-                    />
-                    <span v-else class="inline-flex h-8 min-w-8 cursor-not-allowed items-center justify-center rounded-md border border-border-subtle px-2.5 text-xs text-text-tertiary opacity-50" v-html="link.label" />
-                </template>
-            </nav>
-        </div>
+
     </AppLayout>
 </template>

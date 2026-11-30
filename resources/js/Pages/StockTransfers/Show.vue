@@ -1,4 +1,5 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import PluginSlot from '@/Components/PluginSlot.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
@@ -10,7 +11,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, defineAsyncComponent, ref } from 'vue';
 import { useBarcodeWedge, useBarcodeLookup } from '@/composables/useBarcodeWedge';
 import { useI18n } from 'vue-i18n';
-import { ArrowLeft, CheckCircle2, XCircle, ScanLine, RotateCcw } from 'lucide-vue-next';
+import { ArrowLeft, CheckCircle2, XCircle, ScanLine, RotateCcw } from '@lucide/vue';
 import { displayDateTime } from '@/lib/dates';
 
 const BarcodeScannerModal = defineAsyncComponent(() => import('@/Components/BarcodeScannerModal.vue'));
@@ -20,17 +21,20 @@ const { t } = useI18n();
 const props = defineProps({
     pluginComponents: Object,
     transfer: Object,
+    canDispatch: { type: Boolean, default: true },
+    canReceive: { type: Boolean, default: true },
     approval: { type: Object, default: () => ({}) },
 });
 
 // A transfer held for approval (or rejected) cannot ship or complete.
-const awaitingApproval = ['pending', 'rejected'].includes(props.transfer.approval_status);
+const awaitingApproval = computed(() => ['pending', 'rejected'].includes(props.transfer.approval_status));
 
 const processing = ref(false);
 
 const statusVariant = (status) =>
     ({
         pending: 'warning',
+        prepared: 'info',
         in_transit: 'info',
         completed: 'success',
         cancelled: 'danger',
@@ -39,6 +43,7 @@ const statusVariant = (status) =>
 const getStatusLabel = (status) => {
     const labels = {
         'pending': t('stockTransfers.statuses.pending'),
+        'prepared': t('stockTransfers.statuses.prepared'),
         'in_transit': t('stockTransfers.statuses.in_transit'),
         'completed': t('stockTransfers.statuses.completed'),
         'cancelled': t('stockTransfers.statuses.cancelled'),
@@ -48,8 +53,22 @@ const getStatusLabel = (status) => {
 
 const formatDate = (dateStr) => displayDateTime(dateStr);
 
-const canComplete = ['pending', 'in_transit'].includes(props.transfer.status) && !awaitingApproval;
-const canCancel = ['pending', 'in_transit'].includes(props.transfer.status);
+const canPrepare = computed(() => props.canDispatch && props.transfer.status === 'pending' && !awaitingApproval.value);
+const canShip = computed(() => props.canDispatch && props.transfer.status === 'prepared' && !awaitingApproval.value);
+const canComplete = computed(() => !awaitingApproval.value && (
+    (props.transfer.status === 'in_transit' && props.canReceive)
+    // Completing an unshipped transfer moves stock out of the source, so it
+    // needs the same source access as shipping.
+    || (props.canDispatch && !props.transfer.is_inter_warehouse && ['pending', 'prepared'].includes(props.transfer.status))
+));
+const canCancel = computed(() => ['pending', 'prepared', 'in_transit'].includes(props.transfer.status) && !props.transfer.stock_dispatched_at);
+const shipping = ref({ shipping_method: props.transfer.shipping_method || '', tracking_number: props.transfer.tracking_number || '' });
+const prepareTransfer = () => transitionTransfer('prepare');
+const shipTransfer = () => transitionTransfer('ship', shipping.value);
+const transitionTransfer = (action, data = {}) => {
+    processing.value = true;
+    router.post(route(`stock-transfers.${action}`, props.transfer.id), data, { onFinish: () => { processing.value = false; } });
+};
 
 const completeTransfer = () => {
     if (!confirm(t('stockTransfers.show.confirmComplete'))) return;
@@ -90,12 +109,17 @@ const allLinesMatch = computed(() =>
     && props.transfer.items.every(item => scannedFor(item) === item.quantity)
 );
 
-const onVerifyProduct = (product) => {
+const onVerifyProduct = (product, variant = null) => {
     showScanner.value = false;
     const items = props.transfer.items || [];
-    // Prefer a line that still needs units, so duplicate lines fill in order.
-    const item = items.find(i => i.product_id === product.id && scannedFor(i) < i.quantity)
-        || items.find(i => i.product_id === product.id);
+    if (!variant && items.some(item => item.product_id === product.id && item.product_variant_id)) {
+        scanMessage.value = t('orders.create.chooseVariant');
+        scanMessageTone.value = 'warning';
+        return;
+    }
+    // Match the exact variant, filling duplicate lines in order.
+    const item = items.find(i => i.product_id === product.id && (i.product_variant_id || null) === (variant?.id || null) && scannedFor(i) < i.quantity)
+        || items.find(i => i.product_id === product.id && (i.product_variant_id || null) === (variant?.id || null));
     if (!item) {
         scanMessage.value = t('scanning.notOnTransfer', { name: product.name });
         scanMessageTone.value = 'warning';
@@ -117,7 +141,7 @@ const onVerifyCode = async (code) => {
             scanMessageTone.value = 'danger';
             return;
         }
-        onVerifyProduct(found.product);
+        onVerifyProduct(found.product, found.variant);
     } catch (error) {
         scanMessage.value = t('scanning.lookupFailed');
         scanMessageTone.value = 'danger';
@@ -129,9 +153,9 @@ const resetVerification = () => {
     scanMessage.value = '';
 };
 
-useBarcodeWedge(onVerifyCode, { enabled: () => verifying.value && canComplete && !showScanner.value });
+useBarcodeWedge(onVerifyCode, { enabled: () => verifying.value && canComplete.value && !showScanner.value });
 
-const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary';
+const thClass = 'px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary';
 </script>
 
 <template>
@@ -140,7 +164,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('stock-transfers.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('stock-transfers.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('stock-transfers.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.stockTransfers') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -228,13 +252,13 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
             <Card :padded="false">
                 <div class="px-5 pt-5"><h3 class="text-sm font-semibold text-text-primary">{{ t('stockTransfers.transferItems') }}</h3></div>
                 <div class="p-5">
-                    <div class="w-full overflow-x-auto rounded-lg border border-border-subtle">
+                    <TableViewport class="w-full overflow-x-auto rounded-lg border border-border-subtle">
                         <table class="min-w-full">
                             <thead>
                                 <tr class="border-b border-border-subtle">
                                     <th :class="thClass">{{ t('common.product') }}</th>
                                     <th :class="thClass">SKU</th>
-                                    <th :class="[thClass, 'text-right']">{{ t('common.quantity') }}</th>
+                                    <th :class="[thClass, 'text-end']">{{ t('common.quantity') }}</th>
                                     <th :class="thClass">{{ t('common.notes') }}</th>
                                 </tr>
                             </thead>
@@ -246,10 +270,10 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                                     <td class="whitespace-nowrap px-4 py-3 text-sm text-text-tertiary">
                                         {{ item.product?.sku || '-' }}
                                     </td>
-                                    <td class="whitespace-nowrap px-4 py-3 text-right text-sm font-medium tabular-nums text-text-primary">
+                                    <td class="whitespace-nowrap px-4 py-3 text-end text-sm font-medium tabular-nums text-text-primary">
                                         {{ item.quantity }}
                                     </td>
-                                    <td class="px-4 py-3 text-sm text-text-tertiary">
+                                    <td class="cell-wrap px-4 py-3 text-sm text-text-tertiary">
                                         {{ item.notes || '-' }}
                                     </td>
                                 </tr>
@@ -257,14 +281,14 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                             <tfoot>
                                 <tr class="border-t border-border-subtle">
                                     <td colspan="2" class="px-4 py-3 text-sm font-medium text-text-primary">{{ t('common.total') }}</td>
-                                    <td class="px-4 py-3 text-right text-sm font-bold tabular-nums text-text-primary">
+                                    <td class="px-4 py-3 text-end text-sm font-bold tabular-nums text-text-primary">
                                         {{ transfer.items?.reduce((sum, item) => sum + item.quantity, 0) || 0 }}
                                     </td>
                                     <td></td>
                                 </tr>
                             </tfoot>
                         </table>
-                    </div>
+                    </TableViewport>
                 </div>
             </Card>
 
@@ -341,10 +365,16 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
             </Card>
 
             <!-- Actions -->
-            <Card v-if="canComplete || canCancel" :padded="false">
+            <Card v-if="canPrepare || canShip || canComplete || canCancel" :padded="false">
                 <div class="px-5 pt-5"><h3 class="text-sm font-semibold text-text-primary">{{ t('common.actions') }}</h3></div>
                 <div class="p-5">
+                    <div v-if="canShip" class="mb-4 grid gap-3 sm:grid-cols-2">
+                        <label class="text-sm">{{ t('shipping.service') }}<input v-model="shipping.shipping_method" class="mt-1 block w-full rounded-md border border-border-subtle bg-surface-canvas px-3 py-2 ds-focus-ring" /></label>
+                        <label class="text-sm">{{ t('shipping.trackingNumber') }}<input v-model="shipping.tracking_number" class="mt-1 block w-full rounded-md border border-border-subtle bg-surface-canvas px-3 py-2 ds-focus-ring" /></label>
+                    </div>
                     <div class="flex flex-wrap gap-3">
+                        <Button v-if="canPrepare" :loading="processing" :disabled="processing" @click="prepareTransfer">{{ t('stockTransfers.show.prepareTransfer') }}</Button>
+                        <Button v-if="canShip" :loading="processing" :disabled="processing" @click="shipTransfer">{{ t('stockTransfers.show.shipTransfer') }}</Button>
                         <Button
                             v-if="canComplete"
                             variant="default"
@@ -353,7 +383,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                             @click="completeTransfer"
                         >
                             <CheckCircle2 :size="16" />
-                            {{ processing ? t('stockTransfers.show.processing') : t('stockTransfers.show.completeTransfer') }}
+                            {{ processing ? t('stockTransfers.show.processing') : transfer.stock_dispatched_at ? t('stockTransfers.show.receiveTransfer') : t('stockTransfers.show.completeTransfer') }}
                         </Button>
                         <Button
                             v-if="canCancel"
@@ -366,7 +396,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                             {{ processing ? t('stockTransfers.show.processing') : t('stockTransfers.show.cancelTransfer') }}
                         </Button>
                     </div>
-                    <p v-if="canComplete" class="mt-3 text-xs text-text-tertiary">
+                    <p v-if="canComplete && !transfer.stock_dispatched_at" class="mt-3 text-xs text-text-tertiary">
                         {{ t('stockTransfers.show.completeHint') }}
                     </p>
                 </div>

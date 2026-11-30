@@ -3,7 +3,7 @@ import { usePage, useForm } from '@inertiajs/vue3';
 import { ref, onMounted } from 'vue';
 import Card from '@/Components/ui/Card.vue';
 import Button from '@/Components/ui/Button.vue';
-import { Tag, Check, AlertCircle } from 'lucide-vue-next';
+import { Tag, Check, AlertCircle } from '@lucide/vue';
 import axios from 'axios';
 
 const page = usePage();

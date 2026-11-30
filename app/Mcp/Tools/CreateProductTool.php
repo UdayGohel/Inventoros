@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mcp\Tools;
 
 use App\Mcp\Concerns\AuthenticatesMcpRequest;
+use App\Mcp\Support\UntrustedText;
 use App\Services\ProductService;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Validation\Rule;
@@ -31,6 +32,7 @@ class CreateProductTool extends Tool
             'price' => $schema->number()->description('Display/list price.'),
             'selling_price' => $schema->number()->description('Sell price (defaults to price).'),
             'purchase_price' => $schema->number()->description('Default purchase cost.'),
+            'tax_rate' => $schema->number()->description('Tax rate in percent the product is sold at (0-100), e.g. 27 for 27% VAT. Prices stay net (tax exclusive).'),
             'currency' => $schema->string()->description('ISO 4217 currency; defaults to the organization currency.'),
             'stock' => $schema->integer()->description('Starting on-hand units (default 0).'),
             'min_stock' => $schema->integer()->description('Reorder warning threshold.'),
@@ -45,6 +47,9 @@ class CreateProductTool extends Tool
 
     public function handle(Request $request): Response
     {
+        // Agents copy tool output into write calls; never store the envelope.
+        UntrustedText::stripArguments($request);
+
         $this->authorize(['create_products']);
 
         $orgId = $this->organizationId();
@@ -56,6 +61,7 @@ class CreateProductTool extends Tool
             'price' => ['nullable', 'numeric', 'min:0'],
             'selling_price' => ['nullable', 'numeric', 'min:0'],
             'purchase_price' => ['nullable', 'numeric', 'min:0'],
+            'tax_rate' => ['nullable', 'numeric', 'decimal:0,3', 'min:0', 'max:100'],
             'currency' => ['nullable', 'string', 'max:3'],
             'stock' => ['nullable', 'integer', 'min:0'],
             'min_stock' => ['nullable', 'integer', 'min:0'],
@@ -84,6 +90,7 @@ class CreateProductTool extends Tool
                 'name' => $product->name,
                 'stock' => $product->stock,
                 'price' => $product->price,
+                'tax_rate' => $product->tax_rate,
                 'is_active' => (bool) $product->is_active,
                 'tracking_type' => $product->tracking_type?->value,
             ],

@@ -1,4 +1,8 @@
 <script setup>
+import { useId as useFieldId } from 'vue';
+const fieldIdPrefix = useFieldId();
+import DialogSurface from '@/Components/DialogSurface.vue';
+import ActionError from '@/Components/ActionError.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PluginSlot from '@/Components/PluginSlot.vue';
 import PluginTabs from '@/Components/PluginTabs.vue';
@@ -8,15 +12,16 @@ import Button from '@/Components/ui/Button.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import SendDocumentModal from '@/Components/SendDocumentModal.vue';
 import ShipmentsPanel from '@/Components/Shipping/ShipmentsPanel.vue';
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
 import { usePermissions } from '@/composables/usePermissions';
 import { displayCalendarDate, displayDateTime, todayIsoDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
+import { formatTaxRate } from '@/lib/lineTax';
 import { invoiceState } from '@/lib/invoiceState';
 import { approvalStatusLabel, approvalStatusVariant, orderSourceLabel, orderStatusLabel, orderStatusVariant } from '@/lib/orderLabels';
 import { useI18n } from 'vue-i18n';
-import { ArrowLeft, Pencil, Download, Eye, Undo2, Trash2, X, AlertTriangle, PackageOpen, Mail, Plus, RotateCcw, Wallet } from 'lucide-vue-next';
+import { ArrowLeft, Pencil, Download, Eye, Undo2, Trash2, X, AlertTriangle, PackageOpen, Mail, Plus, RotateCcw, Wallet, ClipboardList, CalendarClock } from '@lucide/vue';
 
 const { t, te } = useI18n();
 const statusText = (status) => orderStatusLabel(status, { t, te });
@@ -28,6 +33,7 @@ const { hasPermission, canVisit } = usePermissions();
 const props = defineProps({
     order: Object,
     canApprove: Boolean,
+    canPrintPickList: Boolean,
     // False when the organization did not require approval for this order.
     approvalRequired: { type: Boolean, default: true },
     awaitingApproval: { type: Boolean, default: false },
@@ -40,6 +46,16 @@ const props = defineProps({
 
 // Order amounts in the order's currency, grouped (see lib/money).
 const money = (value) => formatMoney(value, props.order.currency);
+
+// Lines taxed by rate: the summary lists the tax per rate.
+const hasLineTaxRates = computed(() => (props.order.items ?? []).some((item) => item.tax_rate != null));
+
+// Backorders: the order is held from shipping until stock arrives; staff who
+// manage stock can fulfil it once it has.
+const isBackordered = computed(() => !!props.order.backordered_at);
+const canFulfillBackorder = computed(() => hasPermission('manage_stock'));
+const fulfillBackorderForm = useForm({});
+const fulfillBackorder = () => fulfillBackorderForm.post(route('orders.fulfill-backorder', props.order.id), { preserveScroll: true });
 
 const paymentStatusVariant = (s) =>
     ({ unpaid: 'warning', partial: 'info', paid: 'success', overpaid: 'brand', refunded: 'neutral' }[s] || 'neutral');
@@ -80,7 +96,7 @@ const submitPayment = () => {
 
 // Void
 const voidingPayment = ref(null);
-const voidForm = useForm({ reason: '' });
+const voidForm = useForm({ reason: '', allow_overpayment: false });
 
 const openVoidModal = (payment) => {
     voidForm.reset();
@@ -109,43 +125,40 @@ const invoiceStatus = computed(() => ({
     sent: { label: t('documentEmail.invoiceSent'), variant: 'success' },
     issued: { label: t('documentEmail.invoiceIssued'), variant: 'info' },
 }[invoice.value.badge] ?? null));
-const deleting = ref(false);
+const deleteForm = useForm({});
+const deleting = computed(() => deleteForm.processing);
+watch(showDeleteModal, () => deleteForm.clearErrors());
 
 // Approval functionality
 const showApprovalModal = ref(false);
 const approvalAction = ref('approve');
-const approvalNotes = ref('');
-const processing = ref(false);
+const approvalForm = useForm({ notes: '' });
+const processing = computed(() => approvalForm.processing);
 
 const openApprovalModal = (action) => {
     approvalAction.value = action;
-    approvalNotes.value = '';
+    approvalForm.reset();
+    approvalForm.clearErrors();
     showApprovalModal.value = true;
 };
 
 const submitApproval = () => {
-    processing.value = true;
+    if (processing.value) return;
     const routeName = approvalAction.value === 'approve' ? 'orders.approve' : 'orders.reject';
 
-    router.post(route(routeName, props.order.id), {
-        notes: approvalNotes.value,
-    }, {
-        onFinish: () => {
-            processing.value = false;
-            showApprovalModal.value = false;
-        },
+    approvalForm.post(route(routeName, props.order.id), {
+        preserveScroll: true,
+        onSuccess: () => { showApprovalModal.value = false; },
     });
 };
 
 const statusVariant = orderStatusVariant;
 
 const deleteOrder = () => {
-    deleting.value = true;
-    router.delete(route('orders.destroy', props.order.id), {
-        onFinish: () => {
-            deleting.value = false;
-            showDeleteModal.value = false;
-        },
+    if (deleting.value) return;
+    deleteForm.delete(route('orders.destroy', props.order.id), {
+        preserveScroll: true,
+        onSuccess: () => { showDeleteModal.value = false; },
     });
 };
 
@@ -171,7 +184,7 @@ const formatOrderDate = (date, long = false) =>
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('orders.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('orders.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('orders.index')" class="text-text-tertiary hover:text-text-primary">{{ t('orders.title') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -188,6 +201,18 @@ const formatOrderDate = (date, long = false) =>
                 <Badge :variant="statusVariant(order.status)" size="sm" dot>{{ statusText(order.status) }}</Badge>
                 <Badge v-if="approvalRequired && order.approval_status" :variant="approvalStatusVariant(order.approval_status)" size="sm" dot>{{ approvalText(order.approval_status) }}</Badge>
                 <Badge v-if="order.payment_status" :variant="paymentStatusVariant(order.payment_status)" size="sm" dot>{{ t(`payments.status.${order.payment_status}`) }}</Badge>
+                <Button
+                    v-if="canPrintPickList"
+                    variant="secondary"
+                    size="sm"
+                    as="a"
+                    :href="route('orders.pick-list', order.id)"
+                    target="_blank"
+                    rel="noopener"
+                >
+                    <ClipboardList :size="14" />
+                    {{ t('fulfillment.pickList') }}
+                </Button>
                 <Button
                     v-if="hasPermission('view_orders')"
                     variant="secondary"
@@ -253,11 +278,31 @@ const formatOrderDate = (date, long = false) =>
             <p class="text-sm text-status-warning">{{ t('orders.approval.blocksShipping') }}</p>
         </div>
 
+        <div v-if="order.preorder_release_date" class="mt-4 flex items-start gap-2 rounded-lg border border-status-info/20 bg-status-info-soft p-3">
+            <CalendarClock :size="16" class="mt-0.5 shrink-0 text-status-info" />
+            <p class="text-sm text-status-info">{{ t('backorders.show.preorderBanner', { date: displayCalendarDate(order.preorder_release_date) }) }}</p>
+        </div>
+
+        <div v-if="isBackordered" class="mt-4 flex flex-wrap items-start gap-2 rounded-lg border border-status-warning/20 bg-status-warning-soft p-3">
+            <AlertTriangle :size="16" class="mt-0.5 shrink-0 text-status-warning" />
+            <p class="flex-1 text-sm text-status-warning">{{ t('backorders.show.heldBanner') }}</p>
+            <Button
+                v-if="canFulfillBackorder"
+                size="sm"
+                variant="outline"
+                :loading="fulfillBackorderForm.processing"
+                :disabled="fulfillBackorderForm.processing"
+                @click="fulfillBackorder"
+            >
+                {{ t('backorders.show.fulfillAction') }}
+            </Button>
+        </div>
+
         <!-- Plugin tabs: none registered renders the core content unchanged -->
         <PluginTabs :components="pluginComponents?.tabs">
-            <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div class="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
                 <!-- Left Column: Order Items & Details -->
-                <div class="space-y-4 lg:col-span-2">
+                <div class="space-y-4 xl:col-span-2">
                     <!-- Order Items -->
                     <Card :padded="false">
                         <div class="px-5 pt-5"><h3 class="text-sm font-semibold text-text-primary">{{ t('orders.show.orderItems') }}</h3></div>
@@ -272,6 +317,16 @@ const formatOrderDate = (date, long = false) =>
                                         <p class="font-medium text-text-primary">{{ item.product_name }}</p>
                                         <p v-if="item.variant_title" class="text-xs text-text-secondary">{{ t('orders.create.variant') }}: {{ item.variant_title }}</p>
                                         <p class="text-xs text-text-tertiary">SKU: {{ item.sku }}</p>
+                                        <div v-if="item.kit_components?.length" class="mt-2 text-xs text-text-secondary">
+                                            <p class="font-medium">{{ t('orders.show.kitContains') }}</p>
+                                            <ul class="mt-1 space-y-0.5">
+                                                <li v-for="component in item.kit_components" :key="component.product_id" class="flex flex-wrap gap-x-2">
+                                                    <span class="tabular-nums">{{ component.quantity_taken }} &times;</span>
+                                                    <span>{{ component.name }}</span>
+                                                    <span v-if="component.sku" class="text-text-tertiary">{{ component.sku }}</span>
+                                                </li>
+                                            </ul>
+                                        </div>
                                         <p v-if="parseFloat(item.discount_amount) > 0" class="text-xs text-text-secondary">
                                             {{ t('discounts.discount') }}<template v-if="item.discount_type === 'percent'"> ({{ parseFloat(item.discount_value) }}%)</template>: -{{ money(item.discount_amount) }}
                                         </p>
@@ -284,18 +339,36 @@ const formatOrderDate = (date, long = false) =>
                                         </Link>
                                     </div>
 
-                                    <div class="ml-auto text-right">
+                                    <div class="ms-auto text-end">
                                         <p class="text-xs text-text-tertiary">{{ t('common.quantity') }}</p>
                                         <p class="font-medium tabular-nums text-text-primary">{{ item.quantity }}</p>
+                                        <p v-if="item.quantity_backordered > 0" class="text-xs text-status-warning">
+                                            {{ t('backorders.show.lineSplit', { fulfilled: item.quantity_fulfilled, backordered: item.quantity_backordered }) }}
+                                        </p>
+                                        <p v-if="item.preorder_release_date" class="text-xs text-status-info">
+                                            {{ t('backorders.show.preorderLine', { date: displayCalendarDate(item.preorder_release_date) }) }}
+                                        </p>
                                     </div>
 
-                                    <div class="text-right">
+                                    <div class="text-end">
                                         <p class="text-xs text-text-tertiary">{{ t('orders.show.unitPrice') }}</p>
                                         <p class="font-medium tabular-nums text-text-primary">{{ money(item.unit_price) }}</p>
                                     </div>
 
-                                    <div class="min-w-[100px] text-right">
-                                        <p class="text-xs text-text-tertiary">{{ t('common.total') }}</p>
+                                    <div class="text-end">
+                                        <p class="text-xs text-text-tertiary">{{ t('tax.net') }}</p>
+                                        <p class="font-medium tabular-nums text-text-primary">{{ money(item.net_amount) }}</p>
+                                    </div>
+
+                                    <div class="text-end">
+                                        <p class="text-xs text-text-tertiary">
+                                            {{ t('tax.lineTax') }}<template v-if="item.tax_rate != null"> ({{ formatTaxRate(item.tax_rate) }})</template>
+                                        </p>
+                                        <p class="font-medium tabular-nums text-text-primary">{{ money(item.tax || 0) }}</p>
+                                    </div>
+
+                                    <div class="min-w-[100px] text-end">
+                                        <p class="text-xs text-text-tertiary">{{ t('tax.gross') }}</p>
                                         <p class="font-semibold tabular-nums text-text-primary">
                                             {{ money(item.total || item.subtotal || (item.quantity * item.unit_price)) }}
                                         </p>
@@ -399,7 +472,7 @@ const formatOrderDate = (date, long = false) =>
                                 <div v-if="order.customer_email">
                                     <dt class="text-xs text-text-tertiary">{{ t('common.email') }}</dt>
                                     <dd class="mt-1 text-sm text-text-primary">
-                                        <a :href="`mailto:${order.customer_email}`" class="text-brand hover:underline">
+                                        <a :href="`mailto:${order.customer_email}`" class="truncate-fluid text-brand hover:underline" :title="order.customer_email">
                                             {{ order.customer_email }}
                                         </a>
                                     </dd>
@@ -419,7 +492,7 @@ const formatOrderDate = (date, long = false) =>
                         <div class="p-5">
                             <div class="space-y-4">
                                 <div class="flex items-start gap-3">
-                                    <div class="mt-2 h-2 w-2 flex-shrink-0 rounded-full bg-status-success"></div>
+                                    <div class="mt-2 h-2 w-2 shrink-0 rounded-full bg-status-success"></div>
                                     <div class="flex-1">
                                         <p class="text-sm font-medium text-text-primary">{{ t('orders.show.orderCreated') }}</p>
                                         <p class="text-xs text-text-tertiary">{{ formatOrderDate(order.order_date, true) }}</p>
@@ -427,7 +500,7 @@ const formatOrderDate = (date, long = false) =>
                                 </div>
 
                                 <div v-if="order.shipped_at" class="flex items-start gap-3">
-                                    <div class="mt-2 h-2 w-2 flex-shrink-0 rounded-full bg-brand"></div>
+                                    <div class="mt-2 h-2 w-2 shrink-0 rounded-full bg-brand-solid"></div>
                                     <div class="flex-1">
                                         <p class="text-sm font-medium text-text-primary">{{ t('orders.show.orderShipped') }}</p>
                                         <p class="text-xs text-text-tertiary">{{ formatDate(order.shipped_at) }}</p>
@@ -435,7 +508,7 @@ const formatOrderDate = (date, long = false) =>
                                 </div>
 
                                 <div v-if="order.delivered_at" class="flex items-start gap-3">
-                                    <div class="mt-2 h-2 w-2 flex-shrink-0 rounded-full bg-status-success"></div>
+                                    <div class="mt-2 h-2 w-2 shrink-0 rounded-full bg-status-success"></div>
                                     <div class="flex-1">
                                         <p class="text-sm font-medium text-text-primary">{{ t('orders.show.orderDelivered') }}</p>
                                         <p class="text-xs text-text-tertiary">{{ formatDate(order.delivered_at) }}</p>
@@ -481,7 +554,17 @@ const formatOrderDate = (date, long = false) =>
                                     <dd class="font-medium tabular-nums text-text-primary">-{{ money(order.order_discount_amount) }}</dd>
                                 </div>
 
-                                <div class="flex justify-between text-sm">
+                                <template v-if="hasLineTaxRates">
+                                    <div v-for="(entry, index) in order.tax_breakdown" :key="index" class="flex justify-between text-sm">
+                                        <dt class="text-text-secondary">
+                                            <template v-if="entry.rate != null">{{ t('tax.byRate', { rate: formatTaxRate(entry.rate), amount: money(entry.taxable) }) }}</template>
+                                            <template v-else>{{ t('tax.otherTax') }}</template>
+                                        </dt>
+                                        <dd class="font-medium tabular-nums text-text-primary">{{ money(entry.tax) }}</dd>
+                                    </div>
+                                    <p v-if="parseFloat(order.order_discount_amount) > 0" class="text-xs text-text-tertiary">{{ t('tax.afterOrderDiscount') }}</p>
+                                </template>
+                                <div v-else class="flex justify-between text-sm">
                                     <dt class="text-text-secondary">{{ t('common.tax') }}</dt>
                                     <dd class="font-medium tabular-nums text-text-primary">{{ money(order.tax || 0) }}</dd>
                                 </div>
@@ -491,11 +574,11 @@ const formatOrderDate = (date, long = false) =>
                                     <dd class="font-medium tabular-nums text-text-primary">{{ money(order.shipping || 0) }}</dd>
                                 </div>
 
-                                <div class="border-t border-border-subtle pt-3">
-                                    <div class="flex items-center justify-between">
+                                <div class="border-t border-border-subtle pt-3 flex items-center justify-between">
+
                                         <dt class="text-sm font-semibold text-text-primary">{{ t('common.total') }}</dt>
                                         <dd class="text-xl font-bold tabular-nums text-brand">{{ money(order.total) }}</dd>
-                                    </div>
+
                                 </div>
 
                                 <template v-if="order.amount_paid !== undefined && order.payment_status !== 'untracked'">
@@ -520,6 +603,11 @@ const formatOrderDate = (date, long = false) =>
                                 <div>
                                     <dt class="text-xs text-text-tertiary">{{ t('orders.show.orderNumber2') }}</dt>
                                     <dd class="mt-1 text-sm text-text-primary">{{ order.order_number }}</dd>
+                                </div>
+
+                                <div v-if="order.channel_order_number">
+                                    <dt class="text-xs text-text-tertiary">{{ t('orders.channelOrderNumber') }}</dt>
+                                    <dd class="mt-1 text-sm text-text-primary">{{ order.channel_order_number }}</dd>
                                 </div>
 
                                 <div>
@@ -649,7 +737,7 @@ const formatOrderDate = (date, long = false) =>
         />
 
         <!-- Record payment / refund modal -->
-        <Teleport to="body">
+        <DialogSurface :show="!!(showPaymentModal)" @close="closePaymentModal">
             <div v-if="showPaymentModal" class="fixed inset-0 z-50 flex items-center justify-center" @click="closePaymentModal">
                 <div class="fixed inset-0 bg-black/50"></div>
 
@@ -711,10 +799,10 @@ const formatOrderDate = (date, long = false) =>
                     </div>
                 </form>
             </div>
-        </Teleport>
+        </DialogSurface>
 
         <!-- Void payment modal -->
-        <Teleport to="body">
+        <DialogSurface :show="!!(voidingPayment)" @close="voidingPayment = null">
             <div v-if="voidingPayment" class="fixed inset-0 z-50 flex items-center justify-center" @click="voidingPayment = null">
                 <div class="fixed inset-0 bg-black/50"></div>
 
@@ -733,6 +821,10 @@ const formatOrderDate = (date, long = false) =>
                     </p>
                     <label for="void_reason" :class="fieldLabel">{{ t('payments.voidReason') }}</label>
                     <input id="void_reason" v-model="voidForm.reason" type="text" maxlength="255" :class="fieldInput" />
+                    <label v-if="voidingPayment.type === 'refund'" class="mt-3 flex items-start gap-2 text-sm text-text-secondary">
+                        <input v-model="voidForm.allow_overpayment" type="checkbox" class="mt-0.5 rounded border-border-subtle ds-focus-ring" />
+                        <span>{{ t('payments.allowOverpayment') }}</span>
+                    </label>
                     <p v-if="voidForm.errors.payment" :class="fieldError">{{ voidForm.errors.payment }}</p>
                     <p v-if="voidForm.errors.reason" :class="fieldError">{{ voidForm.errors.reason }}</p>
 
@@ -742,10 +834,10 @@ const formatOrderDate = (date, long = false) =>
                     </div>
                 </form>
             </div>
-        </Teleport>
+        </DialogSurface>
 
         <!-- Delete Confirmation Modal -->
-        <Teleport to="body">
+        <DialogSurface :show="!!(showDeleteModal)" @close="showDeleteModal = false">
             <div v-if="showDeleteModal" class="fixed inset-0 z-50 flex items-center justify-center" @click="showDeleteModal = false">
                 <div class="fixed inset-0 bg-black/50"></div>
 
@@ -755,6 +847,8 @@ const formatOrderDate = (date, long = false) =>
                             {{ t('orders.show.deleteOrder') }}
                         </h3>
                         <button
+                            type="button"
+                            :aria-label="t('common.close')"
                             @click="showDeleteModal = false"
                             class="text-text-tertiary transition-colors hover:text-text-primary"
                         >
@@ -768,7 +862,7 @@ const formatOrderDate = (date, long = false) =>
                         </p>
                         <div class="rounded-lg border border-status-warning/20 bg-status-warning-soft p-4">
                             <div class="flex items-start gap-3">
-                                <AlertTriangle :size="20" class="mt-0.5 flex-shrink-0 text-status-warning" />
+                                <AlertTriangle :size="20" class="mt-0.5 shrink-0 text-status-warning" />
                                 <div class="text-sm text-status-warning">
                                     <p class="mb-1 font-semibold">{{ t('orders.show.cannotUndo') }}</p>
                                     <p>{{ t('orders.show.stockRestored') }}</p>
@@ -777,6 +871,7 @@ const formatOrderDate = (date, long = false) =>
                         </div>
                     </div>
 
+                    <ActionError :errors="deleteForm.errors" />
                     <div class="flex justify-end gap-3">
                         <Button variant="secondary" @click="showDeleteModal = false" :disabled="deleting">
                             {{ t('common.cancel') }}
@@ -788,10 +883,10 @@ const formatOrderDate = (date, long = false) =>
                     </div>
                 </div>
             </div>
-        </Teleport>
+        </DialogSurface>
 
         <!-- Approval Modal -->
-        <Teleport to="body">
+        <DialogSurface :show="!!(showApprovalModal)" @close="showApprovalModal = false">
             <div v-if="showApprovalModal" class="fixed inset-0 z-50 flex items-center justify-center" @click="showApprovalModal = false">
                 <div class="fixed inset-0 bg-black/50"></div>
 
@@ -801,6 +896,8 @@ const formatOrderDate = (date, long = false) =>
                             {{ approvalAction === 'approve' ? t('orders.show.approveOrder') : t('orders.show.rejectOrder') }}
                         </h3>
                         <button
+                            type="button"
+                            :aria-label="t('common.close')"
                             @click="showApprovalModal = false"
                             class="text-text-tertiary transition-colors hover:text-text-primary"
                         >
@@ -817,11 +914,12 @@ const formatOrderDate = (date, long = false) =>
                         </p>
 
                         <div>
-                            <label class="mb-1 block text-sm font-medium text-text-secondary">
+                            <label :for="fieldIdPrefix + '-1'" class="mb-1 block text-sm font-medium text-text-secondary">
                                 {{ t('common.notes') }} {{ approvalAction === 'reject' ? t('orders.show.notesRequired') : t('orders.show.notesOptional') }}
                             </label>
-                            <textarea
-                                v-model="approvalNotes"
+                            <textarea :id="fieldIdPrefix + '-1'"
+                                v-model="approvalForm.notes"
+                                :aria-invalid="!!approvalForm.errors.notes"
                                 rows="3"
                                 class="w-full rounded-md border border-border-subtle bg-surface-canvas px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring"
                                 :placeholder="approvalAction === 'approve' ? t('orders.show.approvalNotesPlaceholder') : t('orders.show.rejectionNotesPlaceholder')"
@@ -830,6 +928,7 @@ const formatOrderDate = (date, long = false) =>
                         </div>
                     </div>
 
+                    <ActionError :errors="approvalForm.errors" />
                     <div class="flex justify-end gap-3">
                         <Button variant="secondary" @click="showApprovalModal = false" :disabled="processing">
                             {{ t('common.cancel') }}
@@ -837,7 +936,7 @@ const formatOrderDate = (date, long = false) =>
                         <Button
                             :variant="approvalAction === 'approve' ? 'default' : 'danger'"
                             :loading="processing"
-                            :disabled="processing || (approvalAction === 'reject' && !approvalNotes)"
+                            :disabled="processing || (approvalAction === 'reject' && !approvalForm.notes.trim())"
                             @click="submitApproval"
                         >
                             <span v-if="processing">{{ t('common.loading') }}</span>
@@ -846,6 +945,6 @@ const formatOrderDate = (date, long = false) =>
                     </div>
                 </div>
             </div>
-        </Teleport>
+        </DialogSurface>
     </AppLayout>
 </template>

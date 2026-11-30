@@ -7,7 +7,7 @@ import Badge from '@/Components/ui/Badge.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Copy, RefreshCw } from 'lucide-vue-next';
+import { Copy, RefreshCw } from '@lucide/vue';
 
 const { t } = useI18n();
 
@@ -77,7 +77,7 @@ const fieldHelp = 'mt-1 text-xs text-text-tertiary';
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <Link :href="route('settings.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
+                <Link data-crumb-root :href="route('settings.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.sections.workspace') }}</Link>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('settings.index')" class="text-text-tertiary hover:text-text-primary">{{ t('settings.title') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -142,9 +142,9 @@ const fieldHelp = 'mt-1 text-xs text-text-tertiary';
                     </div>
 
                     <div class="border-t border-border-subtle pt-5">
-                        <label :class="fieldLabel">{{ t('shipping.settings.webhookUrl') }}</label>
+                        <label for="easypost-webhook-url" :class="fieldLabel">{{ t('shipping.settings.webhookUrl') }}</label>
                         <div class="flex flex-col gap-2 sm:flex-row">
-                            <input :value="webhookUrl" readonly :class="[fieldInput, 'font-mono text-xs']" />
+                            <input id="easypost-webhook-url" :value="webhookUrl" readonly :class="[fieldInput, 'font-mono text-xs']" />
                             <div class="flex gap-2">
                                 <Button variant="secondary" size="sm" type="button" @click="copyWebhookUrl">
                                     <Copy :size="14" />

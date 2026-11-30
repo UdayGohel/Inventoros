@@ -1,4 +1,5 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import PortalLayout from '@/Layouts/PortalLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -7,7 +8,7 @@ import InputError from '@/Components/InputError.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { ArrowLeft } from 'lucide-vue-next';
+import { ArrowLeft } from '@lucide/vue';
 
 const props = defineProps({
     order: { type: Object, required: true },
@@ -62,7 +63,7 @@ const lineError = (itemId) => {
 const fieldLabel = 'mb-1 block text-sm font-medium text-text-secondary';
 const fieldInput = 'h-9 w-full rounded-md border border-border-subtle bg-surface-canvas px-3 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring';
 const fieldArea = 'w-full rounded-md border border-border-subtle bg-surface-canvas px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary ds-focus-ring';
-const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary';
+const thClass = 'px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary';
 </script>
 
 <template>
@@ -82,8 +83,8 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
             <Card :padded="false">
                 <div class="p-5">
                     <p v-if="returnable.length === 0" class="text-sm text-text-tertiary">{{ t('portal.returnForm.noneReturnable') }}</p>
-                    <div v-else class="w-full overflow-x-auto rounded-lg border border-border-subtle">
-                        <table class="min-w-full text-sm">
+                    <TableViewport v-else class="w-full overflow-x-auto rounded-lg border border-border-subtle">
+                        <table class="w-full min-w-[32rem] text-sm">
                             <thead>
                                 <tr class="border-b border-border-subtle">
                                     <th :class="thClass">{{ t('portal.order.product') }}</th>
@@ -93,7 +94,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                             </thead>
                             <tbody>
                                 <tr v-for="item in returnable" :key="item.id" class="border-b border-border-subtle align-top last:border-b-0">
-                                    <td class="px-4 py-3">
+                                    <td class="cell-wrap px-4 py-3">
                                         <div class="font-medium text-text-primary">{{ item.product_name }}</div>
                                         <div v-if="item.variant_title" class="text-xs text-text-secondary">{{ item.variant_title }}</div>
                                         <div class="text-xs text-text-tertiary">
@@ -125,7 +126,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                                 </tr>
                             </tbody>
                         </table>
-                    </div>
+                    </TableViewport>
                     <InputError class="mt-2" :message="selectionError || form.errors.items" />
                 </div>
             </Card>

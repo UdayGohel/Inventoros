@@ -6,7 +6,7 @@ import Button from '@/Components/ui/Button.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { ArrowLeft } from 'lucide-vue-next';
+import { ArrowLeft } from '@lucide/vue';
 
 const { t } = useI18n();
 
@@ -25,7 +25,8 @@ const editing = computed(() => !!props.schedule);
 const form = useForm({
     name: props.schedule?.name ?? '',
     frequency: props.schedule?.frequency ?? 'weekly',
-    scope_type: props.schedule?.scope_type ?? 'all',
+    // A restricted user is not offered "all", so start on a scope they have.
+    scope_type: props.schedule?.scope_type ?? (props.scopes.includes('all') ? 'all' : (props.scopes[0] ?? 'all')),
     scope_id: props.schedule?.scope_id ?? null,
     products_per_run: props.schedule?.products_per_run ?? 20,
     assigned_to: props.schedule?.assigned_to ?? null,
@@ -64,7 +65,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('stock-audits.index')" class="text-text-tertiary hover:text-text-primary">{{ t('nav.stockAudits') }}</Link>
                 <span class="text-text-tertiary">/</span>

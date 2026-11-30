@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\GraphQL\Queries;
 
 use App\GraphQL\Concerns\RequiresPermissions;
+use App\GraphQL\Support\ListResourceLimits;
 use App\Models\Purchasing\PurchaseOrder;
-use Closure;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -46,7 +46,7 @@ class PurchaseOrderQuery extends Query
         ];
     }
 
-    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo, Closure $getSelectFields)
+    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo)
     {
         // Read authorization: mirror the REST route's permission gate.
         // GraphQL previously enforced none, so any authenticated user could
@@ -58,7 +58,7 @@ class PurchaseOrderQuery extends Query
         $user = auth()->user();
         $organizationId = $user->organization_id;
 
-        return PurchaseOrder::with(['supplier', 'items.product', 'creator'])
+        return PurchaseOrder::with(['supplier', 'creator', ...ListResourceLimits::eager('items.product')])
             ->forOrganization($organizationId)
             ->findOrFail($args['id']);
     }

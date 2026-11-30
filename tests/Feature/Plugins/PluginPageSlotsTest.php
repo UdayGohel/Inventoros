@@ -41,9 +41,9 @@ final class PluginPageSlotsTest extends TestCase
     /** page id => [Vue page, slots] */
     private const PAGES = [
         'customers.index' => ['Customers/Index', ['header', 'footer']],
+        'customers.create' => ['Customers/Create', ['header', 'before-form', 'business-details', 'after-form']],
+        'customers.edit' => ['Customers/Edit', ['header', 'before-form', 'business-details', 'after-form']],
         'customers.show' => ['Customers/Show', ['header', 'actions', 'business-details', 'footer']],
-        'customers.create' => ['Customers/Create', ['business-details']],
-        'customers.edit' => ['Customers/Edit', ['business-details']],
         'warehouses.index' => ['Warehouses/Index', ['header', 'footer']],
         'warehouses.show' => ['Warehouses/Show', ['header', 'actions', 'footer']],
         'stock-audits.index' => ['StockAudits/Index', ['header', 'footer']],

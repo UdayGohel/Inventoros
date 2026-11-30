@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\GraphQL\Queries;
 
 use App\GraphQL\Concerns\RequiresPermissions;
+use App\GraphQL\Support\ListResourceLimits;
 use App\Models\Inventory\ProductCategory;
-use Closure;
+use App\Support\Search;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -62,7 +63,7 @@ class CategoriesQuery extends Query
         ];
     }
 
-    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo, Closure $getSelectFields)
+    public function resolve($root, array $args, $context, ResolveInfo $resolveInfo)
     {
         // Read authorization: mirror the REST route's permission gate.
         // GraphQL previously enforced none, so any authenticated user could
@@ -74,7 +75,7 @@ class CategoriesQuery extends Query
         $user = auth()->user();
         $organizationId = $user->organization_id;
 
-        $query = ProductCategory::with('children')
+        $query = ProductCategory::with(ListResourceLimits::eager('children'))
             ->forOrganization($organizationId);
 
         if (isset($args['is_active'])) {
@@ -90,10 +91,10 @@ class CategoriesQuery extends Query
         }
 
         if (! empty($args['search'])) {
-            $query->where('name', 'like', "%{$args['search']}%");
+            Search::apply($query, ['name'], (string) $args['search']);
         }
 
-        $limit = min($args['limit'] ?? 50, 100);
+        $limit = max(0, min($args['limit'] ?? 50, 100));
 
         return $query->orderBy('name')->limit($limit)->get();
     }

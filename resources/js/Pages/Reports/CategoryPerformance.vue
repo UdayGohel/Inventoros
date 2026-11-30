@@ -1,4 +1,5 @@
 <script setup>
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -16,7 +17,7 @@ import {
     Boxes,
     DollarSign,
     ArrowLeft,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 
 const { t } = useI18n();
 
@@ -45,7 +46,7 @@ const barWidth = (value) => {
     return `${Math.max(4, (Number(value) / maxValue.value) * 100)}%`;
 };
 
-const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-text-secondary';
+const thClass = 'px-4 py-2.5 text-start text-xs font-medium tracking-tight text-text-secondary';
 </script>
 
 <template>
@@ -54,7 +55,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('reports.index')" class="text-text-tertiary transition-colors hover:text-text-primary">{{ t('reports.title') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -123,7 +124,7 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                 <!-- Value bar visual -->
                 <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface-sunken">
                     <div
-                        class="h-full rounded-full bg-brand"
+                        class="h-full rounded-full bg-brand-solid"
                         :style="{ width: barWidth(category.total_value) }"
                     />
                 </div>
@@ -154,16 +155,16 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                 <div class="px-5 pt-5">
                     <CardHeader :title="t('reports.categoryPerformance.title')" />
                 </div>
-                <div class="mt-2 w-full overflow-x-auto">
+                <TableViewport class="mt-2 w-full overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead>
                             <tr class="border-b border-border-subtle">
                                 <th :class="thClass">{{ t('reports.categoryPerformance.title') }}</th>
-                                <th :class="[thClass, 'text-right']">{{ t('common.products') }}</th>
-                                <th :class="[thClass, 'text-right']">{{ t('reports.categoryPerformance.totalStock') }}</th>
-                                <th :class="[thClass, 'text-right']">{{ t('reports.categoryPerformance.totalValue') }}</th>
-                                <th :class="[thClass, 'text-right']">{{ t('reports.categoryPerformance.avgPerProduct') }}</th>
-                                <th :class="[thClass, 'text-right']">{{ t('reports.categoryPerformance.low') }}</th>
+                                <th :class="[thClass, 'text-end']">{{ t('common.products') }}</th>
+                                <th :class="[thClass, 'text-end']">{{ t('reports.categoryPerformance.totalStock') }}</th>
+                                <th :class="[thClass, 'text-end']">{{ t('reports.categoryPerformance.totalValue') }}</th>
+                                <th :class="[thClass, 'text-end']">{{ t('reports.categoryPerformance.avgPerProduct') }}</th>
+                                <th :class="[thClass, 'text-end']">{{ t('reports.categoryPerformance.low') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -173,21 +174,21 @@ const thClass = 'px-4 py-2.5 text-left text-xs font-medium tracking-tight text-t
                                 class="border-b border-border-subtle transition-colors last:border-b-0 hover:bg-surface-overlay"
                             >
                                 <td class="px-4 py-3 font-medium text-text-primary">{{ category.category_name }}</td>
-                                <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ category.product_count }}</td>
-                                <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ category.total_stock }}</td>
-                                <td class="px-4 py-3 text-right font-medium tabular-nums text-text-primary">
+                                <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ category.product_count }}</td>
+                                <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ category.total_stock }}</td>
+                                <td class="px-4 py-3 text-end font-medium tabular-nums text-text-primary">
                                     {{ formatCurrency(category.total_value) }}
                                     <p v-if="plusOthers(category.values)" class="text-xs font-normal text-text-tertiary">{{ plusOthers(category.values) }}</p>
                                 </td>
-                                <td class="px-4 py-3 text-right tabular-nums text-text-secondary">{{ average(category) }}</td>
-                                <td class="px-4 py-3 text-right">
+                                <td class="px-4 py-3 text-end tabular-nums text-text-secondary">{{ average(category) }}</td>
+                                <td class="px-4 py-3 text-end">
                                     <Badge v-if="category.low_stock_items > 0" variant="danger" size="sm">{{ category.low_stock_items }}</Badge>
                                     <span v-else class="text-xs tabular-nums text-text-tertiary">0</span>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
-                </div>
+                </TableViewport>
             </Card>
         </section>
 

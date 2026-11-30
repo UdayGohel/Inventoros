@@ -1,13 +1,16 @@
 <script setup>
+import { computed, useId as useFieldId } from 'vue';
+const fieldIdPrefix = useFieldId();
+import TableViewport from '@/Components/ui/TableViewport.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import Card from '@/Components/ui/Card.vue';
 import Button from '@/Components/ui/Button.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ref, computed, watch } from 'vue';
+import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { ArrowLeft, Plus, Trash2, ChevronUp, ChevronDown, RefreshCw } from 'lucide-vue-next';
+import { ArrowLeft, Plus, Trash2, ChevronUp, ChevronDown, RefreshCw } from '@lucide/vue';
 import axios from 'axios';
 
 const { t } = useI18n();
@@ -92,7 +95,7 @@ const removeFilter = (index) => {
     form.filters.splice(index, 1);
 };
 
-const operators = [
+const operators = computed(() => ([
     { value: 'eq', label: t('reportBuilder.operators.equals') },
     { value: 'neq', label: t('reportBuilder.operators.notEquals') },
     { value: 'gt', label: t('reportBuilder.operators.greaterThan') },
@@ -104,16 +107,16 @@ const operators = [
     { value: 'ends_with', label: t('reportBuilder.operators.endsWith') },
     { value: 'is_null', label: t('reportBuilder.operators.isEmpty') },
     { value: 'is_not_null', label: t('reportBuilder.operators.isNotEmpty') },
-];
+]));
 
 const noValueOperators = ['is_null', 'is_not_null'];
 
-const chartTypes = [
+const chartTypes = computed(() => ([
     { value: null, label: t('reportBuilder.chartNone') },
     { value: 'bar', label: t('reportBuilder.chartBar') },
     { value: 'line', label: t('reportBuilder.chartLine') },
     { value: 'pie', label: t('reportBuilder.chartPie') },
-];
+]));
 
 // Get column type for input rendering
 const getColumnType = (fieldKey) => {
@@ -176,7 +179,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
     <AppLayout>
         <template #header>
             <div class="flex items-center gap-2 text-xs">
-                <span class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
+                <span data-crumb-root class="text-text-tertiary">{{ t('nav.sections.workspace') }}</span>
                 <span class="text-text-tertiary">/</span>
                 <Link :href="route('reports.builder.index')" class="text-text-tertiary hover:text-text-primary">{{ t('reports.title') }}</Link>
                 <span class="text-text-tertiary">/</span>
@@ -200,8 +203,8 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                 <div class="px-5 pt-5"><h3 class="text-sm font-semibold text-text-primary">{{ t('reportBuilder.sections.info') }}</h3></div>
                 <div class="space-y-4 p-5">
                     <div>
-                        <label :class="fieldLabel">{{ t('reportBuilder.fields.name') }} <span class="text-status-danger">*</span></label>
-                        <input
+                        <label :for="fieldIdPrefix + '-1'" :class="fieldLabel">{{ t('reportBuilder.fields.name') }} <span class="text-status-danger">*</span></label>
+                        <input :id="fieldIdPrefix + '-1'"
                             v-model="form.name"
                             type="text"
                             maxlength="255"
@@ -211,8 +214,8 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                         <p v-if="form.errors.name" :class="fieldError">{{ form.errors.name }}</p>
                     </div>
                     <div>
-                        <label :class="fieldLabel">{{ t('reportBuilder.fields.description') }}</label>
-                        <textarea
+                        <label :for="fieldIdPrefix + '-2'" :class="fieldLabel">{{ t('reportBuilder.fields.description') }}</label>
+                        <textarea :id="fieldIdPrefix + '-2'"
                             v-model="form.description"
                             rows="2"
                             maxlength="1000"
@@ -227,7 +230,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
             <Card :padded="false">
                 <div class="px-5 pt-5"><h3 class="text-sm font-semibold text-text-primary">{{ t('reportBuilder.sections.dataSource') }}</h3></div>
                 <div class="p-5">
-                    <select
+                    <select :aria-label="t('reportBuilder.sections.dataSource')"
                         v-model="form.data_source"
                         :class="[fieldInput, 'md:w-80']"
                     >
@@ -277,7 +280,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                             >
                                 <span class="w-6 text-xs text-text-tertiary">{{ index + 1 }}.</span>
                                 <Badge variant="neutral" size="sm" class="flex-1 justify-start">{{ columnLabel(colKey) }}</Badge>
-                                <button
+                                <button :aria-label="t('common.moveUp')"
                                     type="button"
                                     @click="moveColumn(index, -1)"
                                     :disabled="index === 0"
@@ -285,7 +288,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                 >
                                     <ChevronUp :size="16" />
                                 </button>
-                                <button
+                                <button :aria-label="t('common.moveDown')"
                                     type="button"
                                     @click="moveColumn(index, 1)"
                                     :disabled="index === form.columns.length - 1"
@@ -310,27 +313,27 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                             :key="index"
                             class="flex flex-wrap items-center gap-3 rounded-lg border border-border-subtle bg-surface-canvas p-4"
                         >
-                            <select
+                            <select :aria-label="t('reportBuilder.placeholders.filterField')"
                                 v-model="filter.field"
                                 :class="[fieldInput, 'min-w-[150px] flex-1']"
                             >
                                 <option value="" disabled>{{ t('reportBuilder.placeholders.filterField') }}</option>
                                 <option v-for="col in availableColumns" :key="col.key" :value="col.key">{{ col.label }}</option>
                             </select>
-                            <select
+                            <select :aria-label="t('reportBuilder.fields.operator')"
                                 v-model="filter.operator"
                                 :class="[fieldInput, 'w-40']"
                             >
                                 <option v-for="op in operators" :key="op.value" :value="op.value">{{ op.label }}</option>
                             </select>
-                            <input
+                            <input :aria-label="t('reportBuilder.placeholders.filterValue')"
                                 v-if="!noValueOperators.includes(filter.operator)"
                                 v-model="filter.value"
                                 :type="getColumnType(filter.field) === 'number' || getColumnType(filter.field) === 'currency' ? 'number' : getColumnType(filter.field) === 'date' ? 'date' : 'text'"
                                 :class="[fieldInput, 'min-w-[150px] flex-1']"
                                 :placeholder="t('reportBuilder.placeholders.filterValue')"
                             />
-                            <button
+                            <button :aria-label="t('common.delete')"
                                 type="button"
                                 @click="removeFilter(index)"
                                 class="rounded-md p-1.5 text-text-tertiary transition-colors hover:bg-surface-sunken hover:text-status-danger"
@@ -351,14 +354,14 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                 <div class="px-5 pt-5"><h3 class="text-sm font-semibold text-text-primary">{{ t('reportBuilder.sections.sort') }}</h3></div>
                 <div class="p-5">
                     <div class="flex flex-wrap gap-3">
-                        <select
+                        <select :aria-label="t('reportBuilder.fields.sortField')"
                             v-model="form.sort.field"
                             :class="[fieldInput, 'min-w-[200px] flex-1']"
                         >
                             <option value="">{{ t('reportBuilder.placeholders.sortField') }}</option>
                             <option v-for="col in availableColumns" :key="col.key" :value="col.key">{{ col.label }}</option>
                         </select>
-                        <select
+                        <select :aria-label="t('reportBuilder.fields.sortDirection')"
                             v-model="form.sort.direction"
                             :class="[fieldInput, 'w-40']"
                         >
@@ -375,8 +378,8 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                 <div class="p-5">
                     <div class="flex flex-wrap gap-4">
                         <div class="min-w-[200px] flex-1">
-                            <label :class="fieldLabel">{{ t('reportBuilder.fields.chartType') }}</label>
-                            <select
+                            <label :for="fieldIdPrefix + '-3'" :class="fieldLabel">{{ t('reportBuilder.fields.chartType') }}</label>
+                            <select :id="fieldIdPrefix + '-3'"
                                 v-model="form.chart_type"
                                 :class="fieldInput"
                             >
@@ -384,8 +387,8 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                             </select>
                         </div>
                         <div v-if="form.chart_type" class="min-w-[200px] flex-1">
-                            <label :class="fieldLabel">{{ t('reportBuilder.fields.chartField') }}</label>
-                            <select
+                            <label :for="fieldIdPrefix + '-4'" :class="fieldLabel">{{ t('reportBuilder.fields.chartField') }}</label>
+                            <select :id="fieldIdPrefix + '-4'"
                                 v-model="form.chart_field"
                                 :class="fieldInput"
                             >
@@ -413,13 +416,14 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                         <p class="mb-3 text-sm text-text-secondary">
                             {{ t('reportBuilder.previewShowing', { count: previewData.data?.length || 0, total: previewData.total || 0 }) }}
                         </p>
+                        <TableViewport>
                         <table class="min-w-full divide-y divide-border-subtle">
                             <thead class="bg-surface-overlay">
                                 <tr>
                                     <th
                                         v-for="col in form.columns"
                                         :key="col"
-                                        class="px-4 py-2 text-left text-[11px] font-medium uppercase tracking-wider text-text-tertiary"
+                                        class="px-4 py-2 text-start text-[11px] font-medium uppercase tracking-wider text-text-tertiary"
                                     >
                                         {{ previewData.columnLabels?.[col] || columnLabel(col) }}
                                     </th>
@@ -437,6 +441,7 @@ const fieldError = 'mt-1 text-xs text-status-danger';
                                 </tr>
                             </tbody>
                         </table>
+                        </TableViewport>
                     </div>
                     <div v-else-if="!previewLoading && !previewError" class="py-8 text-center">
                         <p class="text-sm text-text-tertiary">{{ t('reportBuilder.previewHint') }}</p>
