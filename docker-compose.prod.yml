@@ -34,7 +34,7 @@ x-inventoros: &inventoros
     APP_ENV: production
     APP_DEBUG: "false"
     APP_KEY: ${APP_KEY:?Set APP_KEY in .env (echo "base64:$(openssl rand -base64 32)")}
-    APP_URL: ${APP_URL:-http://localhost:${APP_PORT:-8080}}
+    APP_URL: ${APP_URL:-https://erp.roafshoes.com}
     LOG_CHANNEL: stderr
     LOG_LEVEL: ${LOG_LEVEL:-warning}
     DB_CONNECTION: pgsql
@@ -63,12 +63,14 @@ x-inventoros: &inventoros
     MAIL_PASSWORD: ${MAIL_PASSWORD:-}
     MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-inventory@example.com}
     MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Inventoros}
-    SERVER_NAME: ${SERVER_NAME:-:8080}
+    SERVER_NAME: ${SERVER_NAME:-erp.roafshoes.com}
     RUN_MIGRATIONS: "false"
   volumes:
     - storage:/app/storage
     - plugins:/app/plugins
     - plugin-assets:/app/public/plugin-assets
+    - caddy-data:/data/caddy
+    - caddy-config:/config/caddy
   depends_on:
     db:
       condition: service_healthy
@@ -123,3 +125,5 @@ volumes:
   plugins:
   plugin-assets:
   db-data:
+  caddy-data:
+  caddy-config:

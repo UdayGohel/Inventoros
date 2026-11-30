@@ -10,7 +10,7 @@
 	{$CADDY_GLOBAL_OPTIONS}
 }
 
-{$SERVER_NAME::8080} {
+{$SERVER_NAME:erp.roafshoes.com} {
 	root * /app/public
 	encode zstd br gzip
 
